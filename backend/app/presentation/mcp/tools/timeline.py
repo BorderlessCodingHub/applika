@@ -27,7 +27,7 @@ from decimal import Decimal
 from typing import Any
 
 from mcp import types
-from pydantic import BaseModel, field_serializer
+from pydantic import BaseModel, Field, field_serializer
 
 from app.application.dto.application import FinalizeOutcomeDTO
 from app.application.dto.stage_report import (
@@ -135,16 +135,28 @@ class PendingReport(BaseSchema):
     event_date: date
 
 
-class TimelineEventAnswer(TimelineEvent):
-    """A written event, with the application's stages still pending."""
+# The words about reports sit on the field, so a caller without the
+# feature, whose schema loses the field, reads none of them (R-030).
+PENDING_REPORTS_DESCRIPTION = (
+    "The application's stages that still have no report (an earlier one "
+    'included): ask the user for each.'
+)
 
-    pending_reports: list[PendingReport] = []
+
+class TimelineEventAnswer(TimelineEvent):
+    """The event as written."""
+
+    pending_reports: list[PendingReport] = Field(
+        default=[], description=PENDING_REPORTS_DESCRIPTION
+    )
 
 
 class ClosedApplication(Application):
-    """The application an outcome closed, with its stages still pending."""
+    """The application an outcome closed."""
 
-    pending_reports: list[PendingReport] = []
+    pending_reports: list[PendingReport] = Field(
+        default=[], description=PENDING_REPORTS_DESCRIPTION
+    )
 
 
 # Which stored fields survive an edit, by the event's resulting type.
