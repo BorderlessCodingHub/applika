@@ -25,10 +25,11 @@ from app.application.use_cases.stage_reports.report_state import (
 from app.core.error_codes import ErrorCode
 from app.core.exceptions import BusinessRuleViolation, ResourceConflict
 
+# Transport-neutral: the MCP server adds how to send the answer
+# (``presentation/mcp/errors.py``).
 LAST_STAGE_UNANSWERED = (
-    'The last stage, {stage} ({date}), has no report yet. Ask the user how '
-    'it went and send it as pending_report in this call, or send '
-    'pending_report with "skipped": true if they would rather not share it.'
+    'The last stage, {stage} ({date}), has no report yet. Report it or skip '
+    'it before you continue.'
 )
 NOT_DUE = (
     'pending_report.event_id names no stage of this application that is '

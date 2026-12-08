@@ -63,6 +63,7 @@ from app.domain.models import (
     CompanyModel,
     CycleModel,
     FeatureBetaUserModel,
+    InterviewTypeModel,
     ReportStageTypeModel,
     StageReportModel,
     TimelineEventModel,
@@ -86,8 +87,8 @@ from app.domain.repositories.user_session_repository import (
 from app.main import app as main_app
 from app.presentation.dependencies import resolve_tailoring
 from app.presentation.mcp.deps import deps
-from app.presentation.mcp.registry import without_report_fields
 from app.presentation.mcp.server import mcp_runtime, registry
+from app.presentation.mcp.tools import timeline as timeline_tools
 from app.presentation.mcp.tools.guide import TIP, TIP_KEY
 from app.presentation.schemas.base_cv import BaseCVCreate
 from tests.base_db_setup import base_data
@@ -307,7 +308,7 @@ async def test_initialize_names_the_server_and_gives_the_instructions(
     assert instructions.startswith('# Applika MCP server')
     assert 'whoami' in instructions
     # No CV part without the feature; the scope note names what is missing.
-    assert '## 9. CVs' not in instructions
+    assert '## 8. CVs' not in instructions
     assert 'Scope: `read`.' in instructions
     assert USER.email not in instructions
 
@@ -325,7 +326,7 @@ async def test_initialize_shows_the_cv_part_to_a_cvs_user(
             'clientInfo': {'name': 'test', 'version': '1'},
         },
     )
-    assert '## 9. CVs' in answer['instructions']
+    assert '## 8. CVs' in answer['instructions']
     assert 'Scope: `read`, `write`, `delete`.' in answer['instructions']
 
 
@@ -432,7 +433,7 @@ async def test_guide_answers_the_instructions_initialize_gives(
         {'type': 'text', 'text': first['instructions']}
     ]
     assert 'Scope: `read`.' in answer['content'][0]['text']
-    assert '## 9. CVs' not in answer['content'][0]['text']
+    assert '## 8. CVs' not in answer['content'][0]['text']
 
 
 async def test_guide_shows_the_cv_part_and_the_full_scope(
@@ -440,7 +441,7 @@ async def test_guide_shows_the_cv_part_and_the_full_scope(
 ):
     answer = await call(mcp, mcp_token_full.token, 'guide')
     text = answer['content'][0]['text']
-    assert '## 9. CVs' in text
+    assert '## 8. CVs' in text
     assert 'Scope: `read`, `write`, `delete`.' in text
     assert USER.email not in text
 
@@ -529,8 +530,20 @@ async def test_list_and_get_applications_and_timeline(
     )
     # ADR-0029: REST sends the report fields as null to a user without
     # interview_reports; the MCP answer leaves them out, key for key.
-    assert _ok(timeline) == without_report_fields(rest_timeline.json())
-    assert len(rest_timeline.json()) == 1
+    report_keys = {'occurred', 'report_status', 'report'}
+    rest_rows = rest_timeline.json()
+    mcp_rows = _ok(timeline)
+    assert len(rest_rows) == len(mcp_rows) == 1
+    for rest_row, mcp_row in zip(rest_rows, mcp_rows, strict=True):
+        assert {key: rest_row[key] for key in report_keys} == dict.fromkeys(
+            report_keys
+        )
+        assert not report_keys & set(mcp_row)
+        assert mcp_row == {
+            key: value
+            for key, value in rest_row.items()
+            if key not in report_keys
+        }
     _validates_output('list_timeline', timeline)
 
 
@@ -1832,17 +1845,43 @@ async def _rows(async_engine, model, *where) -> list[Any]:
         return list(rows.all())
 
 
+def _ok_nudged(answer: dict[str, Any]) -> Any:
+    """``_ok`` for an answer that ends with the reports reminder, the
+    guide tip just before it."""
+    assert answer['isError'] is False, answer
+    nudge = answer['_meta']['applika.dev/reports']
+    assert answer['content'][-1] == {'type': 'text', 'text': nudge}
+    assert answer['content'][-2] == TIP_BLOCK, answer
+    text = json.loads(answer['content'][0]['text'])
+    assert answer['structuredContent'] == text
+    return text
+
+
 def _pending_ids(answer: dict[str, Any]) -> list[str]:
     return [
         p['event_id'] for p in answer['structuredContent']['pending_reports']
     ]
 
 
+_GUIDANCE = ('occurred', 'pending_report', 'evt-1017', 'report')
+
+
 async def test_report_fields_and_guidance_are_for_reports_users_only(
-    mcp: AsyncClient, mcp_token_read_write, db_session
+    mcp: AsyncClient, mcp_token_read_write, db_session, async_engine
 ):
     token = mcp_token_read_write.token
+    # Other sorts first by its own order: it is still offered last.
+    await _execute(
+        async_engine,
+        sa
+        .update(ReportStageTypeModel)
+        .where(ReportStageTypeModel.key == 'other')
+        .values(sort_order=0),
+    )
     listed = await result(mcp, token, 'tools/list')
+    for tool in listed['tools']:
+        text = tool['description'].lower()
+        assert not any(word in text for word in _GUIDANCE), tool['name']
     add = next(t for t in listed['tools'] if t['name'] == 'add_timeline_event')
     props = add['inputSchema']['properties']
     assert not {'occurred', 'report', 'pending_report'} & set(props)
@@ -1878,6 +1917,13 @@ async def test_report_fields_and_guidance_are_for_reports_users_only(
     assert stage['enum'][-1] == 'other'
     # No tool only for reports (R-027).
     assert not any('report' in name for name in tools)
+    for name in (
+        'add_timeline_event',
+        'edit_timeline_event',
+        'finalize_application',
+    ):
+        assert 'With interview reports' in tools[name]['description'], name
+    assert 'EVT-1017' in tools['add_timeline_event']['description']
     text = (await call(mcp, token, 'guide', {}))['content'][0]['text']
     assert '## 6. Interview reports — always ask, never force' in text
     assert '| `unknown` | Unknown |' in text
@@ -1926,6 +1972,14 @@ async def test_the_example_refusal_then_one_call_carries_both(
         'stage': 'Technical interview',
         'date': '2025-12-02',
     }
+    # The web's words, then how an AI app answers it in the same call.
+    assert refused['detail'] == (
+        'The last stage, Technical interview (2025-12-02), has no report '
+        'yet. Report it or skip it before you continue. Ask the user how it '
+        'went and send it as pending_report in this call, or send '
+        'pending_report with "skipped": true if they would rather not share '
+        'it.'
+    )
     events = await _rows(
         async_engine,
         TimelineEventModel,
@@ -2014,6 +2068,7 @@ async def test_a_stage_left_without_its_report_is_named_in_every_answer(
     nudge = answer['content'][-1]['text']
     assert answer['content'][-2] == TIP_BLOCK
     assert nudge.startswith('Report pending: Final interview, 2025-12-09')
+    assert 'what the next candidate should know' in nudge
     assert 'never invent' in nudge
     assert answer['_meta']['applika.dev/reports'] == nudge
 
@@ -2176,3 +2231,329 @@ async def test_finalize_carries_the_last_stage_and_the_outcome_report(
     assert body['pending_reports'] == []
     reports = await _rows(async_engine, StageReportModel)
     assert sorted(r.kind for r in reports) == ['denied', 'interview']
+
+
+async def _close(async_engine, application_id: int) -> None:
+    await _execute(
+        async_engine,
+        sa
+        .update(ApplicationModel)
+        .where(ApplicationModel.id == application_id)
+        .values(finalized_at=datetime.now(UTC)),
+    )
+
+
+async def _archive(async_engine, application_id: int) -> None:
+    maker = async_sessionmaker(bind=async_engine, expire_on_commit=False)
+    async with maker() as session:
+        cycle = CycleModel(user_id=USER.id, name='Past')
+        session.add(cycle)
+        await session.commit()
+        await session.execute(
+            sa
+            .update(ApplicationModel)
+            .where(ApplicationModel.id == application_id)
+            .values(cycle_id=cycle.id)
+        )
+        await session.commit()
+
+
+@pytest.mark.parametrize(
+    ('lock', 'refusal'),
+    [(_close, 'APP-1003'), (_archive, 'APP-1002')],
+)
+async def test_a_report_alone_works_on_closed_and_archived_applications(
+    mcp: AsyncClient,
+    mcp_token_read_write,
+    async_engine,
+    interview_reports_beta,
+    lock,
+    refusal,
+):
+    """D2: a report is not an edit of the application (plan 0024), so the
+    report later, a change and a skip all pass where an edit is refused."""
+    token = mcp_token_read_write.token
+    mine = await _seed(async_engine, USER.id)
+    await _set_occurred(async_engine, mine.event_id, True)
+    await lock(async_engine, mine.application_id)
+    target = {
+        'application_id': str(mine.application_id),
+        'event_id': str(mine.event_id),
+    }
+
+    edit = _error(
+        await call(
+            mcp, token, 'edit_timeline_event', {**target, 'observation': 'x'}
+        )
+    )
+    assert edit['code'] == refusal
+
+    shared = await call(
+        mcp,
+        token,
+        'edit_timeline_event',
+        {**target, 'report': {**REPORT, 'stage_type': 'technical'}},
+    )
+    shared_body = _ok(shared)
+    _validates_output('edit_timeline_event', shared)
+    assert shared_body['report_status'] == 'reported'
+    assert shared_body['report']['topics'] == REPORT['topics']
+    assert shared_body['pending_reports'] == []
+
+    changed = _ok(
+        await call(
+            mcp,
+            token,
+            'edit_timeline_event',
+            {**target, 'report': {**REPORT, 'difficulty': 2}},
+        )
+    )
+    assert changed['report']['difficulty'] == 2
+    # Its own stage kept, its public id too.
+    assert changed['report']['stage_type'] == 'technical'
+    assert changed['report']['public_id'] == shared_body['report']['public_id']
+
+    skipped = _ok(
+        await call(
+            mcp,
+            token,
+            'edit_timeline_event',
+            {**target, 'report': {'skipped': True}},
+        )
+    )
+    assert skipped['report_status'] == 'skipped'
+    reports = await _rows(async_engine, StageReportModel)
+    assert [(r.skipped, r.difficulty) for r in reports] == [(True, None)]
+
+
+async def test_a_report_alone_needs_the_feature(
+    mcp: AsyncClient, mcp_token_read_write, async_engine
+):
+    token = mcp_token_read_write.token
+    mine = await _seed(async_engine, USER.id)
+    body = _error(
+        await call(
+            mcp,
+            token,
+            'edit_timeline_event',
+            {
+                'application_id': str(mine.application_id),
+                'event_id': str(mine.event_id),
+                'report': {'skipped': True},
+            },
+        )
+    )
+    assert body['code'] == 'GEN-1003'
+    assert await _rows(async_engine, StageReportModel) == []
+
+
+async def test_an_earlier_stage_due_never_blocks_and_every_answer_names_it(
+    mcp: AsyncClient, mcp_token_read_write, async_engine, interview_reports_beta
+):
+    """PRD 0024 edge case: stage A happened with no answer, the later stage
+    B was reported. Adding C passes; every write answer names A, by its
+    name even once its interview type is archived."""
+    token = mcp_token_read_write.token
+    mine = await _seed(async_engine, USER.id)
+    app_id = str(mine.application_id)
+    stage_b = _ok(
+        await call(
+            mcp,
+            token,
+            'add_timeline_event',
+            {
+                'application_id': app_id,
+                'event_type': 'interview',
+                'interview_type': 'final',
+                'event_date': '2025-12-05',
+                'occurred': True,
+                'report': {**REPORT, 'stage_type': 'final'},
+            },
+        )
+    )
+    assert stage_b['report_status'] == 'reported'
+    # Stage A, logged before the feature, turns out to have happened.
+    await _set_occurred(async_engine, mine.event_id, True)
+    await _execute(
+        async_engine,
+        sa
+        .update(InterviewTypeModel)
+        .where(InterviewTypeModel.key == 'technical')
+        .values(archived_at=datetime.now(UTC)),
+    )
+
+    def names_stage_a(answer: dict[str, Any]) -> None:
+        assert _pending_ids(answer) == [str(mine.event_id)]
+        nudge = answer['_meta']['applika.dev/reports']
+        assert answer['content'][-1]['text'] == nudge
+        assert nudge.startswith(
+            f'Report pending: Technical interview, 2025-12-02 (event_id '
+            f'{mine.event_id}): ask for the topics'
+        )
+
+    stage_c = await call(
+        mcp,
+        token,
+        'add_timeline_event',
+        {
+            'application_id': app_id,
+            'event_type': 'interview',
+            'interview_type': 'final',
+            'event_date': '2025-12-09',
+            'occurred': False,
+        },
+    )
+    stage_c_body = _ok_nudged(stage_c)
+    assert stage_c_body['report_status'] == 'not_yet'
+    names_stage_a(stage_c)
+
+    edited = await call(
+        mcp,
+        token,
+        'edit_timeline_event',
+        {
+            'application_id': app_id,
+            'event_id': stage_b['id'],
+            'observation': 'Panel of three.',
+        },
+    )
+    _ok_nudged(edited)
+    _validates_output('edit_timeline_event', edited)
+    names_stage_a(edited)
+
+    closed = await call(
+        mcp,
+        token,
+        'finalize_application',
+        {
+            'application_id': app_id,
+            'pending_report': {
+                'event_id': stage_c_body['id'],
+                'skipped': True,
+            },
+        },
+    )
+    assert _ok_nudged(closed)['finalized'] is True
+    _validates_output('finalize_application', closed)
+    names_stage_a(closed)
+
+
+async def test_an_outcome_left_without_its_report_asks_for_its_own_fields(
+    mcp: AsyncClient, mcp_token_read_write, async_engine, interview_reports_beta
+):
+    token = mcp_token_read_write.token
+    mine = await _seed(async_engine, USER.id)
+    answer = await call(
+        mcp,
+        token,
+        'add_timeline_event',
+        {
+            'application_id': str(mine.application_id),
+            'event_type': 'offer',
+            'event_date': '2025-12-09',
+            'salary_amount': 1000,
+            'salary_currency': 'USD',
+            'salary_period': 'monthly',
+            'keep_open': True,
+        },
+    )
+    body = _ok_nudged(answer)
+    assert body['report_status'] == 'pending'
+    nudge = answer['_meta']['applika.dev/reports']
+    assert nudge.startswith('Report pending: Offer, 2025-12-09')
+    assert 'how the offer came, the room to negotiate' in nudge
+    assert 'topics' not in nudge
+
+
+async def test_a_failed_read_after_the_write_never_fails_the_write(
+    mcp: AsyncClient,
+    mcp_token_read_write,
+    async_engine,
+    interview_reports_beta,
+    monkeypatch,
+):
+    """The event is stored by then: the answer says so, with no pending
+    list, rather than an error an AI app would retry."""
+
+    async def broken(ctx, application_id):
+        raise RuntimeError('read failed')
+
+    monkeypatch.setattr(timeline_tools, 'pending_reports', broken)
+    token = mcp_token_read_write.token
+    mine = await _seed(async_engine, USER.id)
+    answer = await call(
+        mcp,
+        token,
+        'add_timeline_event',
+        {
+            'application_id': str(mine.application_id),
+            'event_type': 'interview',
+            'event_date': '2025-12-09',
+            'occurred': True,
+        },
+    )
+    body = _ok(answer)
+    assert body['pending_reports'] == []
+    assert 'applika.dev/reports' not in (answer.get('_meta') or {})
+    events = await _rows(
+        async_engine,
+        TimelineEventModel,
+        TimelineEventModel.application_id == mine.application_id,
+    )
+    assert len(events) == 2
+
+
+async def test_an_admins_new_interview_type_reaches_a_connected_ai_app(
+    mcp: AsyncClient, mcp_token_read_write, async_engine
+):
+    """PRD 0024 edge case: accepted at once, in the instructions at once,
+    in the tool's options on the next listing."""
+    token = mcp_token_read_write.token
+    mine = await _seed(async_engine, USER.id)
+    before = (await call(mcp, token, 'guide', {}))['content'][0]['text']
+    assert 'pairing' not in before
+
+    maker = async_sessionmaker(bind=async_engine, expire_on_commit=False)
+    async with maker() as session:
+        technical = await session.scalar(
+            sa.select(ReportStageTypeModel.id).where(
+                ReportStageTypeModel.key == 'technical'
+            )
+        )
+        assert technical is not None
+        session.add(
+            InterviewTypeModel(
+                key='pairing',
+                name_en='Pairing',
+                name_pt_br='Pareamento',
+                sort_order=99,
+                is_system=False,
+                report_stage_type_id=technical,
+            )
+        )
+        await session.commit()
+
+    guide = (await call(mcp, token, 'guide', {}))['content'][0]['text']
+    assert '| `pairing` | Pairing | Pareamento |' in guide
+    listed = await result(mcp, token, 'tools/list')
+    add = next(t for t in listed['tools'] if t['name'] == 'add_timeline_event')
+    branch = next(
+        b
+        for b in add['inputSchema']['properties']['interview_type']['anyOf']
+        if b.get('type') == 'string'
+    )
+    assert branch['enum'][-1] == 'pairing'
+    added = _ok(
+        await call(
+            mcp,
+            token,
+            'add_timeline_event',
+            {
+                'application_id': str(mine.application_id),
+                'event_type': 'interview',
+                'interview_type': 'pairing',
+                'event_date': '2025-12-09',
+            },
+        )
+    )
+    assert added['interview_type'] == 'pairing'

@@ -83,3 +83,13 @@ def test_a_pending_report_must_name_a_due_stage():
         with pytest.raises(BusinessRuleViolation) as caught:
             due_event(events, answers, event_id)
         assert caught.value.code is ErrorCode.EVT_PENDING_REPORT_NOT_DUE
+
+
+def test_the_refusal_is_transport_neutral():
+    """The web's words; the MCP server adds how to send the answer."""
+    with pytest.raises(ResourceConflict) as caught:
+        ensure_last_stage_answered([_event(2, 6, False)], {}, set(), CATALOG)
+    assert caught.value.message == (
+        'The last stage, Technical interview (2025-12-06), has no report '
+        'yet. Report it or skip it before you continue.'
+    )

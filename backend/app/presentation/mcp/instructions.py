@@ -8,9 +8,11 @@ interview reports parts (every block between ``<!-- reports:start -->``
 and ``<!-- reports:end -->``) only with ``interview_reports``; the
 interview type table (section 5.1) and the report stage type keys from the
 managed lists the guard read for this request (ADR-0029), so an admin's
-new type shows at once.
+new type shows at once. The ``## N.`` sections are numbered once the parts
+are cut, so they run without a gap for every caller.
 """
 
+import itertools
 import re
 from pathlib import Path
 
@@ -27,6 +29,7 @@ _REPORTS_PART = re.compile(
     re.escape(_REPORTS_START) + r'\n.*?' + re.escape(_REPORTS_END) + r'\n',
     re.S,
 )
+_SECTION = re.compile(r'^## \d+\. ', re.M)
 _TYPES_TABLE = '<!-- interview-types -->'
 _STAGE_TYPES = '<!-- report-stage-types -->'
 # Without a caller (the server's own default) there is no list to show.
@@ -49,6 +52,18 @@ def _without_reports_part(text: str) -> str:
     return _REPORTS_PART.sub('', text)
 
 
+def _numbered(text: str) -> str:
+    """The ``## N.`` sections numbered 1, 2, … as they stand now."""
+    count = itertools.count(1)
+    return _SECTION.sub(lambda _: f'## {next(count)}. ', text)
+
+
+def _cell(text: str) -> str:
+    """An admin-typed name as one Markdown table cell: one line, no
+    column break."""
+    return ' '.join(text.split()).replace('|', '\\|')
+
+
 def _types_table(caller: McpCaller | None) -> str:
     """Section 5.1: one row per active interview type, in the admins'
     order; with reports, the stage each one pre-fills."""
@@ -64,12 +79,13 @@ def _types_table(caller: McpCaller | None) -> str:
             if row.stage == SYSTEM_REPORT_STAGE_TYPE:
                 stage += ' (stage_name required)'
             lines.append(
-                f'| `{row.key}` | {row.name_en} | {row.name_pt_br} | {stage} |'
+                f'| `{row.key}` | {_cell(row.name_en)} | '
+                f'{_cell(row.name_pt_br)} | {stage} |'
             )
         return '\n'.join(lines)
     lines = ['| key | name | Portuguese name |', '|---|---|---|']
     lines += [
-        f'| `{row.key}` | {row.name_en} | {row.name_pt_br} |'
+        f'| `{row.key}` | {_cell(row.name_en)} | {_cell(row.name_pt_br)} |'
         for row in caller.interview_types
     ]
     return '\n'.join(lines)
@@ -96,6 +112,7 @@ def build_instructions(caller: McpCaller | None) -> str:
     text = text.replace(_REPORTS_START + '\n', '').replace(
         _REPORTS_END + '\n', ''
     )
+    text = _numbered(text)
     text = text.replace(_TYPES_TABLE, _types_table(caller))
     text = text.replace(_STAGE_TYPES, _stage_keys(caller))
     if caller is None:

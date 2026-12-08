@@ -3,7 +3,10 @@ the REST answer carries, as a tool result with ``isError: true``.
 
 The text block reads ``"<detail> (<code>)"``; ``structuredContent`` is the
 REST body itself. One helper, ``error_answer`` in
-``presentation/handlers.py``, maps a domain exception for both."""
+``presentation/handlers.py``, maps a domain exception for both. A code
+whose answer depends on the transport gets the MCP's own words added to
+its detail (``MCP_ADVICE``: EVT-1017 says how to send the stage's report
+in the same call)."""
 
 import json
 from typing import Any
@@ -35,6 +38,22 @@ SCOPE_MISSING_BODY: dict[str, Any] = {
     'detail': SCOPE_MISSING,
     'code': ErrorCode.AUTH_MCP_SCOPE_MISSING.value,
 }
+
+# What an AI app does about a refusal, where the web's sentence cannot say.
+MCP_ADVICE: dict[str, str] = {
+    ErrorCode.EVT_LAST_STAGE_UNANSWERED.value: (
+        'Ask the user how it went and send it as pending_report in this '
+        'call, or send pending_report with "skipped": true if they would '
+        'rather not share it.'
+    ),
+}
+
+
+def with_advice(body: dict[str, Any]) -> dict[str, Any]:
+    advice = MCP_ADVICE.get(body.get('code', ''))
+    if advice is None or not isinstance(body.get('detail'), str):
+        return body
+    return {**body, 'detail': f'{body["detail"]} {advice}'}
 
 
 def _detail_text(detail: Any) -> str:
@@ -71,7 +90,7 @@ def exception_error(exc: Exception, tool_name: str) -> types.CallToolResult:
         return tool_error(validation_error_body(exc.errors(include_url=False)))
     answer = error_answer(exc)
     if answer is not None:
-        return tool_error(answer.body)
+        return tool_error(with_advice(answer.body))
     logger.error(
         'MCP tool failed',
         exc_info=exc,

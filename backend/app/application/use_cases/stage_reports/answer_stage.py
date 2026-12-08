@@ -99,13 +99,16 @@ class ReportCatalog:
             SYSTEM_REPORT_STAGE_TYPE,
         )
 
-    def stage_label(self, event: TypedStageEvent) -> str:
-        """The stage as the refusal names it: "Technical interview",
-        "Offer", "Denied"."""
-        if event.event_type is EventType.INTERVIEW:
-            key = event.interview_type or InterviewType.UNKNOWN.value
+    def label(self, event_type: EventType, interview_type: str | None) -> str:
+        """A stage as the refusal and the reminders name it: "Technical
+        interview" (an archived type by its name too), "Offer", "Denied"."""
+        if event_type is EventType.INTERVIEW:
+            key = interview_type or InterviewType.UNKNOWN.value
             return f'{self.names.get(key, key)} interview'
-        return event.event_type.value.capitalize()
+        return event_type.value.capitalize()
+
+    def stage_label(self, event: TypedStageEvent) -> str:
+        return self.label(event.event_type, event.interview_type)
 
 
 async def load_catalog(report_repo: StageReportRepository) -> ReportCatalog:
@@ -130,16 +133,29 @@ class StageAnswerer:
         data: ReportInputDTO,
         existing: StageReportModel | None = None,
     ) -> ReportContent:
-        current = (
-            existing.report_stage_type.key
-            if existing is not None and existing.report_stage_type is not None
+        """``data`` checked for an event of ``event_type``. A report that
+        replaces one of the same kind keeps the stage it holds (archived
+        or not, and Other with its name) unless ``data`` names another:
+        remapping the interview type never moves it (R-012)."""
+        kind = report_kind(event_type)
+        held = (
+            existing.report_stage_type
+            if existing is not None and existing.kind == kind.value
             else None
         )
+        current = held.key if held is not None else None
+        if (
+            existing is not None
+            and current == SYSTEM_REPORT_STAGE_TYPE
+            and data.stage_type is None
+            and data.stage_name is None
+        ):
+            data = data.model_copy(update={'stage_name': existing.stage_name})
         return validate_report(
-            report_kind(event_type),
+            kind,
             data,
             self.catalog.allowed(current),
-            self.catalog.default_stage(interview_type),
+            current or self.catalog.default_stage(interview_type),
         )
 
     async def write(
@@ -159,15 +175,15 @@ def own_report(report: StageReportModel | None) -> OwnReportDTO | None:
     """The author's own view of ``report`` (topics and stage loaded)."""
     if report is None:
         return None
+    # Named here, archived or not: the web lists only the active stages.
+    stage = report.report_stage_type
     return OwnReportDTO(
         public_id=report.public_id,
         kind=ReportKind(report.kind),
         skipped=report.skipped,
-        stage_type=(
-            report.report_stage_type.key
-            if report.report_stage_type is not None
-            else None
-        ),
+        stage_type=stage.key if stage is not None else None,
+        stage_type_name_en=stage.name_en if stage is not None else None,
+        stage_type_name_pt_br=stage.name_pt_br if stage is not None else None,
         stage_name=report.stage_name,
         topics=[topic.label for topic in report.topics],
         difficulty=report.difficulty,
