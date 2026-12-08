@@ -1864,6 +1864,25 @@ def _pending_ids(answer: dict[str, Any]) -> list[str]:
 
 
 _GUIDANCE = ('occurred', 'pending_report', 'evt-1017', 'report')
+# A schema's own descriptions (models' docstrings, fields') say none of
+# these to a user without reports either.
+_SCHEMA_GUIDANCE = (*_GUIDANCE, 'pending', 'stage', 'happened')
+
+
+def _descriptions(node: Any) -> list[str]:
+    """Every ``description`` a JSON schema carries, nested ones too."""
+    if isinstance(node, list):
+        return [text for item in node for text in _descriptions(item)]
+    if not isinstance(node, dict):
+        return []
+    own = node.get('description')
+    found = [own] if isinstance(own, str) else []
+    return found + [
+        text
+        for key, value in node.items()
+        if key != 'description'
+        for text in _descriptions(value)
+    ]
 
 
 async def test_report_fields_and_guidance_are_for_reports_users_only(
@@ -1882,6 +1901,13 @@ async def test_report_fields_and_guidance_are_for_reports_users_only(
     for tool in listed['tools']:
         text = tool['description'].lower()
         assert not any(word in text for word in _GUIDANCE), tool['name']
+        for described in _descriptions([
+            tool['inputSchema'],
+            tool.get('outputSchema'),
+        ]):
+            assert not any(
+                word in described.lower() for word in _SCHEMA_GUIDANCE
+            ), (tool['name'], described)
     add = next(t for t in listed['tools'] if t['name'] == 'add_timeline_event')
     props = add['inputSchema']['properties']
     assert not {'occurred', 'report', 'pending_report'} & set(props)
@@ -1924,6 +1950,12 @@ async def test_report_fields_and_guidance_are_for_reports_users_only(
     ):
         assert 'With interview reports' in tools[name]['description'], name
     assert 'EVT-1017' in tools['add_timeline_event']['description']
+    assert any(
+        'no report' in described
+        for described in _descriptions(
+            tools['edit_timeline_event']['outputSchema']
+        )
+    )
     text = (await call(mcp, token, 'guide', {}))['content'][0]['text']
     assert '## 6. Interview reports — always ask, never force' in text
     assert '| `unknown` | Unknown |' in text
@@ -2324,6 +2356,55 @@ async def test_a_report_alone_works_on_closed_and_archived_applications(
     assert skipped['report_status'] == 'skipped'
     reports = await _rows(async_engine, StageReportModel)
     assert [(r.skipped, r.difficulty) for r in reports] == [(True, None)]
+
+
+async def test_a_report_alone_on_rows_not_the_callers_is_not_found(
+    mcp: AsyncClient,
+    mcp_token_read_write,
+    async_engine,
+    interview_reports_beta,
+    second_user,
+):
+    """ADR-0004 on the report-only path: another user's application is
+    APP-1001; another user's event, or an event of another application,
+    under the caller's own application is EVT-1001. Nothing is written."""
+    token = mcp_token_read_write.token
+    theirs = await _seed(async_engine, SECOND_USER_ID)
+    mine = await _seed(async_engine, USER.id)
+    my_other = await _seed(async_engine, USER.id)
+    for rows in (theirs, mine, my_other):
+        await _set_occurred(async_engine, rows.event_id, False)
+    cases = [
+        (theirs.application_id, theirs.event_id, 'APP-1001'),
+        (mine.application_id, theirs.event_id, 'EVT-1001'),
+        (mine.application_id, my_other.event_id, 'EVT-1001'),
+    ]
+    for application_id, event_id, code in cases:
+        for report in (
+            {**REPORT, 'stage_type': 'technical'},
+            {'skipped': True},
+        ):
+            body = _error(
+                await call(
+                    mcp,
+                    token,
+                    'edit_timeline_event',
+                    {
+                        'application_id': str(application_id),
+                        'event_id': str(event_id),
+                        'report': report,
+                    },
+                )
+            )
+            assert body['code'] == code, (application_id, event_id, report)
+    assert await _rows(async_engine, StageReportModel) == []
+    # A report would have set them happened: untouched.
+    events = await _rows(async_engine, TimelineEventModel)
+    assert {(e.id, e.occurred) for e in events} == {
+        (theirs.event_id, False),
+        (mine.event_id, False),
+        (my_other.event_id, False),
+    }
 
 
 async def test_a_report_alone_needs_the_feature(
