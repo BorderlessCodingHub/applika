@@ -175,6 +175,22 @@ def test_any_interview_type_key_reaches_the_use_case(schema):
     assert 'enum' not in str(schema_json['properties']['interview_type'])
 
 
+@pytest.mark.parametrize('schema', WRITE_SCHEMAS)
+@pytest.mark.parametrize('key', ['', 'k' * 41])
+def test_an_interview_type_key_is_1_to_40_characters(schema, key):
+    """The key is bounded as the column is (``String(40)``): an empty or
+    longer one is refused before the use case looks it up."""
+    with pytest.raises(ValidationError):
+        schema(**_plain_body(event_type='interview', interview_type=key))
+    longest = schema(
+        **_plain_body(event_type='interview', interview_type='k' * 40)
+    )
+    assert longest.interview_type == 'k' * 40
+    bounds = str(schema.model_json_schema()['properties']['interview_type'])
+    assert "'maxLength': 40" in bounds
+    assert "'minLength': 1" in bounds
+
+
 # -- Denied reason (R-033..R-036, the same pattern) -------------------------
 
 
