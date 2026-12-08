@@ -19,7 +19,9 @@ import {
   browserTimeZone,
   timeZoneLabel,
 } from "@/components/timeline/timezone-options";
+import { interviewTypeRow } from "@/lib/interview-type-label";
 import { services } from "@/services/services";
+import { SEED_INTERVIEW_TYPE_ROWS } from "@/test/interview-types";
 
 /**
  * PRD 0008 / ADR 0012 (T046): the interview type select is shown ONLY for
@@ -36,6 +38,7 @@ vi.mock("@/services/services", () => ({
       update: vi.fn(),
       remove: vi.fn(),
       list: vi.fn(),
+      listInterviewTypes: vi.fn(),
     },
     applications: {
       finalize: vi.fn(),
@@ -53,6 +56,10 @@ beforeEach(() => {
   vi.mocked(services.applications.finalize).mockReset();
   vi.mocked(toast.success).mockReset();
   vi.mocked(toast.error).mockReset();
+  // The form asks for the managed interview types (`useInterviewTypes`).
+  vi.mocked(services.timeline.listInterviewTypes).mockResolvedValue([
+    ...SEED_INTERVIEW_TYPE_ROWS,
+  ]);
 });
 
 const CLOSE_BOX = { name: "Close the application" } as const;
@@ -194,6 +201,46 @@ describe("TimelineEventForm — interview type visibility (AC7)", () => {
         }),
       ),
     );
+  });
+});
+
+describe("TimelineEventForm — an archived interview type (ADR-0029)", () => {
+  const CULTURAL_EVENT: TimelineEventView = {
+    id: "cultural-1",
+    type: "interview",
+    interviewType: "cultural",
+    eventDate: "2026-07-01",
+  };
+
+  async function interviewTypeOptions(
+    user: ReturnType<typeof userEvent.setup>,
+  ) {
+    await user.click(screen.getByRole("combobox", { name: "Interview type" }));
+    return screen
+      .getAllByRole("option")
+      .map((option) => option.textContent ?? "");
+  }
+
+  it("keeps offering the archived type the event holds after the user picks another", async () => {
+    vi.mocked(services.timeline.listInterviewTypes).mockResolvedValue(
+      SEED_INTERVIEW_TYPE_ROWS.map((row) =>
+        row.key === "cultural" ? { ...row, archived: true } : row,
+      ),
+    );
+    const user = userEvent.setup();
+    renderForm({ event: CULTURAL_EVENT });
+    // The form's own answer lands: Cultural is archived.
+    await waitFor(() =>
+      expect(interviewTypeRow("cultural")?.archived).toBe(true),
+    );
+
+    expect(await interviewTypeOptions(user)).toContain("Cultural· Archived");
+    await user.click(screen.getByRole("option", { name: "Technical" }));
+    expect(
+      screen.getByRole("combobox", { name: "Interview type" }),
+    ).toHaveTextContent("Technical");
+
+    expect(await interviewTypeOptions(user)).toContain("Cultural· Archived");
   });
 });
 
