@@ -90,8 +90,8 @@ async def test_many_builds_the_derived_fields_in_one_query():
     assert screened.finalized is False
     assert screened.last_event is not None
     assert screened.last_event.event_type is EventType.INTERVIEW
-    assert screened.last_event.interview_type is (
-        InterviewType.INITIAL_SCREENING
+    assert screened.last_event.interview_type == (
+        InterviewType.INITIAL_SCREENING.value
     )
 
     assert empty.last_event is None
@@ -143,12 +143,12 @@ async def test_agenda_items_carry_event_and_interview_type():
     )
     first, second = items
     assert first.event_type is EventType.INTERVIEW
-    assert first.interview_type is InterviewType.TECHNICAL
+    assert first.interview_type == InterviewType.TECHNICAL.value
     assert first.step_date == date(2026, 2, 1)
     assert (first.start_time, first.end_time) == (time(9), time(10))
     assert (first.company_name, first.role) == ('Acme', 'Dev')
     assert 'step_name' not in first.model_dump()
-    assert second.interview_type is InterviewType.UNKNOWN
+    assert second.interview_type == InterviewType.UNKNOWN.value
 
 
 async def test_agenda_empty():

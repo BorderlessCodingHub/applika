@@ -23,20 +23,18 @@ export interface TrendPoint {
   total_applications: number;
 }
 
-import type {
-  InterviewType,
-  TimelineEventType,
-} from "@/components/timeline/timeline-types";
+import type { TimelineEventType } from "@/components/timeline/timeline-types";
 
 /**
  * One row of `GET /applications/statistics/steps/conversion_rate` (PRD 0008,
  * ADR 0012). A "step" is now a timeline STAGE — an interview type, or
- * `offer`/`denied` — never a step-definition row (R-021/R-023). Always 9 rows,
- * in `TIMELINE_STAGES` order (`@/components/timeline/timeline-options`).
+ * `offer`/`denied` — never a step-definition row (R-021/R-023). Every active
+ * interview type in the admins' order (an archived one only while the user
+ * has events of it), then offer and denied (ADR-0029).
  */
 export interface StepConversion {
   event_type: TimelineEventType;
-  interview_type: InterviewType | null;
+  interview_type: string | null;
   conversion_rate: number;
   total_applications: number;
 }
@@ -47,7 +45,7 @@ export interface StepConversion {
  */
 export interface StepAvgDays {
   event_type: TimelineEventType;
-  interview_type: InterviewType | null;
+  interview_type: string | null;
   average_days: number;
 }
 

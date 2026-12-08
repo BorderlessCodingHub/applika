@@ -10,7 +10,6 @@ from app.core.enums import (
     DeniedReason,
     EventType,
     ExperienceLevel,
-    InterviewType,
     SalaryPeriod,
     WorkMode,
 )
@@ -103,7 +102,7 @@ class ApplicationLastEvent(BaseModel):
 
     id: int
     event_type: EventType
-    interview_type: InterviewType | None = None
+    interview_type: str | None = None
     denied_reason: DeniedReason | None = None
     date: date
 

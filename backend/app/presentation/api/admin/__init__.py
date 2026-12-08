@@ -1,5 +1,8 @@
 from app.presentation.api.admin.companies import router as companies_router
 from app.presentation.api.admin.features import router as features_router
+from app.presentation.api.admin.interview_types import (
+    router as interview_types_router,
+)
 from app.presentation.api.admin.jobs import router as jobs_router
 from app.presentation.api.admin.platforms import router as platforms_router
 from app.presentation.api.admin.report_webhooks import (
@@ -20,4 +23,5 @@ routers = [
     report_webhooks_router,
     jobs_router,
     features_router,
+    interview_types_router,
 ]

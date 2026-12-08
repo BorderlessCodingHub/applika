@@ -98,13 +98,16 @@ class EventType(StrEnum):
 
 
 class InterviewType(StrEnum):
-    """Interview type, only on ``interview`` events (R-002, R-003).
+    """The seven seeded interview type keys: seed and system constants only.
 
-    The owner: "i would like to create interviews types, hard coded ones (this
-    only appears when the step is an interview type) so the user can select
-    between initial screening, technical, cultural, and some other, and use
-    unknown as default". The declaration order is the stage order of the
-    per-stage statistics (R-023).
+    Interview types are an admin table since ADR-0029 (``interview_types``,
+    amending ADR-0012 Delta 1): every reader takes the key as a ``str``, and
+    the order is the table's ``sort_order``. These members are the keys
+    revision ``8064c71d218a`` seeded, the labels of the PG type
+    ``interview_type`` (still used by ``steps_definition``), the system
+    default ``unknown`` and the one-per-application ``initial_screening``.
+    Until Release C the image before ADR-0029 still writes these values
+    through the transitional sync trigger, so none of them is ever deleted.
     """
 
     UNKNOWN = 'unknown'
@@ -114,6 +117,14 @@ class InterviewType(StrEnum):
     HIRING_MANAGER = 'hiring_manager'
     TAKE_HOME = 'take_home'
     FINAL = 'final'
+
+
+SYSTEM_REPORT_STAGE_TYPE = 'other'
+"""The system report stage type (ADR-0029): always last, never archived,
+never deleted; ``unknown`` pre-fills it."""
+
+MAX_STAGE_TOPICS = 12
+"""Suggested topics a report stage type holds at most (ADR-0029)."""
 
 
 class BorderlessAccountStatus(StrEnum):
