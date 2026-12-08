@@ -379,7 +379,20 @@ def test_no_mcp_tool_output_carries_a_cli_only_field():
     for tool in registry.tools:
         if tool.output_schema is None:
             continue
-        properties = _keys(tool.output_schema)
+        # A denied stage report's own ``feedback`` (ADR-0029: specific,
+        # generic, none) lives inside ``report``; it is not the retired
+        # application ``feedback`` the CLI read.
+        schema = {
+            key: value
+            for key, value in tool.output_schema.items()
+            if key != '$defs'
+        }
+        defs = {
+            name: definition
+            for name, definition in tool.output_schema.get('$defs', {}).items()
+            if name != 'OwnReport'
+        }
+        properties = _keys(schema) | _keys(defs)
         assert not CLI_ONLY_FIELDS & properties, tool.name
 
 

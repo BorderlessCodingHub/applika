@@ -96,6 +96,14 @@ async function seedInterview(
     },
   );
   expect(response.ok(), await response.text()).toBeTruthy();
+  // e2e-user has stage reports (ADR-0029): the next event is refused while
+  // this stage has no answer, so the seed skips its report.
+  const { id } = (await response.json()) as { id: string };
+  const skipped = await request.put(
+    apiUrl(`/applications/${applicationId}/timeline/${id}/report`),
+    { headers: apiHeaders(), data: { skipped: true } },
+  );
+  expect(skipped.ok(), await skipped.text()).toBeTruthy();
 }
 
 async function deleteApplication(

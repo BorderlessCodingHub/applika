@@ -1,3 +1,4 @@
+import type { OwnReport, ReportStatus } from "@/services/types/timeline";
 /**
  * Presentational view-models for the application timeline (PRD 0008, ADR 0012).
  *
@@ -137,4 +138,12 @@ export interface TimelineEventView {
   salaryAmount?: string | null;
   /** Offer-only: ISO-4217 currency code (uppercase, e.g. `GBP`). */
   salaryCurrency?: string | null;
+  /** When the event was logged (the last tie-break of the timeline order). */
+  createdAt?: string;
+  /** ADR-0029 (interview reports): "Has it happened?"; null: never asked. */
+  occurred?: boolean | null;
+  /** ADR-0029: where the stage stands on its report; null: not asked. */
+  reportStatus?: ReportStatus | null;
+  /** ADR-0029: the user's own report on this stage. */
+  report?: OwnReport | null;
 }

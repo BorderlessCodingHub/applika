@@ -25,9 +25,13 @@ import type {
   ReportStageTypeCreate,
   ReportStageTypeUpdate,
 } from "@/services/types/admin";
-import type { InterviewTypeRow } from "@/services/types/timeline";
+import type {
+  InterviewTypeRow,
+  ReportStageTypeRow,
+} from "@/services/types/timeline";
 
 export const INTERVIEW_TYPES_QUERY_KEY = ["interview-types"] as const;
+export const REPORT_STAGE_TYPES_QUERY_KEY = ["report-stage-types"] as const;
 export const ADMIN_INTERVIEW_TYPES_KEY = ["admin", "interview-types"] as const;
 export const ADMIN_STAGE_TYPES_KEY = ["admin", "report-stage-types"] as const;
 
@@ -52,6 +56,23 @@ export function useInterviewTypes(enabled = true) {
     enabled,
     staleTime: 0,
     refetchOnWindowFocus: true,
+  });
+}
+
+/**
+ * `GET /report-stage-types` (ADR-0029, `interview_reports` only): the
+ * stages a new report may pick, with their suggested topics, active rows in
+ * the admins' order, Other last. Mount it only where the feature is on (the
+ * route is gated: 404 otherwise). Fresh on every mount, like the interview
+ * types, so an admin's new stage or topic shows on the next sheet.
+ */
+export function useReportStageTypes(enabled = true) {
+  return useQuery({
+    queryKey: REPORT_STAGE_TYPES_QUERY_KEY,
+    queryFn: (): Promise<ReportStageTypeRow[]> =>
+      services.timeline.listReportStageTypes(),
+    enabled,
+    staleTime: 0,
   });
 }
 

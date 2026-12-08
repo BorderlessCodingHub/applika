@@ -3,6 +3,9 @@ import type { ITimelineService } from "@/services/interfaces/i-timeline-service"
 import type {
   CreateTimelineEventPayload,
   InterviewTypeRow,
+  OwnReport,
+  ReportStageTypeRow,
+  StageReportPayload,
   TimelineEvent,
   UpdateTimelineEventPayload,
 } from "@/services/types/timeline";
@@ -50,6 +53,23 @@ export class TimelineService implements ITimelineService {
 
   async listInterviewTypes(): Promise<InterviewTypeRow[]> {
     const { data } = await api.get<InterviewTypeRow[]>("/interview-types");
+    return data;
+  }
+
+  async listReportStageTypes(): Promise<ReportStageTypeRow[]> {
+    const { data } = await api.get<ReportStageTypeRow[]>("/report-stage-types");
+    return data;
+  }
+
+  async putStageReport(
+    applicationId: string,
+    eventId: string,
+    payload: StageReportPayload,
+  ): Promise<OwnReport> {
+    const { data } = await api.put<OwnReport>(
+      `/applications/${applicationId}/timeline/${eventId}/report`,
+      payload,
+    );
     return data;
   }
 }

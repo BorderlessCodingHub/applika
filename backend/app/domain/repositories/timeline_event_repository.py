@@ -133,12 +133,23 @@ class TimelineEventRepository:
         )
         return found is not None
 
-    async def create(self, values: dict[str, Any]) -> TimelineEventModel:
-        """Persist a new event. Owns the transaction."""
+    async def _end(self, commit: bool) -> None:
+        if commit:
+            await self.session.commit()
+        else:
+            await self.session.flush()
+
+    async def create(
+        self, values: dict[str, Any], commit: bool = True
+    ) -> TimelineEventModel:
+        """Persist a new event. Owns the transaction, unless ``commit`` is
+        false: then it only flushes, inside the caller's unit of work (the
+        event and its stage reports, ADR-0029); a failure still rolls the
+        whole unit back."""
         event = TimelineEventModel(**values)
         self.session.add(event)
         try:
-            await self.session.commit()
+            await self._end(commit)
             await self.session.refresh(event)
         except IntegrityError as error:
             await self.session.rollback()
@@ -152,13 +163,17 @@ class TimelineEventRepository:
         return event
 
     async def update(
-        self, event: TimelineEventModel, changes: dict[str, Any]
+        self,
+        event: TimelineEventModel,
+        changes: dict[str, Any],
+        commit: bool = True,
     ) -> TimelineEventModel:
-        """Full replacement: every key of ``changes`` is assigned."""
+        """Full replacement: every key of ``changes`` is assigned. With
+        ``commit`` false it only flushes, as :meth:`create`."""
         try:
             for key, value in changes.items():
                 setattr(event, key, value)
-            await self.session.commit()
+            await self._end(commit)
             await self.session.refresh(event)
         except IntegrityError as error:
             await self.session.rollback()

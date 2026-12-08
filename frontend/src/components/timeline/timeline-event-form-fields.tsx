@@ -35,6 +35,13 @@ export interface TimelineEventFormFieldsProps {
   /** `salary_currency` — currency `Select` of `CURRENCY_OPTIONS`. Offer only. */
   salaryCurrencyField: ReactNode;
   /**
+   * "Has it happened?" (ADR-0029, R-001), right after the date. Interview
+   * only, and only with the interview reports feature (null otherwise).
+   */
+  occurredField?: ReactNode;
+  /** A line on what the report step does next (reports feature only). */
+  reportHint?: ReactNode;
+  /**
    * Reveals the interview type field right under the type selector AND the
    * schedule group (start, end, timezone). Drive it from
    * `useWatch({ name: "event_type" }) === "interview"`. When false, all four
@@ -83,6 +90,8 @@ export function TimelineEventFormFields({
   salaryPeriodField,
   salaryAmountField,
   salaryCurrencyField,
+  occurredField,
+  reportHint,
   isInterview,
   isOffer,
   isDenied = false,
@@ -117,6 +126,10 @@ export function TimelineEventFormFields({
       ) : null}
 
       {eventDateField}
+
+      {isInterview && occurredField ? occurredField : null}
+
+      {reportHint ?? null}
 
       {isInterview ? (
         <fieldset

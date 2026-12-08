@@ -462,7 +462,7 @@ class FakeFeature:
         self.id = feature_id
 
 
-FEATURE_IDS = {'jobs': 77, 'cvs': 88}
+FEATURE_IDS = {'jobs': 77, 'cvs': 88, 'interview_reports': 99}
 
 
 class FakeFeatureRepository:
@@ -511,19 +511,27 @@ async def test_reset_beta_features_puts_jobs_and_cvs_back_in_a_known_state(
     assert fake_repo.calls == [
         ('get_by_key', 'jobs'),
         ('get_by_key', 'cvs'),
+        ('get_by_key', 'interview_reports'),
         ('set_stage', 77, FeatureStage.BETA),
         ('add_user', 77, 11, 22),
         ('remove_user', 77, 33),
         ('set_stage', 88, FeatureStage.BETA),
         ('add_user', 88, 11, 22),
         ('remove_user', 88, 33),
+        ('set_stage', 99, FeatureStage.BETA),
+        ('add_user', 99, 11, 22),
+        ('remove_user', 99, 33),
         ('clear_opt_outs', 22),
     ]
 
 
 @pytest.mark.parametrize(
     ('missing', 'revision'),
-    [('jobs', '641001baff09'), ('cvs', 'f28e3d9705dd')],
+    [
+        ('jobs', '641001baff09'),
+        ('cvs', 'f28e3d9705dd'),
+        ('interview_reports', '8064c71d218a'),
+    ],
 )
 async def test_reset_beta_features_fails_loudly_without_a_feature_row(
     monkeypatch, missing: str, revision: str
