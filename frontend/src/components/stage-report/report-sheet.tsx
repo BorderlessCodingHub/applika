@@ -157,17 +157,30 @@ function ReportSheetBody({
   const [draft, setForm] = useState<ReportFormState>(() =>
     initialReportForm(prefill, rows, event.report),
   );
-  // Until the user picks a stage, it follows the pre-fill: the interview
-  // type catalog or the stage list may land after the sheet opens.
+  // Until the user touches the stage group (a stage chip, the Stage name or
+  // the topics), the stage follows the pre-fill: the interview type catalog
+  // or the stage list may land after the sheet opens. A stage it moves to
+  // starts with no topics, as a picked one does.
   const [stagePicked, setStagePicked] = useState(false);
-  const form: ReportFormState = stagePicked
-    ? draft
-    : { ...draft, stageType: initialStage(prefill, rows, event.report) };
+  const derivedStage = initialStage(prefill, rows, event.report);
+  const form: ReportFormState =
+    stagePicked || derivedStage === draft.stageType
+      ? draft
+      : { ...draft, stageType: derivedStage, topics: [] };
   const put = usePutStageReport();
   const notesId = useId();
   const skipId = useId();
   const set = (patch: Partial<ReportFormState>) =>
     setForm((current) => ({ ...current, ...patch }));
+  // A touch in the stage group keeps the stage the user sees from then on.
+  const setStageGroup = (patch: Partial<ReportFormState>) => {
+    if (stagePicked) {
+      set(patch);
+      return;
+    }
+    setStagePicked(true);
+    set({ stageType: form.stageType, topics: form.topics, ...patch });
+  };
 
   const ready = isReportReady(kind, form);
   const missing = missingFields(kind, form);
@@ -317,14 +330,13 @@ function ReportSheetBody({
               <StageChips
                 stages={rows}
                 value={form.stageType}
-                onChange={(stageType) => {
-                  setStagePicked(true);
-                  set({ stageType, topics: [] });
-                }}
+                onChange={(stageType) =>
+                  setStageGroup({ stageType, topics: [] })
+                }
                 prefill={prefill}
                 prefillTypeName={typeName}
                 stageName={form.stageName}
-                onStageNameChange={(name) => set({ stageName: name })}
+                onStageNameChange={(name) => setStageGroup({ stageName: name })}
                 nameOf={(row) => stageName(row, locale)}
                 disabled={form.skip || busy}
               />
@@ -336,7 +348,9 @@ function ReportSheetBody({
                 )}
                 extra={form.extraTopics}
                 value={form.topics}
-                onChange={(topics, extraTopics) => set({ topics, extraTopics })}
+                onChange={(topics, extraTopics) =>
+                  setStageGroup({ topics, extraTopics })
+                }
                 disabled={form.skip || busy}
               />
             </>
