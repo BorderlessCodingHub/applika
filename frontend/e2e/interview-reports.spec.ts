@@ -77,7 +77,11 @@ async function createType(page: Page, name: string, phone: boolean) {
   await expect(sheet.getByLabel(/^Key/)).toHaveValue(
     name.toLowerCase().replace(/[^a-z0-9]+/g, "_"),
   );
-  await sheet.getByRole("radio", { name: "Technical" }).check({ force: true });
+  // A person taps the option's label; the radio inside it is visually hidden.
+  await sheet
+    .locator('[data-slot="stage-option"]', { hasText: /^Technical$/ })
+    .click();
+  await expect(sheet.getByRole("radio", { name: "Technical" })).toBeChecked();
   await sheet.getByRole("button", { name: "Create" }).click();
   await expect(sheet).toBeHidden({ timeout: 15_000 });
   await expect(
