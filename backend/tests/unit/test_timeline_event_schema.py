@@ -495,6 +495,10 @@ def test_out_serialization_schema_still_lists_every_field():
         'salary_currency',
         'created_at',
         'updated_at',
+        # ADR-0029: null without the interview reports feature.
+        'occurred',
+        'report_status',
+        'report',
     }
     assert set(schema['required']) == {
         'id',

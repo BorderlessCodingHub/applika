@@ -47,6 +47,10 @@ EVENT_KEYS = {
     'salary_period',
     'created_at',
     'updated_at',
+    # ADR-0029: null without the interview reports feature.
+    'occurred',
+    'report_status',
+    'report',
 }
 # R-038/R-039: a non-interview event's response omits the three
 # schedule keys entirely (not null - absent).
@@ -957,3 +961,197 @@ def test_the_model_mirrors_the_event_type_check():
     assert checks['ck_timeline_events_event_type'] == (
         "event_type IN ('interview', 'offer', 'denied')"
     )
+
+
+# ---------------------------------------------------------------------------
+# Stage reports (ADR-0029, R-001..R-004, R-028): "Has it happened?" and the
+# last stage's answer before the next update.
+# ---------------------------------------------------------------------------
+
+
+def _report_url(event_id: int | str) -> str:
+    return f'{BASE}/{event_id}/report'
+
+
+async def test_occurred_without_the_feature_is_a_validation_error(
+    async_client: AsyncClient, db_session: AsyncSession
+):
+    await ts.seed_open_application(db_session)
+    answer = await async_client.post(BASE, json=_interview(occurred=True))
+    assert answer.status_code == 422
+    assert answer.json()['code'] == 'GEN-1003'
+
+
+async def test_without_the_feature_an_update_is_never_refused_for_a_report(
+    async_client: AsyncClient, db_session: AsyncSession
+):
+    await ts.seed(
+        db_session,
+        *ts.catalog(),
+        ts.application(),
+        ts.event(10, occurred=False),
+    )
+    answer = await async_client.post(BASE, json=_interview('technical'))
+    assert answer.status_code == 201, answer.text
+    body = answer.json()
+    assert (body['occurred'], body['report_status'], body['report']) == (
+        None,
+        None,
+        None,
+    )
+
+
+async def test_an_interview_left_unanswered_is_not_yet_and_has_no_report(
+    async_client: AsyncClient, db_session: AsyncSession, interview_reports_beta
+):
+    await ts.seed_open_application(db_session)
+    answer = await async_client.post(BASE, json=_interview('technical'))
+    assert answer.status_code == 201, answer.text
+    assert answer.json()['occurred'] is False
+    assert answer.json()['report_status'] == 'not_yet'
+    assert answer.json()['report'] is None
+
+
+async def test_an_interview_that_happened_is_pending_until_reported(
+    async_client: AsyncClient, db_session: AsyncSession, interview_reports_beta
+):
+    await ts.seed_open_application(db_session)
+    answer = await async_client.post(
+        BASE, json=_interview('technical', occurred=True)
+    )
+    assert answer.json()['occurred'] is True
+    assert answer.json()['report_status'] == 'pending'
+
+
+@pytest.mark.parametrize(
+    'body', [_offer(occurred=True), _denied(occurred=False)]
+)
+async def test_occurred_belongs_to_interviews_only(
+    async_client: AsyncClient,
+    db_session: AsyncSession,
+    interview_reports_beta,
+    body,
+):
+    await ts.seed_open_application(db_session)
+    answer = await async_client.post(BASE, json=body)
+    assert answer.status_code == 422
+    assert answer.json()['code'] == 'EVT-1011'
+
+
+async def test_offers_and_denials_always_happened(
+    async_client: AsyncClient, db_session: AsyncSession, interview_reports_beta
+):
+    await ts.seed_open_application(db_session)
+    answer = await async_client.post(BASE, json=_denied())
+    assert answer.json()['occurred'] is True
+    assert answer.json()['report_status'] == 'pending'
+
+
+@pytest.mark.parametrize('occurred', [False, True])
+async def test_the_next_update_is_refused_while_the_last_stage_is_due(
+    async_client: AsyncClient,
+    db_session: AsyncSession,
+    interview_reports_beta,
+    occurred,
+):
+    """R-028 widened: logged Not yet, or happened with no answer."""
+    await ts.seed(
+        db_session,
+        *ts.catalog(),
+        ts.application(),
+        ts.event(
+            10,
+            interview_type='technical',
+            occurred=occurred,
+            event_date=date(2025, 12, 3),
+        ),
+    )
+    refused = await async_client.post(
+        BASE, json=_interview('final', event_date='2025-12-10')
+    )
+    assert refused.status_code == 409
+    assert refused.json() == {
+        'detail': (
+            'The last stage, Technical interview (2025-12-03), has no report '
+            'yet. Ask the user how it went and send it as pending_report in '
+            'this call, or send pending_report with "skipped": true if they '
+            'would rather not share it.'
+        ),
+        'code': 'EVT-1017',
+        'params': {'stage': 'Technical interview', 'date': '2025-12-03'},
+    }
+    listed = await async_client.get(BASE)
+    assert len(listed.json()) == 1
+
+    await async_client.put(_report_url(10), json={'skipped': True})
+    accepted = await async_client.post(
+        BASE, json=_interview('final', event_date='2025-12-10')
+    )
+    assert accepted.status_code == 201, accepted.text
+    statuses = {
+        e['id']: e['report_status']
+        for e in (await async_client.get(BASE)).json()
+    }
+    # Skipped is never asked again.
+    assert statuses['10'] == 'skipped'
+
+
+async def test_an_earlier_stage_still_due_never_blocks(
+    async_client: AsyncClient, db_session: AsyncSession, interview_reports_beta
+):
+    await ts.seed(
+        db_session,
+        *ts.catalog(),
+        ts.application(),
+        ts.event(10, occurred=True, event_date=date(2025, 12, 2)),
+        ts.event(11, occurred=False, event_date=date(2025, 12, 3)),
+    )
+    await async_client.put(_report_url(11), json={'skipped': True})
+    accepted = await async_client.post(
+        BASE, json=_interview('final', event_date='2025-12-10')
+    )
+    assert accepted.status_code == 201
+    statuses = {
+        e['id']: e['report_status']
+        for e in (await async_client.get(BASE)).json()
+    }
+    assert statuses['10'] == 'pending'
+
+
+async def test_an_edit_is_never_refused_and_keeps_occurred_unless_sent(
+    async_client: AsyncClient, db_session: AsyncSession, interview_reports_beta
+):
+    await ts.seed(
+        db_session,
+        *ts.catalog(),
+        ts.application(),
+        ts.event(10, occurred=True, event_date=date(2025, 12, 2)),
+        ts.event(11, occurred=False, event_date=date(2025, 12, 3)),
+    )
+    kept = await async_client.put(
+        f'{BASE}/10', json=_interview('technical', event_date='2025-12-02')
+    )
+    assert kept.status_code == 200, kept.text
+    assert kept.json()['occurred'] is True
+    happened = await async_client.put(
+        f'{BASE}/11',
+        json=_interview('final', event_date='2025-12-03', occurred=True),
+    )
+    assert happened.json()['occurred'] is True
+    assert happened.json()['report_status'] == 'pending'
+
+
+async def test_an_edit_without_the_feature_never_clears_occurred(
+    async_client: AsyncClient, db_session: AsyncSession
+):
+    await ts.seed(
+        db_session,
+        *ts.catalog(),
+        ts.application(),
+        ts.event(10, occurred=False),
+    )
+    await async_client.put(f'{BASE}/10', json=_interview('technical'))
+    db_session.expire_all()
+    stored = await db_session.get(TimelineEventModel, 10)
+    assert stored is not None
+    assert stored.occurred is False

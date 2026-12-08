@@ -27,6 +27,14 @@ CVS_DESCRIPTION = (
     'CV flow.'
 )
 
+INTERVIEW_REPORTS_FEATURE_ID = 8200000000000000003
+INTERVIEW_REPORTS_NAME = 'Interview reports'
+INTERVIEW_REPORTS_DESCRIPTION = (
+    'A short report on each interview stage, offer and denial, asked when '
+    'an application moves on, and shown without its author on the company '
+    'page.'
+)
+
 
 async def seed_jobs_feature(session: AsyncSession) -> int:
     session.add(
@@ -56,6 +64,23 @@ async def seed_cvs_feature(session: AsyncSession) -> int:
     )
     await session.commit()
     return CVS_FEATURE_ID
+
+
+async def seed_interview_reports_feature(session: AsyncSession) -> int:
+    """The ``interview_reports`` row as revision ``8064c71d218a`` seeds it
+    (ADR-0029): ``beta``, no list row."""
+    session.add(
+        FeatureModel(
+            id=INTERVIEW_REPORTS_FEATURE_ID,
+            key='interview_reports',
+            name=INTERVIEW_REPORTS_NAME,
+            description=INTERVIEW_REPORTS_DESCRIPTION,
+            stage='beta',
+            released_at=None,
+        )
+    )
+    await session.commit()
+    return INTERVIEW_REPORTS_FEATURE_ID
 
 
 async def enrol(

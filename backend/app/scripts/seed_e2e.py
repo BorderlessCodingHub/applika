@@ -240,13 +240,17 @@ async def upsert_users() -> tuple[Identity, Identity, Identity]:
 BETA_FEATURE_REVISIONS: tuple[tuple[FeatureKey, str], ...] = (
     (FeatureKey.JOBS, '641001baff09'),
     (FeatureKey.CVS, 'f28e3d9705dd'),
+    # ADR-0029: e2e-user is asked for stage reports on every update, so
+    # the timeline, agenda, phone and CV specs answer those prompts.
+    (FeatureKey.INTERVIEW_REPORTS, '8064c71d218a'),
 )
 
 
 async def reset_beta_features(
     user: Identity, admin: Identity, discord_user: Identity
 ) -> None:
-    """Put ``jobs`` and ``cvs`` back in ``beta`` (``released_at`` NULL),
+    """Put ``jobs``, ``cvs`` and ``interview_reports`` back in ``beta``
+    (``released_at`` NULL),
     enrol ``e2e-user`` (added by ``e2e-admin``), take ``e2e-discord`` off
     each list and clear every opt-out of ``e2e-admin`` - the same state on
     every run (ADR-0018). Every row is looked up before anything is

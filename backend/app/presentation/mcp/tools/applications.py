@@ -10,6 +10,9 @@ the full replace the REST ``PUT`` expects.
 from datetime import date
 from typing import Any, Literal
 
+from mcp import types
+from pydantic import BaseModel, model_validator
+
 from app.application.dto.application import (
     ApplicationCreateDTO,
     FinalizeOutcomeDTO,
@@ -44,6 +47,9 @@ from app.domain.repositories.application_repository import (
 from app.domain.repositories.company_repository import CompanyRepository
 from app.domain.repositories.cycle_repository import CycleRepository
 from app.domain.repositories.platform_repository import PlatformRepository
+from app.domain.repositories.stage_report_repository import (
+    StageReportRepository,
+)
 from app.domain.repositories.timeline_event_repository import (
     TimelineEventRepository,
 )
@@ -69,11 +75,20 @@ from app.presentation.mcp.tools.common import (
     partial_model,
     read_model,
 )
+from app.presentation.mcp.tools.timeline import (
+    ClosedApplication,
+    report_request,
+    with_pending_reports,
+)
 from app.presentation.schemas.application import (
     Application,
     CreateApplication,
     FinalizeWithOutcome,
     UpdateApplication,
+)
+from app.presentation.schemas.stage_report import (
+    PendingReportIn,
+    StageReportIn,
 )
 
 # The nullable fields ``edit_application`` can clear; ``salary`` clears the
@@ -130,6 +145,17 @@ EditApplicationIn = partial_model(
 
 class FinalizeApplicationIn(FinalizeWithOutcome):
     application_id: SnowflakeID
+    # ADR-0029: the last stage's answer, and the outcome event's report.
+    pending_report: PendingReportIn | None = None
+    report: StageReportIn | None = None
+
+    @model_validator(mode='after')
+    def _report_needs_an_outcome(self) -> 'FinalizeApplicationIn':
+        if self.report is not None and self.outcome is None:
+            raise ValueError(
+                "report is the outcome event's report: send it with outcome"
+            )
+        return self
 
 
 async def _own_application(
@@ -264,25 +290,35 @@ async def edit_application(ctx: ToolContext, args: Any) -> Application:
 
 async def finalize_application(
     ctx: ToolContext, args: FinalizeApplicationIn
-) -> Application:
+) -> BaseModel | types.CallToolResult:
     """No outcome: the plain close (idempotent). An outcome: the ``offer`` or
     ``denied`` event and the close in one write (the REST finalize)."""
     app_repo = ApplicationRepository(ctx.session)
+    timeline_repo = TimelineEventRepository(ctx.session)
+    report_repo = StageReportRepository(ctx.session)
     model = read_model(ctx.session)
+    reports = report_request(ctx, args.report, args.pending_report)
     if args.outcome is None:
-        closed = await FinalizeApplicationUseCase(app_repo, model).execute(
-            args.application_id, ctx.user_id
+        closed = await FinalizeApplicationUseCase(
+            app_repo, model, timeline_repo, report_repo
+        ).execute(args.application_id, ctx.user_id, reports)
+    else:
+        use_case = FinalizeApplicationWithOutcomeUseCase(
+            app_repo, timeline_repo, model, report_repo
         )
-        return Application.model_validate(closed)
-    use_case = FinalizeApplicationWithOutcomeUseCase(
-        app_repo, TimelineEventRepository(ctx.session), model
+        closed = await use_case.execute(
+            args.application_id,
+            ctx.user_id,
+            FinalizeOutcomeDTO(
+                **args.model_dump(
+                    exclude={'application_id', 'pending_report', 'report'}
+                )
+            ),
+            reports,
+        )
+    return await with_pending_reports(
+        ctx, args.application_id, ClosedApplication.model_validate(closed)
     )
-    closed = await use_case.execute(
-        args.application_id,
-        ctx.user_id,
-        FinalizeOutcomeDTO(**args.model_dump(exclude={'application_id'})),
-    )
-    return Application.model_validate(closed)
 
 
 async def reopen_application(
@@ -364,12 +400,15 @@ TOOLS = (
             '(denied_reason optional) it also records that event, on '
             "event_date (not in the future; absent, today's UTC date, so "
             "send the user's local date). Reopen it with "
-            'reopen_application.'
+            'reopen_application. With interview reports: pending_report '
+            'answers the last stage when it has no report (else the close '
+            "is refused, EVT-1017) and report is the outcome's own "
+            'report, in this same call.'
         ),
         scope=McpScope.WRITE,
         input_model=FinalizeApplicationIn,
         handler=finalize_application,
-        output_schema=_ONE,
+        output_schema=object_output(ClosedApplication),
     ),
     McpTool(
         name='reopen_application',

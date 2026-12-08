@@ -12,6 +12,8 @@ interface TimelineEventListProps {
    * actions — pass `undefined`/omit when the application is read-only.
    */
   renderActions?: (event: TimelineEventView) => ReactNode;
+  /** Each stage's report status and action (ADR-0029, R-013). */
+  renderReport?: (event: TimelineEventView) => ReactNode;
   className?: string;
 }
 
@@ -25,13 +27,18 @@ interface TimelineEventListProps {
 export function TimelineEventList({
   events,
   renderActions,
+  renderReport,
   className,
 }: TimelineEventListProps) {
   return (
     <ol className={cn("flex flex-col gap-3", className)}>
       {events.map((event) => (
         <li key={event.id}>
-          <TimelineEventCard event={event} actions={renderActions?.(event)} />
+          <TimelineEventCard
+            event={event}
+            actions={renderActions?.(event)}
+            report={renderReport?.(event)}
+          />
         </li>
       ))}
     </ol>

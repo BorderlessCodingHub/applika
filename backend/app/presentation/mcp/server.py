@@ -10,6 +10,12 @@ so it reads the same caller from ``current_caller``.
 
 A session manager runs once (``run()``), so ``McpRuntime`` builds a fresh
 one each time the app's lifespan starts.
+
+The tool schemas are built per caller (``McpTool.as_mcp(caller)``): the
+interview and stage type enums come from the managed lists the guard read
+for this request, and a caller without ``interview_reports`` sees no
+report field (ADR-0029). An answer that leaves a stage without its report
+ends with the reports reminder, after the guide tip.
 """
 
 from collections.abc import AsyncIterator
@@ -32,6 +38,7 @@ from app.presentation.mcp.instructions import build_instructions
 from app.presentation.mcp.registry import ToolRegistry
 from app.presentation.mcp.tools import ALL_TOOLS
 from app.presentation.mcp.tools.guide import with_guide_tip
+from app.presentation.mcp.tools.timeline import with_reports_nudge
 
 SERVER_NAME = 'applika'
 SERVER_VERSION = '2.2.0'
@@ -69,7 +76,7 @@ def build_server(registry: ToolRegistry) -> ApplikaMcpServer:
     @server.list_tools()
     async def list_tools() -> list[types.Tool]:
         caller = request_caller(server)
-        return [tool.as_mcp() for tool in registry.visible(caller)]
+        return [tool.as_mcp(caller) for tool in registry.visible(caller)]
 
     # Input is validated by each tool's own model (the REST schema), after
     # the scope and ``cvs`` checks, so a refusal never depends on the
@@ -82,9 +89,8 @@ def build_server(registry: ToolRegistry) -> ApplikaMcpServer:
         name: str, arguments: dict[str, Any]
     ) -> types.CallToolResult:
         caller = request_caller(server)
-        return with_guide_tip(
-            name, await registry.call(caller, name, arguments)
-        )
+        answer = await registry.call(caller, name, arguments)
+        return with_reports_nudge(with_guide_tip(name, answer))
 
     return server
 

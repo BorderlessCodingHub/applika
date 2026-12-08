@@ -11,6 +11,7 @@ from app.application.dto.application import (
     ApplicationUpdateDTO,
     FinalizeOutcomeDTO,
 )
+from app.application.dto.stage_report import ReportRequestDTO
 from app.application.use_cases.applications.create_application import (
     CreateApplicationUseCase,
 )
@@ -36,7 +37,9 @@ from app.presentation.dependencies import (
     ApplicationRepositoryDp,
     CompanyRepositoryDp,
     CurrentUserDp,
+    HasInterviewReportsDp,
     PlatformRepositoryDp,
+    StageReportRepositoryDp,
     TimelineEventRepositoryDp,
 )
 from app.presentation.schemas import DetailSchema
@@ -279,8 +282,14 @@ async def finalize_application(
     app_repo: ApplicationRepositoryDp,
     read_model: ApplicationReadModelDp,
     timeline_repo: TimelineEventRepositoryDp,
+    report_repo: StageReportRepositoryDp,
+    has_reports: HasInterviewReportsDp,
 ):
     """Close the application (R-007). Reversible with ``/reopen``.
+
+    With the interview reports feature, closing an open application is
+    refused (409 EVT-1017) while its last stage has no answer: the web
+    asks for that stage's report first (ADR-0029, R-005).
 
     No body/``{}``/``null`` is the plain close (200, idempotent, no
     outcome). Any other body is the optional outcome shape (R-032): 200, an
@@ -290,10 +299,13 @@ async def finalize_application(
     (``FinalizeWithOutcome`` forbids extras): the retired 0.1.4 body
     (``step_id``, ``feedback_id``) closes nothing.
     """
+    reports = ReportRequestDTO(enabled=has_reports)
+    plain = FinalizeApplicationUseCase(
+        app_repo, read_model, timeline_repo, report_repo
+    )
     body = _finalize_body(await request.body())
     if body is None:
-        use_case = FinalizeApplicationUseCase(app_repo, read_model)
-        application = await use_case.execute(application_id, c_user.id)
+        application = await plain.execute(application_id, c_user.id, reports)
         return Application.model_validate(application)
 
     try:
@@ -308,17 +320,17 @@ async def finalize_application(
         # Every field is absent/null (schema validation refuses any other
         # combination without an outcome): the same idempotent close as no
         # body at all.
-        use_case = FinalizeApplicationUseCase(app_repo, read_model)
-        application = await use_case.execute(application_id, c_user.id)
+        application = await plain.execute(application_id, c_user.id, reports)
         return Application.model_validate(application)
 
     outcome_use_case = FinalizeApplicationWithOutcomeUseCase(
-        app_repo, timeline_repo, read_model
+        app_repo, timeline_repo, read_model, report_repo
     )
     application = await outcome_use_case.execute(
         application_id,
         c_user.id,
         FinalizeOutcomeDTO(**outcome_payload.model_dump()),
+        reports,
     )
     return Application.model_validate(application)
 

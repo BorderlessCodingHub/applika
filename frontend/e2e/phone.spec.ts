@@ -17,6 +17,7 @@ import {
   signInWithFake,
   type SeededRole,
 } from "./support/auth";
+import { answerHappened } from "./support/reports";
 import { clearOptOut } from "./support/beta-features";
 import { COOKIE_NOTICE_ACKNOWLEDGED } from "./support/cookie-notice";
 import { expectAnswersLikeAnUnknownPage } from "./support/unknown-page";
@@ -590,6 +591,8 @@ test.describe("signed-in core screens below md", () => {
     await card.getByRole("button", { name: "Log update" }).click();
     const dialog = page.getByRole("dialog", { name: "Add event" });
     await expect(dialog).toBeVisible();
+    // Stage reports (ADR-0029): an interview booked for later, no report.
+    await answerHappened(dialog, false);
     await dialog.getByRole("button", { name: "Add event" }).click();
 
     // The event dates it today: no longer quiet, it leaves the list.

@@ -1,6 +1,12 @@
 "use client";
 
-import { useId, useRef, useState, type MouseEvent } from "react";
+import {
+  useId,
+  useRef,
+  useState,
+  type MouseEvent,
+  type ReactNode,
+} from "react";
 import Link from "next/link";
 import {
   ArrowUpRight,
@@ -34,6 +40,9 @@ import { PhonePill } from "@/components/phone/phone-pill";
 import { fromQuery, mapLoad } from "@/components/phone/phone-query-load";
 import { PhoneSheet, PhoneSheetClose } from "@/components/phone/phone-sheet";
 import { PhoneTimelineDialog } from "@/components/phone/phone-timeline-dialog";
+import { ReportSheet } from "@/components/stage-report/report-sheet";
+import { ReportStageActions } from "@/components/stage-report/report-stage-actions";
+import type { TimelineEventView } from "@/components/timeline/timeline-types";
 import { useCycleContext } from "@/contexts/cycle-context";
 import {
   useApplicationDelete,
@@ -50,9 +59,10 @@ import { applicationHistory } from "@/lib/application-history";
 import { genAgendaStepIcsFile } from "@/lib/calendar";
 import { companyInitials, parseDayKey, stageTitle } from "@/lib/phone-format";
 import { pipelineOutcome, reachedStage } from "@/lib/pipeline";
+import { toTimelineEventView } from "@/lib/timeline-view";
 import { cn } from "@/lib/utils";
 import type { Application } from "@/services/types/applications";
-import type { TimelineEvent } from "@/services/types/timeline";
+import type { ReportStatus, TimelineEvent } from "@/services/types/timeline";
 
 /** The board's four progress steps, in its order (v2/Application). Closed is not a step. */
 export const APPLICATION_PROGRESS = [
@@ -125,6 +135,8 @@ export type ApplicationHistoryStatus = "scheduled" | "passed" | "done";
 
 export interface ApplicationHistoryItem {
   eventId: string;
+  /** Its stage report's status (ADR-0029); absent: never asked. */
+  reportStatus?: ReportStatus | null;
   /** The stage's words, e.g. "Initial screening", "Denied". */
   title: string;
   /** The event's local day, at local midnight. */
@@ -147,6 +159,13 @@ export interface ApplicationScreenViewProps {
   timeline: PhoneLoad<ApplicationTimeline>;
   /** An archived cycle: nothing to write (no bar, no Edit, no Delete). */
   archived: boolean;
+  /**
+   * A stage's report, shared later, changed or skipped (R-013): allowed on
+   * a closed or archived application too.
+   */
+  onReport?: (eventId: string) => void;
+  /** The user has the reports feature: a never-asked stage can be reported. */
+  reportsEnabled?: boolean;
   /** "Pipeline": the list on this same route (`replaceState`), never a navigation. */
   onBack: () => void;
   /** Opens today's `ApplicationFormSheet`. */
@@ -171,6 +190,8 @@ export function ApplicationScreenView({
   application,
   timeline,
   archived,
+  onReport,
+  reportsEnabled = false,
   onBack,
   onEdit,
   cvHref,
@@ -268,6 +289,8 @@ export function ApplicationScreenView({
               timeline={timeline}
               titleId={titleId}
               onAddToCalendar={onAddToCalendar}
+              onReport={onReport}
+              reportsEnabled={reportsEnabled}
             />
           ) : (
             <p
@@ -425,6 +448,8 @@ function ApplicationBody({
   timeline,
   titleId,
   onAddToCalendar,
+  onReport,
+  reportsEnabled = false,
 }: {
   data: ApplicationScreenData;
   now: Date;
@@ -432,6 +457,9 @@ function ApplicationBody({
   timeline: PhoneLoad<ApplicationTimeline>;
   titleId: string;
   onAddToCalendar: (next: ApplicationNextStep) => void;
+  onReport?: (eventId: string) => void;
+  /** The user has the reports feature: a never-asked stage can be reported. */
+  reportsEnabled?: boolean;
 }) {
   const t = useTranslations("phone.application");
   const tStage = useTranslations("phone.pipeline.stage");
@@ -574,6 +602,16 @@ function ApplicationBody({
                     status: item.status,
                   })}
                   status={item.status}
+                  report={
+                    onReport ? (
+                      <ReportStageActions
+                        status={item.reportStatus}
+                        canReport={reportsEnabled}
+                        onReport={() => onReport(item.eventId)}
+                        className="mt-1.5"
+                      />
+                    ) : null
+                  }
                 />
               ))}
               <HistoryRow
@@ -654,11 +692,13 @@ function HistoryRow({
   title,
   when,
   status,
+  report,
   last = false,
 }: {
   title: string;
   when: string;
   status: ApplicationHistoryStatus | "applied";
+  report?: ReactNode;
   last?: boolean;
 }) {
   return (
@@ -670,6 +710,7 @@ function HistoryRow({
       <div className="ph-ap-ev-body">
         <div className="ph-ap-ev-title">{title}</div>
         <div className="ph-mono ph-ap-ev-when">{when}</div>
+        {report ?? null}
       </div>
     </li>
   );
@@ -733,11 +774,16 @@ export function ApplicationScreen({
   const timelineQuery = useTimeline(applicationId);
   const platforms = usePlatforms();
   const { has: hasCvs } = useHasFeature("cvs");
+  const { has: hasReports } = useHasFeature("interview_reports");
   const { deleteApplication, isPending: deletePending } =
     useApplicationDelete();
   const reopen = useReopenApplication();
   const [dialog, setDialog] = useState<"event" | "close" | null>(null);
   const [editing, setEditing] = useState(false);
+  // A stage reported later from the history (R-013).
+  const [reportTarget, setReportTarget] = useState<TimelineEventView | null>(
+    null,
+  );
 
   const app =
     apps.applications === undefined
@@ -781,6 +827,7 @@ export function ApplicationScreen({
         title: stageTitle(entry.event.event_type, entry.event.interview_type),
         date: parseDayKey(entry.day),
         status: entry.status,
+        reportStatus: entry.event.report_status ?? null,
       })),
     }),
   );
@@ -793,6 +840,11 @@ export function ApplicationScreen({
         application={application}
         timeline={timeline}
         archived={isViewingPastCycle}
+        reportsEnabled={hasReports}
+        onReport={(eventId) => {
+          const event = events?.find((item) => item.id === eventId);
+          if (event) setReportTarget(toTimelineEventView(event));
+        }}
         onBack={onBack}
         onEdit={() => setEditing(true)}
         cvHref={
@@ -841,6 +893,19 @@ export function ApplicationScreen({
           }
           // A closed application's bar swaps Close for Reopen.
           fallbackFocus={applicationFocusFallback}
+          companyName={app.company_name}
+        />
+      ) : null}
+      {reportTarget && app ? (
+        <ReportSheet
+          open
+          onOpenChange={(open) => {
+            if (!open) setReportTarget(null);
+          }}
+          applicationId={app.id}
+          event={reportTarget}
+          context="later"
+          companyName={app.company_name}
         />
       ) : null}
       {editing && app ? (

@@ -3,7 +3,9 @@
 ``McpAuthGuard`` is an ASGI wrapper around the SDK session manager. It reads
 ``Authorization: Bearer applika_mcp_…``, runs the session check
 (``AuthenticateMcpTokenUseCase``: the Redis touch, the 90-day slide) and
-reads whether the user has the ``cvs`` feature, once per request. Then:
+reads whether the user has the ``cvs`` and ``interview_reports`` features
+and the active managed lists (ADR-0029: the tool schemas' enums and the
+instructions' type table come from them), once per request. Then:
 
 - the caller goes to ``scope['state']['mcp_principal']``; the tool
   handlers read it from ``server.request_context.request.state``;
@@ -36,6 +38,12 @@ from app.core.exceptions import InvalidSession, SessionServiceUnavailable
 from app.core.features import FeatureKey
 from app.core.mcp_scopes import McpScope
 from app.domain.repositories.feature_repository import FeatureRepository
+from app.domain.repositories.interview_type_repository import (
+    InterviewTypeRepository,
+)
+from app.domain.repositories.report_stage_type_repository import (
+    ReportStageTypeRepository,
+)
 from app.domain.repositories.user_repository import UserRepository
 from app.domain.repositories.user_session_repository import (
     UserSessionRepository,
@@ -48,12 +56,29 @@ WWW_AUTHENTICATE = 'Bearer'
 
 
 @dataclass(frozen=True)
+class McpInterviewType:
+    """An active interview type as the MCP server shows it."""
+
+    key: str
+    name_en: str
+    name_pt_br: str
+    # The report stage type it pre-fills.
+    stage: str
+
+
+@dataclass(frozen=True)
 class McpCaller:
-    """One request's caller: the token's principal, and whether its user
-    has the ``cvs`` feature right now (read per request, never cached)."""
+    """One request's caller: the token's principal, whether its user has
+    the ``cvs`` and ``interview_reports`` features right now, and the active
+    interview types and report stage types (read per request, never
+    cached: an admin's change shows on the next request)."""
 
     principal: McpPrincipal
     has_cvs: bool
+    has_reports: bool = False
+    interview_types: tuple[McpInterviewType, ...] = ()
+    # Active report stage type keys, ``other`` last; only with reports.
+    stage_types: tuple[str, ...] = ()
 
     @property
     def user(self) -> UserDTO:
@@ -94,10 +119,38 @@ async def authenticate(scope: Scope) -> McpCaller:
         principal = await use_case.execute(
             bearer_token(request.headers), _client_ip(scope)
         )
-        has_cvs = await FeatureRepository(session).has_feature(
-            FeatureKey.CVS.value, principal.user.id, principal.user.is_admin
+        features = FeatureRepository(session)
+        user = principal.user
+        has_cvs = await features.has_feature(
+            FeatureKey.CVS.value, user.id, user.is_admin
         )
-    return McpCaller(principal=principal, has_cvs=has_cvs)
+        has_reports = await features.has_feature(
+            FeatureKey.INTERVIEW_REPORTS.value, user.id, user.is_admin
+        )
+        interview_types = tuple(
+            McpInterviewType(
+                key=row.key,
+                name_en=row.name_en,
+                name_pt_br=row.name_pt_br,
+                stage=row.report_stage_type.key,
+            )
+            for row in await InterviewTypeRepository(session).list_all()
+            if row.archived_at is None
+        )
+        stage_types: tuple[str, ...] = ()
+        if has_reports:
+            stage_types = tuple(
+                row.key
+                for row in await ReportStageTypeRepository(session).list_all()
+                if row.archived_at is None
+            )
+    return McpCaller(
+        principal=principal,
+        has_cvs=has_cvs,
+        has_reports=has_reports,
+        interview_types=interview_types,
+        stage_types=stage_types,
+    )
 
 
 class McpAuthGuard:

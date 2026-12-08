@@ -38,6 +38,10 @@ export function toTimelineEventView(event: TimelineEvent): TimelineEventView {
     salaryPeriod: event.salary_period,
     salaryAmount: event.salary_amount,
     salaryCurrency: event.salary_currency,
+    createdAt: event.created_at,
+    occurred: event.occurred ?? null,
+    reportStatus: event.report_status ?? null,
+    report: event.report ?? null,
   };
 }
 

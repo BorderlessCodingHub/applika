@@ -1995,6 +1995,11 @@ def test_release_b_code_runs_on_r1_and_rolls_back_with_its_data(
     # revision's tables, seeds, key column and sync trigger here, so the
     # legacy column R1's downgrade reads stays filled.
     _run(_add_interview_types(migration_db))
+    # The stage reports code mapped ``TimelineEventModel.occurred`` (the
+    # same revision, nullable, never asked here), added the same way.
+    _sql(
+        migration_db, 'ALTER TABLE timeline_events ADD COLUMN occurred boolean'
+    )
 
     written = _release_b_code_writes(migration_db)
 

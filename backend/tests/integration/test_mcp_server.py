@@ -23,6 +23,7 @@ from typing import Any
 import pytest
 import pytest_asyncio
 import redis.asyncio as redis
+import sqlalchemy as sa
 from httpx import ASGITransport, AsyncClient
 from jsonschema import Draft202012Validator
 from sqlalchemy import delete, select, update
@@ -62,6 +63,9 @@ from app.domain.models import (
     CompanyModel,
     CycleModel,
     FeatureBetaUserModel,
+    ReportStageTypeModel,
+    StageReportModel,
+    TimelineEventModel,
     UserSessionModel,
 )
 from app.domain.repositories.application_repository import (
@@ -82,12 +86,17 @@ from app.domain.repositories.user_session_repository import (
 from app.main import app as main_app
 from app.presentation.dependencies import resolve_tailoring
 from app.presentation.mcp.deps import deps
+from app.presentation.mcp.registry import without_report_fields
 from app.presentation.mcp.server import mcp_runtime, registry
 from app.presentation.mcp.tools.guide import TIP, TIP_KEY
 from app.presentation.schemas.base_cv import BaseCVCreate
 from tests.base_db_setup import base_data
 from tests.conftest import MemoryAccessStore
-from tests.features_seed import enrol, seed_cvs_feature
+from tests.features_seed import (
+    enrol,
+    seed_cvs_feature,
+    seed_interview_reports_feature,
+)
 from tests.integration.conftest import SECOND_USER_ID
 from tests.integration.mcp_client import (
     MCP_HEADERS,
@@ -298,7 +307,7 @@ async def test_initialize_names_the_server_and_gives_the_instructions(
     assert instructions.startswith('# Applika MCP server')
     assert 'whoami' in instructions
     # No CV part without the feature; the scope note names what is missing.
-    assert '## 8. CVs' not in instructions
+    assert '## 9. CVs' not in instructions
     assert 'Scope: `read`.' in instructions
     assert USER.email not in instructions
 
@@ -316,7 +325,7 @@ async def test_initialize_shows_the_cv_part_to_a_cvs_user(
             'clientInfo': {'name': 'test', 'version': '1'},
         },
     )
-    assert '## 8. CVs' in answer['instructions']
+    assert '## 9. CVs' in answer['instructions']
     assert 'Scope: `read`, `write`, `delete`.' in answer['instructions']
 
 
@@ -423,7 +432,7 @@ async def test_guide_answers_the_instructions_initialize_gives(
         {'type': 'text', 'text': first['instructions']}
     ]
     assert 'Scope: `read`.' in answer['content'][0]['text']
-    assert '## 8. CVs' not in answer['content'][0]['text']
+    assert '## 9. CVs' not in answer['content'][0]['text']
 
 
 async def test_guide_shows_the_cv_part_and_the_full_scope(
@@ -431,7 +440,7 @@ async def test_guide_shows_the_cv_part_and_the_full_scope(
 ):
     answer = await call(mcp, mcp_token_full.token, 'guide')
     text = answer['content'][0]['text']
-    assert '## 8. CVs' in text
+    assert '## 9. CVs' in text
     assert 'Scope: `read`, `write`, `delete`.' in text
     assert USER.email not in text
 
@@ -518,7 +527,9 @@ async def test_list_and_get_applications_and_timeline(
     rest_timeline = await async_client.get(
         f'/applications/{mine.application_id}/timeline'
     )
-    assert _ok(timeline) == rest_timeline.json()
+    # ADR-0029: REST sends the report fields as null to a user without
+    # interview_reports; the MCP answer leaves them out, key for key.
+    assert _ok(timeline) == without_report_fields(rest_timeline.json())
     assert len(rest_timeline.json()) == 1
     _validates_output('list_timeline', timeline)
 
@@ -1790,3 +1801,378 @@ async def test_the_token_is_never_stored_in_postgres(
         dumped = repr([vars(row) for row in rows])
     assert mcp_token_full.token not in dumped
     assert mcp_token_hash(mcp_token_full.token) not in dumped
+
+
+# ---------------------------------------------------------------------------
+# Interview reports (ADR-0029, R-027..R-030): the event and its reports in
+# one call, the refusal while the last stage has no answer, the reminder.
+# ---------------------------------------------------------------------------
+
+REPORT = {
+    'topics': ['System design', 'SQL'],
+    'difficulty': 4,
+    'notes': 'They care about trade-offs more than the final answer.',
+}
+
+
+async def _set_occurred(async_engine, event_id: int, occurred) -> None:
+    await _execute(
+        async_engine,
+        sa
+        .update(TimelineEventModel)
+        .where(TimelineEventModel.id == event_id)
+        .values(occurred=occurred),
+    )
+
+
+async def _rows(async_engine, model, *where) -> list[Any]:
+    maker = async_sessionmaker(bind=async_engine, expire_on_commit=False)
+    async with maker() as session:
+        rows = await session.scalars(sa.select(model).where(*where))
+        return list(rows.all())
+
+
+def _pending_ids(answer: dict[str, Any]) -> list[str]:
+    return [
+        p['event_id'] for p in answer['structuredContent']['pending_reports']
+    ]
+
+
+async def test_report_fields_and_guidance_are_for_reports_users_only(
+    mcp: AsyncClient, mcp_token_read_write, db_session
+):
+    token = mcp_token_read_write.token
+    listed = await result(mcp, token, 'tools/list')
+    add = next(t for t in listed['tools'] if t['name'] == 'add_timeline_event')
+    props = add['inputSchema']['properties']
+    assert not {'occurred', 'report', 'pending_report'} & set(props)
+    assert '$defs' not in add['inputSchema'] or not any(
+        'Report' in name for name in add['inputSchema']['$defs']
+    )
+    # The interview types come from the managed list (R-030).
+    type_branch = next(
+        b for b in props['interview_type']['anyOf'] if b.get('type') == 'string'
+    )
+    assert type_branch['enum'][0] == 'unknown'
+    assert 'technical' in type_branch['enum']
+    guide = await call(mcp, token, 'guide', {})
+    text = guide['content'][0]['text']
+    assert '## 6. Interview reports' not in text
+    assert 'pending_report' not in text
+    assert '| `technical` | Technical |' in text
+
+    feature_id = await seed_interview_reports_feature(db_session)
+    await enrol(db_session, USER.id, feature_id)
+    listed = await result(mcp, token, 'tools/list')
+    tools = {t['name']: t for t in listed['tools']}
+    props = tools['add_timeline_event']['inputSchema']['properties']
+    assert {'occurred', 'report', 'pending_report'} <= set(props)
+    finalize = tools['finalize_application']['inputSchema']['properties']
+    assert {'report', 'pending_report'} <= set(finalize)
+    defs = tools['add_timeline_event']['inputSchema']['$defs']
+    stage = next(
+        b
+        for b in defs['StageReportIn']['properties']['stage_type']['anyOf']
+        if b.get('type') == 'string'
+    )
+    assert stage['enum'][-1] == 'other'
+    # No tool only for reports (R-027).
+    assert not any('report' in name for name in tools)
+    text = (await call(mcp, token, 'guide', {}))['content'][0]['text']
+    assert '## 6. Interview reports — always ask, never force' in text
+    assert '| `unknown` | Unknown |' in text
+    assert '`other` (stage_name required) |' in text
+
+
+async def test_a_report_value_without_the_feature_is_refused(
+    mcp: AsyncClient, mcp_token_read_write, async_engine
+):
+    token = mcp_token_read_write.token
+    mine = await _seed(async_engine, USER.id)
+    body = _error(
+        await call(
+            mcp,
+            token,
+            'add_timeline_event',
+            {
+                'application_id': str(mine.application_id),
+                'event_type': 'interview',
+                'event_date': '2025-12-09',
+                'occurred': True,
+            },
+        )
+    )
+    assert body['code'] == 'GEN-1003'
+
+
+async def test_the_example_refusal_then_one_call_carries_both(
+    mcp: AsyncClient, mcp_token_read_write, async_engine, interview_reports_beta
+):
+    """Board McpExample: the technical round was logged Not yet."""
+    token = mcp_token_read_write.token
+    mine = await _seed(async_engine, USER.id)
+    await _set_occurred(async_engine, mine.event_id, False)
+    add = {
+        'application_id': str(mine.application_id),
+        'event_type': 'interview',
+        'interview_type': 'hiring_manager',
+        'event_date': '2026-11-06',
+        'occurred': False,
+    }
+
+    refused = _error(await call(mcp, token, 'add_timeline_event', add))
+    assert refused['code'] == 'EVT-1017'
+    assert refused['params'] == {
+        'stage': 'Technical interview',
+        'date': '2025-12-02',
+    }
+    events = await _rows(
+        async_engine,
+        TimelineEventModel,
+        TimelineEventModel.application_id == mine.application_id,
+    )
+    assert len(events) == 1
+
+    answer = await call(
+        mcp,
+        token,
+        'add_timeline_event',
+        {
+            **add,
+            'pending_report': {'event_id': str(mine.event_id), **REPORT},
+        },
+    )
+    body = _ok(answer)
+    _validates_output('add_timeline_event', answer)
+    assert (body['occurred'], body['report_status']) == (False, 'not_yet')
+    assert body['pending_reports'] == []
+    reports = await _rows(async_engine, StageReportModel)
+    assert len(reports) == 1
+    assert reports[0].timeline_event_id == mine.event_id
+    # No stage_type sent: the interview type's own stage (technical).
+    stage = await _rows(
+        async_engine,
+        ReportStageTypeModel,
+        ReportStageTypeModel.id == reports[0].report_stage_type_id,
+    )
+    assert stage[0].key == 'technical'
+    technical = await _rows(
+        async_engine,
+        TimelineEventModel,
+        TimelineEventModel.id == mine.event_id,
+    )
+    assert technical[0].occurred is True
+
+    # The rejection, skipping both stages, closes the application.
+    denied = {
+        'application_id': str(mine.application_id),
+        'event_type': 'denied',
+        'event_date': '2025-12-13',
+    }
+    again = _error(await call(mcp, token, 'add_timeline_event', denied))
+    assert again['params']['stage'] == 'Hiring manager interview'
+    closed = await call(
+        mcp,
+        token,
+        'add_timeline_event',
+        {
+            **denied,
+            'report': {'skipped': True},
+            'pending_report': {'event_id': body['id'], 'skipped': True},
+        },
+    )
+    closed_body = _ok(closed)
+    _validates_output('add_timeline_event', closed)
+    assert closed_body['finalized'] is True
+    assert closed_body['pending_reports'] == []
+    reports = await _rows(async_engine, StageReportModel)
+    assert sorted(r.skipped for r in reports) == [False, True, True]
+
+
+async def test_a_stage_left_without_its_report_is_named_in_every_answer(
+    mcp: AsyncClient, mcp_token_read_write, async_engine, interview_reports_beta
+):
+    token = mcp_token_read_write.token
+    mine = await _seed(async_engine, USER.id)
+    answer = await call(
+        mcp,
+        token,
+        'add_timeline_event',
+        {
+            'application_id': str(mine.application_id),
+            'event_type': 'interview',
+            'interview_type': 'final',
+            'event_date': '2025-12-09',
+            'occurred': True,
+        },
+    )
+    assert answer['isError'] is False
+    body = answer['structuredContent']
+    assert body['report_status'] == 'pending'
+    assert _pending_ids(answer) == [body['id']]
+    # The reminder is the last text block, after the guide tip, and in _meta.
+    nudge = answer['content'][-1]['text']
+    assert answer['content'][-2] == TIP_BLOCK
+    assert nudge.startswith('Report pending: Final interview, 2025-12-09')
+    assert 'never invent' in nudge
+    assert answer['_meta']['applika.dev/reports'] == nudge
+
+    listed = _ok(
+        await call(
+            mcp,
+            token,
+            'list_timeline',
+            {'application_id': str(mine.application_id)},
+        )
+    )
+    # Logged without the feature (the seed): never asked.
+    assert [e['report_status'] for e in listed] == [None, 'pending']
+
+    # Reported later through the event tool (R-027).
+    later = await call(
+        mcp,
+        token,
+        'edit_timeline_event',
+        {
+            'application_id': str(mine.application_id),
+            'event_id': body['id'],
+            'report': {**REPORT, 'stage_type': 'final'},
+        },
+    )
+    later_body = _ok(later)
+    _validates_output('edit_timeline_event', later)
+    assert later_body['report_status'] == 'reported'
+    assert later_body['report']['topics'] == REPORT['topics']
+    assert later_body['pending_reports'] == []
+
+
+async def test_event_and_reports_roll_back_together(
+    mcp: AsyncClient, mcp_token_read_write, async_engine, interview_reports_beta
+):
+    token = mcp_token_read_write.token
+    mine = await _seed(async_engine, USER.id)
+    await _set_occurred(async_engine, mine.event_id, False)
+    body = _error(
+        await call(
+            mcp,
+            token,
+            'add_timeline_event',
+            {
+                'application_id': str(mine.application_id),
+                'event_type': 'interview',
+                'event_date': '2025-12-09',
+                'occurred': True,
+                'pending_report': {'event_id': str(mine.event_id), **REPORT},
+                'report': {**REPORT, 'stage_type': 'technical', 'notes': ''},
+            },
+        )
+    )
+    assert body['code'] == 'EVT-1016'
+    assert body['params'] == {'field': 'notes'}
+    assert await _rows(async_engine, StageReportModel) == []
+    events = await _rows(
+        async_engine,
+        TimelineEventModel,
+        TimelineEventModel.application_id == mine.application_id,
+    )
+    assert len(events) == 1
+    assert events[0].occurred is False
+
+
+@pytest.mark.parametrize(
+    ('extra', 'code'),
+    [
+        ({'occurred': False, 'report': REPORT}, 'EVT-1012'),
+        ({'pending_report': {'event_id': '1', 'skipped': True}}, 'EVT-1015'),
+    ],
+)
+async def test_report_refusals_on_add(
+    mcp: AsyncClient,
+    mcp_token_read_write,
+    async_engine,
+    interview_reports_beta,
+    extra,
+    code,
+):
+    token = mcp_token_read_write.token
+    mine = await _seed(async_engine, USER.id)
+    body = _error(
+        await call(
+            mcp,
+            token,
+            'add_timeline_event',
+            {
+                'application_id': str(mine.application_id),
+                'event_type': 'interview',
+                'event_date': '2025-12-09',
+                **extra,
+            },
+        )
+    )
+    assert body['code'] == code
+
+
+async def test_occurred_on_an_outcome_is_refused(
+    mcp: AsyncClient, mcp_token_read_write, async_engine, interview_reports_beta
+):
+    token = mcp_token_read_write.token
+    mine = await _seed(async_engine, USER.id)
+    body = _error(
+        await call(
+            mcp,
+            token,
+            'add_timeline_event',
+            {
+                'application_id': str(mine.application_id),
+                'event_type': 'denied',
+                'event_date': '2025-12-09',
+                'occurred': True,
+            },
+        )
+    )
+    assert body['code'] == 'EVT-1011'
+
+
+async def test_finalize_carries_the_last_stage_and_the_outcome_report(
+    mcp: AsyncClient, mcp_token_read_write, async_engine, interview_reports_beta
+):
+    token = mcp_token_read_write.token
+    mine = await _seed(async_engine, USER.id)
+    await _set_occurred(async_engine, mine.event_id, False)
+    target = {'application_id': str(mine.application_id)}
+
+    refused = _error(await call(mcp, token, 'finalize_application', target))
+    assert refused['code'] == 'EVT-1017'
+    without_outcome = _error(
+        await call(
+            mcp,
+            token,
+            'finalize_application',
+            {**target, 'report': {'skipped': True}},
+        )
+    )
+    assert without_outcome['code'] == 'GEN-1003'
+
+    closed = await call(
+        mcp,
+        token,
+        'finalize_application',
+        {
+            **target,
+            'outcome': 'denied',
+            'event_date': '2025-12-09',
+            'pending_report': {'event_id': str(mine.event_id), 'skipped': True},
+            'report': {
+                'how': 'email',
+                'feedback': 'none',
+                'difficulty': 3,
+                'notes': 'A form email after two weeks.',
+            },
+        },
+    )
+    body = _ok(closed)
+    _validates_output('finalize_application', closed)
+    assert body['finalized'] is True
+    assert body['pending_reports'] == []
+    reports = await _rows(async_engine, StageReportModel)
+    assert sorted(r.kind for r in reports) == ['denied', 'interview']

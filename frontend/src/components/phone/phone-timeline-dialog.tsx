@@ -3,7 +3,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { TimelineEventForm } from "@/components/timeline/timeline-event-form";
+import { LogUpdateFlow } from "@/components/stage-report/log-update-flow";
 import { useTimeline } from "@/hooks/use-timeline";
 import { toTimelineEventViews } from "@/lib/timeline-view";
 
@@ -23,6 +23,8 @@ export interface PhoneTimelineDialogProps {
    * attention list): the screen's next best place.
    */
   fallbackFocus: () => HTMLElement | null;
+  /** The company, for the line under a stage report's title (ADR-0029). */
+  companyName?: string | null;
 }
 
 /** How long after closing a removed opener still sends focus to the fallback. */
@@ -60,7 +62,8 @@ function returnFocus(
 
 /**
  * Today's timeline event dialog, open, for a phone screen's Log update and
- * Close: the same `TimelineEventForm` the desktop row mounts, never a fork.
+ * Close: the same `TimelineEventForm` the desktop row mounts, never a fork,
+ * inside the same log-update flow (stage reports, ADR-0029).
  * Add event reads the application's events (cached under the timeline key)
  * so R-030 holds: a second initial screening stays disabled. On close,
  * focus goes back to the button that opened it, else to `fallbackFocus`.
@@ -71,6 +74,7 @@ export function PhoneTimelineDialog({
   onOpenChange,
   opener: findOpener,
   fallbackFocus,
+  companyName,
 }: PhoneTimelineDialogProps) {
   const client = useQueryClient();
   const timeline = useTimeline(purpose === "event" ? applicationId : null);
@@ -79,8 +83,9 @@ export function PhoneTimelineDialog({
     typeof document === "undefined" ? null : findOpener(),
   );
   return (
-    <TimelineEventForm
+    <LogUpdateFlow
       applicationId={applicationId}
+      companyName={companyName}
       open
       purpose={purpose}
       onOpenChange={(open) => {

@@ -65,12 +65,87 @@ export interface TimelineEvent {
   created_at: string;
   /** ISO-8601 last-update timestamp, or null if never updated. */
   updated_at: string | null;
+  /**
+   * ADR-0029, null without the interview reports feature: "Has it
+   * happened?" (null: never asked), where the stage stands on its report,
+   * and the user's own report.
+   */
+  occurred?: boolean | null;
+  report_status?: ReportStatus | null;
+  report?: OwnReport | null;
+}
+
+/** Where a stage stands on its report (ADR-0029). */
+export type ReportStatus = "reported" | "skipped" | "not_yet" | "pending";
+
+export type ReportKind = "interview" | "offer" | "denied";
+
+export type OfferHow = "call" | "email" | "meeting" | "platform_message";
+export type Negotiation = "yes" | "some" | "no" | "didnt_try";
+export type DeniedHow =
+  | "email"
+  | "call"
+  | "platform_message"
+  | "in_interview"
+  | "no_answer";
+export type DeniedFeedback = "specific" | "generic" | "none";
+
+/** The author's own report (`OwnReport`). */
+export interface OwnReport {
+  public_id: string;
+  kind: ReportKind;
+  skipped: boolean;
+  stage_type: string | null;
+  stage_name: string | null;
+  topics: string[];
+  difficulty: number | null;
+  notes: string | null;
+  how: string | null;
+  feedback: string | null;
+  negotiation: string | null;
+}
+
+/**
+ * `PUT /applications/{id}/timeline/{event_id}/report`: `{skipped: true}`, or
+ * the report of the event's kind.
+ */
+export type StageReportPayload =
+  | { skipped: true }
+  | {
+      stage_type?: string;
+      stage_name?: string;
+      topics: string[];
+      difficulty: number;
+      notes: string;
+    }
+  | {
+      how: OfferHow;
+      negotiation: Negotiation;
+      difficulty: number;
+      notes: string;
+    }
+  | {
+      how: DeniedHow;
+      feedback: DeniedFeedback;
+      difficulty: number;
+      notes: string;
+    };
+
+/** `GET /report-stage-types`: an active stage with its suggested topics. */
+export interface ReportStageTypeRow {
+  key: string;
+  name_en: string;
+  name_pt_br: string;
+  is_system: boolean;
+  topics: { label_en: string; label_pt_br: string }[];
 }
 
 /** Fields shared by every event type in the create/update body. */
 interface TimelineEventBodyBase {
   /** ISO-8601 calendar date (`YYYY-MM-DD`). Required. */
   event_date: string;
+  /** Interviews, with the interview reports feature: has it happened? */
+  occurred?: boolean;
   start_time?: string | null;
   end_time?: string | null;
   timezone?: string | null;

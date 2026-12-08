@@ -8,11 +8,18 @@ no Offer <-> Accepted rule any more (R-012). Reopen undoes it.
 
 ``FinalizeApplicationWithOutcomeUseCase`` (R-032) is the optional body:
 an outcome event and ``finalized_at`` written atomically.
+
+With the reports feature (ADR-0029, R-005, R-028) closing an open
+application is refused while its last stage has no answer (409 EVT-1017),
+unless the same call answers it (``pending``); the outcome event may carry
+its own report. The close, the answers and the event share one
+transaction.
 """
 
 from datetime import UTC, datetime
 
 from app.application.dto.application import ApplicationDTO, FinalizeOutcomeDTO
+from app.application.dto.stage_report import ReportRequestDTO
 from app.application.dto.timeline_event import CreateTimelineEventDTO
 from app.application.use_cases.applications.guards import (
     CLOSED_MESSAGE,
@@ -20,6 +27,10 @@ from app.application.use_cases.applications.guards import (
 )
 from app.application.use_cases.applications.read_model import (
     ApplicationReadModel,
+)
+from app.application.use_cases.stage_reports.timeline_reports import (
+    TimelineReports,
+    ensure_reports_allowed,
 )
 from app.application.use_cases.timeline_events.rules import (
     ensure_offer_period_allowed,
@@ -30,8 +41,12 @@ from app.config.logging import logger
 from app.core.enums import EventType
 from app.core.error_codes import ErrorCode
 from app.core.exceptions import ApplicationFinalized, ResourceNotFound
+from app.domain.models import ApplicationModel, TimelineEventModel
 from app.domain.repositories.application_repository import (
     ApplicationRepository,
+)
+from app.domain.repositories.stage_report_repository import (
+    StageReportRepository,
 )
 from app.domain.repositories.timeline_event_repository import (
     TimelineEventRepository,
@@ -54,13 +69,21 @@ class FinalizeApplicationUseCase:
         self,
         application_repo: ApplicationRepository,
         read_model: ApplicationReadModel,
+        timeline_event_repo: TimelineEventRepository | None = None,
+        report_repo: StageReportRepository | None = None,
     ) -> None:
         self.application_repo = application_repo
         self.read_model = read_model
+        self.timeline_event_repo = timeline_event_repo
+        self.report_repo = report_repo
 
     async def execute(
-        self, application_id: int, user_id: int
+        self,
+        application_id: int,
+        user_id: int,
+        reports: ReportRequestDTO | None = None,
     ) -> ApplicationDTO:
+        reports = reports or ReportRequestDTO()
         application = await self.application_repo.get_by_id_and_user_id(
             application_id, user_id
         )
@@ -70,14 +93,30 @@ class FinalizeApplicationUseCase:
             )
 
         ensure_not_archived(application)
+        ensure_reports_allowed(reports, None)
 
+        timeline = await self._timeline(application, user_id, reports)
         if application.finalized_at is not None:
-            # Already closed: idempotent no-op, current state returned.
+            # Already closed: idempotent, current state returned. A stage
+            # answered in the same call is still kept (a closed
+            # application's reports can be shared, changed or skipped).
+            if timeline is not None and reports.pending is not None:
+                timeline.check_pending(reports.pending)
+                await self._write(timeline)
             return await self.read_model.one(application)
+
+        if timeline is not None:
+            timeline.guard(timeline.check_pending(reports.pending))
+            await timeline.write_pending()
 
         finalized_at = datetime.now(UTC)
         application.finalized_at = finalized_at
-        application = await self.application_repo.update(application)
+        try:
+            application = await self.application_repo.update(application)
+        except Exception:
+            if self.report_repo is not None:
+                await self.report_repo.rollback()
+            raise
 
         logger.info(
             'application.finalized',
@@ -91,6 +130,30 @@ class FinalizeApplicationUseCase:
             },
         )
         return await self.read_model.one(application)
+
+    async def _timeline(
+        self,
+        application: ApplicationModel,
+        user_id: int,
+        reports: ReportRequestDTO,
+    ) -> TimelineReports | None:
+        if (
+            not reports.enabled
+            or self.report_repo is None
+            or self.timeline_event_repo is None
+        ):
+            return None
+        return await TimelineReports.load(
+            self.report_repo, self.timeline_event_repo, application.id, user_id
+        )
+
+    async def _write(self, timeline: TimelineReports) -> None:
+        try:
+            await timeline.write_pending()
+            await timeline.commit()
+        except Exception:
+            await timeline.report_repo.rollback()
+            raise
 
 
 class FinalizeApplicationWithOutcomeUseCase:
@@ -119,14 +182,21 @@ class FinalizeApplicationWithOutcomeUseCase:
         application_repo: ApplicationRepository,
         timeline_event_repo: TimelineEventRepository,
         read_model: ApplicationReadModel,
+        report_repo: StageReportRepository | None = None,
     ) -> None:
         self.application_repo = application_repo
         self.timeline_event_repo = timeline_event_repo
         self.read_model = read_model
+        self.report_repo = report_repo
 
     async def execute(
-        self, application_id: int, user_id: int, data: FinalizeOutcomeDTO
+        self,
+        application_id: int,
+        user_id: int,
+        data: FinalizeOutcomeDTO,
+        reports: ReportRequestDTO | None = None,
     ) -> ApplicationDTO:
+        reports = reports or ReportRequestDTO()
         application = await self.application_repo.get_by_id_and_user_id(
             application_id, user_id
         )
@@ -162,10 +232,16 @@ class FinalizeApplicationWithOutcomeUseCase:
             })
         )
         ensure_offer_period_allowed(event)
+        ensure_reports_allowed(reports, None)
 
-        application.finalized_at = datetime.now(UTC)
-        created = await self.timeline_event_repo.create(event.model_dump())
-        application = await self.application_repo.update(application)
+        if not reports.enabled or self.report_repo is None:
+            application.finalized_at = datetime.now(UTC)
+            created = await self.timeline_event_repo.create(event.model_dump())
+            application = await self.application_repo.update(application)
+        else:
+            created, application = await self._close_with_reports(
+                application, user_id, event, reports
+            )
 
         logger.info(
             'application.finalized',
@@ -180,3 +256,31 @@ class FinalizeApplicationWithOutcomeUseCase:
             },
         )
         return await self.read_model.one(application)
+
+    async def _close_with_reports(
+        self,
+        application: ApplicationModel,
+        user_id: int,
+        event: CreateTimelineEventDTO,
+        reports: ReportRequestDTO,
+    ) -> tuple[TimelineEventModel, ApplicationModel]:
+        assert self.report_repo is not None
+        event = event.model_copy(update={'occurred': True})
+        timeline = await TimelineReports.load(
+            self.report_repo, self.timeline_event_repo, application.id, user_id
+        )
+        timeline.guard(timeline.check_pending(reports.pending))
+        own = timeline.check_own(event.event_type, None, True, reports.report)
+        try:
+            await timeline.write_pending()
+            application.finalized_at = datetime.now(UTC)
+            created = await self.timeline_event_repo.create(
+                event.model_dump(), commit=False
+            )
+            await timeline.write_own(created, own)
+            # Commits the whole unit: answers, event and close.
+            application = await self.application_repo.update(application)
+        except Exception:
+            await self.report_repo.rollback()
+            raise
+        return created, application

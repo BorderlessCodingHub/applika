@@ -27,6 +27,8 @@ interface TimelineEventCardProps {
    * Omit when the application is read-only.
    */
   actions?: ReactNode;
+  /** The stage's report status and its action (ADR-0029, R-013). */
+  report?: ReactNode;
   className?: string;
 }
 
@@ -39,6 +41,7 @@ interface TimelineEventCardProps {
 export function TimelineEventCard({
   event,
   actions,
+  report,
   className,
 }: TimelineEventCardProps) {
   const t = useTranslations("timeline.card");
@@ -120,6 +123,8 @@ export function TimelineEventCard({
             {salary}
           </div>
         ) : null}
+
+        {report ?? null}
       </div>
 
       {actions ? <div className="mt-1.5 shrink-0">{actions}</div> : null}

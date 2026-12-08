@@ -173,7 +173,13 @@
     "EVT-1008": "start_time, end_time and timezone are only allowed on interview events",
     "EVT-1009": "offer salary_period must be monthly or annually",
     "EVT-1010": "This application already has an initial screening interview; an application can have only one",
+    "EVT-1011": "occurred is only allowed on interview events",
+    "EVT-1012": "A report needs an interview that has happened: send occurred true, or skip the report",
+    "EVT-1013": "stage_name is required when stage_type is other",
     "EVT-1014": "Unknown or archived interview or stage type: {key}",
+    "EVT-1015": "pending_report.event_id names no stage of this application that is waiting for its report",
+    "EVT-1016": "Incomplete or invalid report: {field}",
+    "EVT-1017": "The last stage, {stage} ({date}), has no report yet. Ask the user how it went and send it as pending_report in this call, or send pending_report with \"skipped\": true if they would rather not share it.",
     "CAT-1001": "Company not found",
     "CAT-1002": "Platform not found",
     "CAT-1003": "A platform with this name already exists: {name}",
@@ -2873,5 +2879,125 @@
       "showMore": "Show more",
       "showLess": "Show less"
     }
+  },
+  "stageReport": {
+    "eyebrow": {
+      "beforeUpdate": "Step {index} of {total} · Before your update",
+      "newUpdate": "Step {index} of {total} · New update",
+      "thisUpdate": "Step {index} of {total} · This update",
+      "outcome": "Step {index} of {total} · About the outcome",
+      "beforeClose": "Step {index} of {total} · Before you close",
+      "close": "Step {index} of {total} · Close",
+      "firstUpdate": "First update · nothing to report yet",
+      "later": "Your report"
+    },
+    "title": {
+      "interview": "How was the {stage} interview?",
+      "interviewUnknown": "How was the interview?",
+      "outcome": "How did the process end?"
+    },
+    "sub": {
+      "shared": "{context} · {date} · shared without your name",
+      "stillDue": "{context} · {date} · still without a report",
+      "offer": "{context} · {date} · shared without your name; salary never is"
+    },
+    "kind": {
+      "interview": "Interview",
+      "offer": "Offer",
+      "denied": "Denied"
+    },
+    "stage": "Stage",
+    "stagePrefilled": "Pre-filled from {type} interview",
+    "stageChanged": "Changed by you · was {stage}",
+    "stageName": "Stage name",
+    "stageNamePlaceholder": "e.g. Group interview",
+    "topics": "Topics",
+    "otherTopic": "+ Other topic",
+    "otherTopicLabel": "Other topic, press Enter to add",
+    "difficulty": "Difficulty",
+    "processDifficulty": "Whole process, difficulty",
+    "difficultyLevel": {
+      "1": "Very easy",
+      "2": "Easy",
+      "3": "Medium",
+      "4": "Hard",
+      "5": "Very hard"
+    },
+    "difficultyOption": "{level}, {label}",
+    "notes": "What should the next candidate know?",
+    "notesPlaceholder": {
+      "interview": "Questions they asked, how they ran it, what you'd prepare.",
+      "offer": "How long it took, how they negotiated, what they valued in you.",
+      "denied": "How long it took, what the feedback said, anything you'd do differently."
+    },
+    "offerHow": "How did the offer come?",
+    "deniedHow": "How did they tell you?",
+    "negotiation": "Room to negotiate?",
+    "feedback": "Did they give feedback?",
+    "how": {
+      "call": "Call",
+      "email": "Email",
+      "meeting": "Meeting",
+      "platform_message": "Platform message",
+      "in_interview": "In the interview",
+      "no_answer": "No answer"
+    },
+    "negotiationOption": {
+      "yes": "Yes",
+      "some": "Some",
+      "no": "No",
+      "didnt_try": "Didn’t try"
+    },
+    "feedbackOption": {
+      "specific": "Specific",
+      "generic": "Generic",
+      "none": "None"
+    },
+    "skip": "Skip this report",
+    "skipHint": {
+      "stage": "I'd rather not share this stage. You won't be asked again.",
+      "offer": "I'd rather not share how it ended. The offer is already saved.",
+      "denied": "I'd rather not share how it ended. The denial is already saved.",
+      "close": "I'd rather not share this stage, or it never happened."
+    },
+    "share": "Share report",
+    "continue": "Continue",
+    "saving": "Saving…",
+    "missing": {
+      "list": "Add {fields} — or tick Skip.",
+      "stageName": "the stage name",
+      "topic": "a topic",
+      "difficulty": "the difficulty",
+      "note": "a note",
+      "otherName": "Other needs the stage name — add it or tick Skip.",
+      "outcome": "Answer the marked fields — or tick Skip."
+    },
+    "toasts": {
+      "shared": "Report shared",
+      "skipped": "Report skipped",
+      "failed": "Could not save the report"
+    },
+    "occurred": {
+      "label": "Has it happened?",
+      "yes": "Yes, it's done",
+      "no": "Not yet",
+      "hintYes": "Next: a short report on it, shared without your name.",
+      "hintNo": "Saved without a report. We’ll ask when you log your next update.",
+      "hintNone": "Pick one to save.",
+      "required": "Tell us if it has happened."
+    },
+    "outcomeHint": "Offers and denials have always happened, so their report comes right after this step.",
+    "closeHint": "Offer or Denied adds that event and asks for its own report next, as in Log update.",
+    "status": {
+      "not_yet": "Scheduled",
+      "pending": "Report pending",
+      "skipped": "Skipped",
+      "reported": "Reported"
+    },
+    "statusLabel": "Report: {status}",
+    "notYetHint": "Not yet happened · we'll ask on your next update",
+    "addReport": "Add report",
+    "reportAfterAll": "Report it after all",
+    "viewReport": "View or edit your report"
   }
 }
