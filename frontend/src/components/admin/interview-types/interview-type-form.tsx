@@ -218,7 +218,7 @@ export function InterviewTypeForm({
                     phone
                       ? "ph-it-radio"
                       : cn(
-                          "flex min-h-12 cursor-pointer items-center gap-2.5 rounded-xl border px-3",
+                          "relative flex min-h-12 cursor-pointer items-center gap-2.5 rounded-xl border px-3",
                           on
                             ? "border-primary bg-primary-muted"
                             : "border-border bg-background",
