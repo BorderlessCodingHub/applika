@@ -416,7 +416,13 @@ test("a stage logged Not yet is asked on the next update, skipped, then reported
   // Then the event: a denial, its own report next (R-004), dismissed.
   form = page.getByRole("dialog", { name: "Add event" });
   await expect(form).toContainText("Step 2 of 3 · New update");
+  const happened = form.getByRole("group", { name: /^Has it happened\?/ });
+  await expect(happened).toBeVisible();
+  // Offers and denials have always happened: never asked (R-004).
+  await form.getByRole("radio", { name: "Offer", exact: true }).click();
+  await expect(happened).toHaveCount(0);
   await form.getByRole("radio", { name: "Denied", exact: true }).click();
+  await expect(happened).toHaveCount(0);
   await form.getByRole("checkbox", { name: "Close the application" }).uncheck();
   await form.getByRole("button", { name: /add event/i }).click();
   await expect(form).toBeHidden({ timeout: 15_000 });
@@ -477,6 +483,76 @@ test("closing with an unreported stage asks for its report before the close form
   expect(await statuses(request, appId)).toEqual(["skipped"]);
 });
 
+/** The colours a theme paints a report status pill and a report sheet with. */
+async function reportColours(page: Page, open: () => Promise<void>) {
+  const pill = page
+    .locator('[data-slot="report-status"][data-status="not_yet"]')
+    .first();
+  await expect(pill).toBeVisible();
+  const paint = (el: Element) => {
+    const style = getComputedStyle(el);
+    return { text: style.color, surface: style.backgroundColor };
+  };
+  const pillColours = await pill.evaluate(paint);
+  await open();
+  const sheet = reportSheet(page);
+  await expect(sheet).toBeVisible({ timeout: 15_000 });
+  const sheetColours = {
+    surface: (await sheet.evaluate(paint)).surface,
+    text: (await sheet.getByRole("heading").first().evaluate(paint)).text,
+  };
+  await page.keyboard.press("Escape");
+  await expect(sheet).toBeHidden();
+  return { pill: pillColours, sheet: sheetColours };
+}
+
+function expectRepainted(
+  light: Awaited<ReturnType<typeof reportColours>>,
+  dark: Awaited<ReturnType<typeof reportColours>>,
+) {
+  for (const part of ["pill", "sheet"] as const) {
+    expect(light[part].text, part).not.toBe(dark[part].text);
+    expect(light[part].surface, part).not.toBe(dark[part].surface);
+  }
+}
+
+test("a report sheet and a status pill draw in dark and in light at md and up", async ({
+  page,
+  request,
+}) => {
+  const role = `Theme reports engineer ${STAMP}`;
+  const company = `Theme Reports Co ${STAMP}`;
+  const appId = await newApplication(request, role, company);
+  await addInterview(request, appId, false);
+
+  await loginAs(page, "user");
+  await page.goto("/applications");
+  await page.getByText(role, { exact: true }).click();
+  const html = page.locator("html");
+  const toggle = page
+    .locator("header")
+    .first()
+    .getByRole("button", { name: "Toggle theme", exact: true });
+  // Log update asks the stage logged Not yet first; Esc cancels it.
+  const open = () =>
+    page
+      .getByRole("button", { name: /add event/i })
+      .first()
+      .click();
+
+  await expect(html).toHaveClass(/\bdark\b/);
+  const dark = await reportColours(page, open);
+  await toggle.click();
+  await expect(html).not.toHaveClass(/\bdark\b/);
+  try {
+    expectRepainted(await reportColours(page, open), dark);
+  } finally {
+    await toggle.click();
+    await expect(html).toHaveClass(/\bdark\b/);
+  }
+  expect(await statuses(request, appId)).toEqual(["not_yet"]);
+});
+
 test.describe("stage reports below md", () => {
   test.use({ viewport: PHONE });
 
@@ -508,5 +584,38 @@ test.describe("stage reports below md", () => {
     await expect(page.getByText("Scheduled", { exact: true })).toBeVisible();
     await expectDocumentScrolls(page);
     expect(await statuses(request, appId)).toEqual(["skipped", "not_yet"]);
+  });
+
+  test("a report sheet and a status pill draw in dark and in light below md", async ({
+    page,
+    request,
+  }) => {
+    const role = `Phone theme reports engineer ${STAMP}`;
+    const company = `Phone Theme Reports Co ${STAMP}`;
+    const appId = await newApplication(request, role, company);
+    await addInterview(request, appId, false);
+
+    await loginAs(page, "user");
+    const html = page.locator("html");
+    const open = () => page.getByRole("button", { name: "Log update" }).click();
+    await page.goto(`/applications?focus=${appId}`);
+    await expect(html).toHaveClass(/\bdark\b/);
+    const dark = await reportColours(page, open);
+
+    // The phone's theme switch lives in the Account hub.
+    await page.goto("/account");
+    const theme = page.getByRole("radiogroup", { name: "Theme" });
+    await theme.getByRole("radio", { name: "Light", exact: true }).click();
+    await expect(html).not.toHaveClass(/\bdark\b/);
+    try {
+      await page.goto(`/applications?focus=${appId}`);
+      await expect(html).not.toHaveClass(/\bdark\b/);
+      expectRepainted(await reportColours(page, open), dark);
+    } finally {
+      await page.goto("/account");
+      await theme.getByRole("radio", { name: "Dark", exact: true }).click();
+      await expect(html).toHaveClass(/\bdark\b/);
+    }
+    expect(await statuses(request, appId)).toEqual(["not_yet"]);
   });
 });

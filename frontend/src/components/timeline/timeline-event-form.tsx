@@ -474,7 +474,7 @@ export function TimelineEventForm({
                         className="text-sm leading-none font-medium"
                       >
                         {tr("occurred.label")}
-                        {mode === "create" ? <RequiredMark /> : null}
+                        {mode === "create" ? <RequiredMark announce /> : null}
                       </span>
                       <div
                         role="group"

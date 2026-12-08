@@ -78,7 +78,7 @@ export function TopicPicker({
     <div>
       <span className={LABEL_CLASS} id="report-topics">
         {t("topics")}
-        <RequiredMark />
+        <RequiredMark announce />
       </span>
       <div
         role="group"
