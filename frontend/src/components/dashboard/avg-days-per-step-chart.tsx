@@ -13,14 +13,15 @@ import {
   LabelList,
 } from "recharts";
 import { useStepAvgDays } from "@/hooks/use-statistics";
+import { useInterviewTypeCatalog } from "@/hooks/use-interview-types";
 import { useFormatNumber } from "@/i18n/format-number";
 import { Card } from "../ui/card";
 import { CustomTooltip } from "./chart-styles";
 import {
   EVENT_TYPE_CONFIG,
-  TIMELINE_STAGES,
   stageLabel,
   stageShortLabel,
+  timelineStages,
 } from "@/components/timeline/timeline-options";
 import type { StepAvgDays } from "@/services/types/statistics";
 
@@ -51,12 +52,13 @@ function insideLabel(formatNumber: (value: number) => string) {
 }
 
 /**
- * Every stage's row for the chart (PRD 0008, ADR 0012, AC5). Always 9 rows in
- * `TIMELINE_STAGES` order. A stage the API omitted renders as 0 days, not as a
- * missing bar, so the 9 rows are always present.
+ * Every stage's row for the chart (PRD 0008, ADR 0012, AC5): one row per
+ * stage in `timelineStages` order, the managed interview types in the
+ * admins' order (ADR-0029) then offer and denied. A stage the API omitted
+ * renders as 0 days, not as a missing bar, so every stage is present.
  */
 export function buildAvgDaysRows(rows: StepAvgDays[] | undefined) {
-  return TIMELINE_STAGES.map((stage) => {
+  return timelineStages(rows).map((stage) => {
     const row = rows?.find(
       (r) =>
         r.event_type === stage.eventType &&
@@ -73,8 +75,10 @@ export function buildAvgDaysRows(rows: StepAvgDays[] | undefined) {
 
 export function AvgDaysPerStepChart({ cycleId }: { cycleId?: string | null }) {
   const { data, isLoading } = useStepAvgDays(cycleId);
-  // Subscribes too: the stage labels (`stageLabel`) read the active language.
+  // Subscribes too: the stage labels (`stageLabel`) read the active language
+  // and the managed interview types (ADR-0029).
   const t = useTranslations("dashboard.avgDays");
+  useInterviewTypeCatalog();
   const formatNumber = useFormatNumber();
   const rows = buildAvgDaysRows(data);
 

@@ -15,7 +15,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CompaniesPage } from "@/app/(protected)/admin/companies/companies-page";
 import { PlatformsPage } from "@/app/(protected)/admin/platforms/platforms-page";
 import { UsersPage } from "@/app/(protected)/admin/users/users-page";
-import { AdminNav } from "@/components/admin/admin-nav";
+import { ADMIN_TABS, AdminNav } from "@/components/admin/admin-nav";
 import { AdminStatCards } from "@/components/admin/admin-stat-cards";
 import { SeniorityDonut } from "@/components/admin/seniority-donut";
 import { growthMonthLabel } from "@/components/admin/user-growth-chart";
@@ -31,6 +31,7 @@ import {
   useUpdateAdminUser,
   useUpdateReportWebhook,
 } from "@/hooks/use-admin";
+import en from "@/i18n/messages/en.json";
 import { services } from "@/services/services";
 import { renderInPortuguese } from "@/test/portuguese";
 
@@ -134,7 +135,7 @@ beforeEach(() => {
 });
 
 describe("Admin section nav in Portuguese", () => {
-  it("names the seven tabs and the landmark in Portuguese, within the 62-character budget", async () => {
+  it("names the eight tabs and the landmark in Portuguese, no longer than the English row", async () => {
     await renderInPortuguese(<AdminNav />);
 
     const nav = screen.getByRole("navigation", {
@@ -151,8 +152,12 @@ describe("Admin section nav in Portuguese", () => {
       "Vagas",
       "Recursos",
       "Webhooks",
+      "Tipos de entrevista",
     ]);
-    expect(labels.join("").length).toBeLessThanOrEqual(62);
+    // The eighth tab (ADR-0029) makes the row scroll sideways; Portuguese
+    // must still not run longer than the English row.
+    const english = ADMIN_TABS.map((tab) => en.admin.nav[tab.label]).join("");
+    expect(labels.join("").length).toBeLessThanOrEqual(english.length);
     expect(within(nav).getByRole("link", { name: "Empresas" })).toHaveAttribute(
       "aria-current",
       "page",
@@ -174,6 +179,7 @@ describe("Admin section nav in Portuguese", () => {
       "Jobs",
       "Features",
       "Report webhooks",
+      "Interview types",
     ]);
   });
 });

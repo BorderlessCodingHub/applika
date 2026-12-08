@@ -9,7 +9,10 @@ With mocked repositories. Pinned:
 * the rules every write goes through (``normalize_event``): interview type
   default and refusal, the offer salary invariant both ways (so offer ->
   interview must drop the salary), the start/end pair, no date-order rule;
-* one initial screening per application (409), the replaced event excluded.
+* one initial screening per application (409), the replaced event excluded;
+* the interview type is a managed key (ADR-0029): a newly chosen key must
+  name an active row (422 EVT-1014); the key an edited event already holds
+  is kept, archived or not.
 """
 
 import logging
@@ -58,6 +61,7 @@ from app.core.enums import (
     InterviewType,
     SalaryPeriod,
 )
+from app.core.error_codes import ErrorCode
 from app.core.exceptions import (
     ApplicationFinalized,
     BusinessRuleViolation,
@@ -74,9 +78,19 @@ OFFER_SALARY = {
 }
 
 
-def _repos(application=None, event=None, has_screening=False):
+def _repos(
+    application=None, event=None, has_screening=False, active_types=None
+):
+    """``active_types``: the keys ``is_active_interview_type`` accepts
+    (default: the seven seeded keys, all active)."""
     app_repo = AsyncMock()
     event_repo = AsyncMock()
+    active = (
+        {member.value for member in InterviewType}
+        if active_types is None
+        else set(active_types)
+    )
+    event_repo.is_active_interview_type.side_effect = lambda key: key in active
     app_repo.get_by_id_and_user_id.return_value = (
         make_application(id=800, user_id=1)
         if application is None
@@ -156,7 +170,7 @@ def test_ensure_mutable_reports_archived_first_when_both():
 
 def test_interview_without_type_defaults_to_unknown():
     result = normalize_event(_update_dto(event_type='interview'))
-    assert result.interview_type is InterviewType.UNKNOWN
+    assert result.interview_type == InterviewType.UNKNOWN.value
 
 
 @pytest.mark.parametrize('kind', list(InterviewType))
@@ -164,7 +178,7 @@ def test_interview_keeps_the_type_it_was_given(kind):
     result = normalize_event(
         _update_dto(event_type='interview', interview_type=kind)
     )
-    assert result.interview_type is kind
+    assert result.interview_type == kind.value
 
 
 @pytest.mark.parametrize('event_type', ['offer', 'denied'])
@@ -367,10 +381,10 @@ async def test_create_stores_the_normalized_interview_type():
     )
 
     values = event_repo.create.call_args.args[0]
-    assert values['interview_type'] is InterviewType.UNKNOWN
+    assert values['interview_type'] == InterviewType.UNKNOWN.value
     assert values['user_id'] == 1
     assert values['application_id'] == 800
-    assert result.interview_type is InterviewType.UNKNOWN
+    assert result.interview_type == InterviewType.UNKNOWN.value
 
 
 async def test_create_on_missing_or_foreign_app_raises_not_found():
@@ -439,6 +453,68 @@ async def test_create_does_not_check_screenings_for_other_types():
     await CreateTimelineEventUseCase(app_repo, event_repo).execute(
         _create_dto(event_type='interview', interview_type='technical')
     )
+    event_repo.has_initial_screening.assert_not_called()
+
+
+async def test_create_accepts_an_admin_created_active_key():
+    """ADR-0029: any active managed key, not only the seven seeds."""
+    app_repo, event_repo = _repos(active_types={'pair_programming'})
+
+    result = await CreateTimelineEventUseCase(app_repo, event_repo).execute(
+        _create_dto(event_type='interview', interview_type='pair_programming')
+    )
+
+    event_repo.is_active_interview_type.assert_awaited_once_with(
+        'pair_programming'
+    )
+    assert result.interview_type == 'pair_programming'
+
+
+@pytest.mark.parametrize('key', ['case_study', 'no_such_type', ''])
+async def test_create_refuses_an_unknown_or_archived_key(key):
+    """422 EVT-1014 (was GEN-1003): an archived key reads as not active,
+    exactly like a key with no row."""
+    app_repo, event_repo = _repos(active_types=set())
+
+    with pytest.raises(BusinessRuleViolation) as exc:
+        await CreateTimelineEventUseCase(app_repo, event_repo).execute(
+            _create_dto(event_type='interview', interview_type=key)
+        )
+    assert exc.value.code is ErrorCode.EVT_UNKNOWN_TYPE
+    event_repo.create.assert_not_called()
+
+
+async def test_create_checks_the_default_unknown_key_too():
+    app_repo, event_repo = _repos()
+
+    await CreateTimelineEventUseCase(app_repo, event_repo).execute(
+        _create_dto(event_type='interview')
+    )
+
+    event_repo.is_active_interview_type.assert_awaited_once_with('unknown')
+
+
+async def test_create_offer_never_looks_up_an_interview_type():
+    app_repo, event_repo = _repos()
+
+    await CreateTimelineEventUseCase(app_repo, event_repo).execute(
+        _create_dto(event_type='offer', **OFFER_SALARY)
+    )
+
+    event_repo.is_active_interview_type.assert_not_called()
+
+
+async def test_create_checks_the_key_before_the_initial_screening():
+    """EVT-1014 first: an archived initial screening is not a duplicate,
+    it is an unknown key."""
+    app_repo, event_repo = _repos(has_screening=True, active_types=set())
+
+    with pytest.raises(BusinessRuleViolation):
+        await CreateTimelineEventUseCase(app_repo, event_repo).execute(
+            _create_dto(
+                event_type='interview', interview_type='initial_screening'
+            )
+        )
     event_repo.has_initial_screening.assert_not_called()
 
 
@@ -560,7 +636,7 @@ async def test_update_applies_full_replacement():
 
     _, changes = event_repo.update.call_args.args
     assert changes['event_type'] is EventType.INTERVIEW
-    assert changes['interview_type'] is InterviewType.UNKNOWN
+    assert changes['interview_type'] == InterviewType.UNKNOWN.value
     assert changes['observation'] == 'rescheduled'
     # A PUT writes every field, so an omitted one is cleared.
     assert set(changes) == {
@@ -627,6 +703,60 @@ async def test_update_into_a_second_initial_screening_is_refused():
             ),
         )
     event_repo.update.assert_not_called()
+
+
+async def test_update_keeps_the_archived_key_the_event_holds():
+    """PRD 0024 edge case: editing an event whose type was archived keeps
+    it, without asking whether the key is active."""
+    app_repo, event_repo = _repos(
+        event=make_event(interview_type='pair_programming'),
+        active_types=set(),
+    )
+
+    await UpdateTimelineEventUseCase(app_repo, event_repo).execute(
+        700,
+        800,
+        1,
+        _update_dto(
+            event_type='interview',
+            interview_type='pair_programming',
+            observation='moved',
+        ),
+    )
+
+    event_repo.is_active_interview_type.assert_not_called()
+    _, changes = event_repo.update.call_args.args
+    assert changes['interview_type'] == 'pair_programming'
+
+
+async def test_update_refuses_a_newly_chosen_archived_key():
+    app_repo, event_repo = _repos(
+        event=make_event(interview_type='technical'),
+        active_types={'technical'},
+    )
+
+    with pytest.raises(BusinessRuleViolation) as exc:
+        await UpdateTimelineEventUseCase(app_repo, event_repo).execute(
+            700,
+            800,
+            1,
+            _update_dto(event_type='interview', interview_type='panel'),
+        )
+    assert exc.value.code is ErrorCode.EVT_UNKNOWN_TYPE
+    assert exc.value.params == {'key': 'panel'}
+    event_repo.update.assert_not_called()
+
+
+async def test_update_from_offer_to_interview_checks_the_new_key():
+    app_repo, event_repo = _repos(
+        event=make_event(event_type=EventType.OFFER, **OFFER_SALARY)
+    )
+
+    await UpdateTimelineEventUseCase(app_repo, event_repo).execute(
+        700, 800, 1, _update_dto(event_type='interview')
+    )
+
+    event_repo.is_active_interview_type.assert_awaited_once_with('unknown')
 
 
 async def test_update_emits_updated_audit_event(caplog):

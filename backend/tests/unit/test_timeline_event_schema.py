@@ -138,7 +138,7 @@ def test_hourly_is_still_a_valid_salary_period_enum_member():
 @pytest.mark.parametrize('schema', WRITE_SCHEMAS)
 def test_interview_without_type_defaults_to_unknown(schema):
     model = schema(**_plain_body(event_type='interview'))
-    assert model.interview_type is InterviewType.UNKNOWN
+    assert model.interview_type == InterviewType.UNKNOWN.value
 
 
 @pytest.mark.parametrize('schema', WRITE_SCHEMAS)
@@ -162,9 +162,33 @@ def test_interview_type_on_offer_is_rejected(schema):
 
 
 @pytest.mark.parametrize('schema', WRITE_SCHEMAS)
-def test_unknown_interview_type_value_is_rejected(schema):
+def test_any_interview_type_key_reaches_the_use_case(schema):
+    """ADR-0029: the type is a managed key with no enum in the schema (the
+    OpenAPI enum is gone); the use case refuses an unknown or archived key
+    with 422 EVT-1014 (``test_timeline_event_uc.py``,
+    ``test_interview_types_api.py``)."""
+    model = schema(
+        **_plain_body(event_type='interview', interview_type='pair_programming')
+    )
+    assert model.interview_type == 'pair_programming'
+    schema_json = schema.model_json_schema()
+    assert 'enum' not in str(schema_json['properties']['interview_type'])
+
+
+@pytest.mark.parametrize('schema', WRITE_SCHEMAS)
+@pytest.mark.parametrize('key', ['', 'k' * 41])
+def test_an_interview_type_key_is_1_to_40_characters(schema, key):
+    """The key is bounded as the column is (``String(40)``): an empty or
+    longer one is refused before the use case looks it up."""
     with pytest.raises(ValidationError):
-        schema(**_plain_body(event_type='interview', interview_type='phone'))
+        schema(**_plain_body(event_type='interview', interview_type=key))
+    longest = schema(
+        **_plain_body(event_type='interview', interview_type='k' * 40)
+    )
+    assert longest.interview_type == 'k' * 40
+    bounds = str(schema.model_json_schema()['properties']['interview_type'])
+    assert "'maxLength': 40" in bounds
+    assert "'minLength': 1" in bounds
 
 
 # -- Denied reason (R-033..R-036, the same pattern) -------------------------

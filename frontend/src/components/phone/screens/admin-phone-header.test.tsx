@@ -48,7 +48,7 @@ const chips = () =>
   within(screen.getByRole("navigation", { name: "Admin sections" }));
 
 describe("the admin header below md", () => {
-  it("heads the dashboard with Admin Console, its lead, seven chips and the System pill", async () => {
+  it("heads the dashboard with Admin Console, its lead, eight chips and the System pill", async () => {
     await renderAdmin("/admin", <p>dashboard body</p>);
 
     expect(
@@ -68,6 +68,7 @@ describe("the admin header below md", () => {
       ["Jobs", "/admin/jobs"],
       ["Features", "/admin/features"],
       ["Report webhooks", "/admin/report-webhooks"],
+      ["Interview types", "/admin/interview-types"],
     ]);
     expect(links.every((link) => link.classList.contains("ph-chip"))).toBe(
       true,
@@ -261,7 +262,7 @@ describe("the admin header below md", () => {
       document.querySelector('[data-slot="admin-phone-header"]'),
     ).toBeNull();
     const nav = screen.getByRole("navigation", { name: "Admin sections" });
-    expect(within(nav).getAllByRole("link")).toHaveLength(7);
+    expect(within(nav).getAllByRole("link")).toHaveLength(8);
     expect(
       within(nav).getByRole("link", { name: "Dashboard" }),
     ).not.toHaveClass("ph-chip");

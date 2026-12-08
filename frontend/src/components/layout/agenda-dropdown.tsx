@@ -15,6 +15,7 @@ import { format, addDays, isToday, isTomorrow } from "date-fns";
 import type { AgendaStep } from "@/services/types/applications";
 import { getAgendaUrgencyColor } from "@/lib/utils";
 import { stageLabel } from "@/components/timeline/timeline-options";
+import { useInterviewTypeCatalog } from "@/hooks/use-interview-types";
 import { dateFnsLocale } from "@/i18n/date-locale";
 import type { Locale } from "@/i18n/config";
 
@@ -134,6 +135,8 @@ function groupByDate(steps: AgendaStep[]) {
 
 export function AgendaDropdown() {
   const t = useTranslations("agendaDropdown");
+  // The stage labels name the managed types (ADR-0029).
+  useInterviewTypeCatalog();
   const locale = useLocale() as Locale;
   // Data keys, not text: `yyyy-MM-dd` carries no language.
   const today = format(new Date(), "yyyy-MM-dd");

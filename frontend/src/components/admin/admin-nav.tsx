@@ -7,6 +7,7 @@ import {
   Building2,
   FlaskConical,
   Globe,
+  ListOrdered,
   Search,
   Users,
   Webhook,
@@ -15,7 +16,7 @@ import { useTranslations } from "next-intl";
 
 import { cn } from "@/lib/utils";
 
-/** The seven sections, in order; the phone's admin header shows the same ones as chips. */
+/** The eight sections, in order; the phone's admin header shows the same ones as chips. Interview types (ADR-0029) is admin only, not beta-gated. */
 export const ADMIN_TABS: readonly {
   href: string;
   label: AdminTab;
@@ -29,6 +30,11 @@ export const ADMIN_TABS: readonly {
   { href: "/admin/jobs", label: "jobs", icon: Search },
   { href: "/admin/features", label: "features", icon: FlaskConical },
   { href: "/admin/report-webhooks", label: "reportWebhooks", icon: Webhook },
+  {
+    href: "/admin/interview-types",
+    label: "interviewTypes",
+    icon: ListOrdered,
+  },
 ];
 
 export type AdminTab =
@@ -38,7 +44,8 @@ export type AdminTab =
   | "platforms"
   | "jobs"
   | "features"
-  | "reportWebhooks";
+  | "reportWebhooks"
+  | "interviewTypes";
 
 export function AdminNav() {
   const pathname = usePathname();

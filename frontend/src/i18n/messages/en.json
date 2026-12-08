@@ -173,6 +173,7 @@
     "EVT-1008": "start_time, end_time and timezone are only allowed on interview events",
     "EVT-1009": "offer salary_period must be monthly or annually",
     "EVT-1010": "This application already has an initial screening interview; an application can have only one",
+    "EVT-1014": "Unknown or archived interview or stage type: {key}",
     "CAT-1001": "Company not found",
     "CAT-1002": "Platform not found",
     "CAT-1003": "A platform with this name already exists: {name}",
@@ -220,6 +221,11 @@
     "ADM-1016": "Each badge can be chosen once",
     "ADM-1017": "Label must be at most {max} characters",
     "ADM-1018": "This webhook is already configured",
+    "ADM-1019": "A type with this key already exists: {key}",
+    "ADM-1020": "This type is in use: archive it instead",
+    "ADM-1021": "A system type cannot be archived, deleted or remapped",
+    "ADM-1022": "An interview type pre-fills this stage type: remap it first",
+    "ADM-1023": "A stage type holds at most {max} suggested topics",
     "unknown": "Something went wrong"
   },
   "timeline": {
@@ -280,6 +286,7 @@
     "copy": {
       "initialScreeningTaken": "This application already has an initial screening. An application can have only one.",
       "interviewTypeTaken": "Already recorded",
+      "interviewTypeArchived": "Archived",
       "legacyHourlyOffer": "This offer was recorded per hour. Choose monthly or annually to save it.",
       "deniedReasonLabel": "Reason",
       "deniedFeedbackPrefix": "Feedback"
@@ -2157,7 +2164,8 @@
       "platforms": "Platforms",
       "jobs": "Jobs",
       "features": "Features",
-      "reportWebhooks": "Report webhooks"
+      "reportWebhooks": "Report webhooks",
+      "interviewTypes": "Interview types"
     },
     "time": {
       "today": "today",
@@ -2362,6 +2370,144 @@
       "webhookAdded": "Webhook added",
       "webhookUpdated": "Webhook updated",
       "webhookDeleted": "Webhook deleted"
+    },
+    "interviewTypes": {
+      "title": "Interview types",
+      "tabsLabel": "Interview setup",
+      "tabs": {
+        "types": "Interview types",
+        "stages": "Stage types",
+        "stagesLong": "Report stage types"
+      },
+      "required": "*",
+      "status": {
+        "system": "System",
+        "active": "Active",
+        "new": "New",
+        "archived": "Archived"
+      },
+      "actions": {
+        "edit": "Edit",
+        "archive": "Archive",
+        "restore": "Restore",
+        "delete": "Delete",
+        "moveUp": "Move up",
+        "moveDown": "Move down",
+        "sheetLabel": "Actions for {name}",
+        "close": "Close"
+      },
+      "done": {
+        "moved": "{name} moved to position {position}.",
+        "archived": "{name} archived.",
+        "restored": "{name} restored.",
+        "deleted": "{name} deleted.",
+        "created": "{name} created.",
+        "saved": "{name} saved."
+      },
+      "confirmDelete": {
+        "title": "Delete {name}?",
+        "body": "Nothing uses it yet. This cannot be undone.",
+        "cancel": "Cancel",
+        "confirm": "Delete",
+        "pending": "Deleting…"
+      },
+      "load": {
+        "loading": "Loading interview types",
+        "errorTitle": "Couldn't load the interview types",
+        "errorBody": "Check your connection and try again.",
+        "retry": "Try again"
+      },
+      "columns": {
+        "order": "Order",
+        "type": "Interview type",
+        "stage": "Stage type",
+        "pt": "Português",
+        "preFills": "Report stage it pre-fills",
+        "events": "Events",
+        "topics": "Suggested topics",
+        "preFilledBy": "Pre-filled by",
+        "reports": "Reports",
+        "status": "Status",
+        "actions": "Actions"
+      },
+      "types": {
+        "lead": "What users pick on an interview, and the report stage each one pre-fills.",
+        "leadDesktop": "What users pick on an interview event, and the report stage each one pre-fills.",
+        "new": "+ New type",
+        "newDesktop": "+ New interview type",
+        "count": "{count, plural, one {# type} other {# types}}",
+        "sub": "{pt} · {key} · {events, plural, one {# event} other {# events}}",
+        "preFills": "Pre-fills",
+        "moveLabel": "Move {name}",
+        "stageSelectLabel": "Report stage for {name}",
+        "remapped": "{name} now pre-fills {stage}. Reports already shared keep their stage.",
+        "systemStage": "Unknown always pre-fills Other.",
+        "hint": "Edit, reorder and archive from ⋯. Unknown is the system default and can't be archived.",
+        "hintDesktop": "Drag to reorder: the order is the stage order of statistics and of the user's picker. Unknown is the system default and can't be archived. An archived type disappears from the picker; events that use it keep it."
+      },
+      "stages": {
+        "lead": "The stages a report can be filed under, with the topics suggested for each.",
+        "new": "+ New stage type",
+        "count": "{active, plural, one {# active} other {# active}} · {archived, plural, one {# archived} other {# archived}}",
+        "sub": "{pt} · {key}",
+        "topicsSummary": "{count, plural, one {# topic} other {# topics}}: {list}",
+        "noTopics": "No topics yet",
+        "usedBy": "Pre-filled by {names} · {reports, plural, one {# report} other {# reports}}",
+        "notUsed": "Not pre-filled by any interview type · {reports, plural, one {# report} other {# reports}}",
+        "moreTopics": "+{count}",
+        "noPreFill": "None",
+        "locked": "Pre-filled by {names}: remap first",
+        "filterLabel": "Show",
+        "filterActive": "Active",
+        "filterAll": "All, with archived",
+        "hint": "A stage type still pre-filled by an interview type can't be archived: remap those first. Archived types leave the report's chips; reports filed under them keep their stage. Other is the system fallback: never archived; in a report it asks for the stage name.",
+        "hintDesktop": "A stage type still pre-filled by an interview type can't be archived: remap those first. Archived stage types leave the report's Stage chips; reports filed under them keep their stage and still show on company pages. Delete appears only for a stage type nothing has used. Other is the system fallback: always last, never archived; choosing it in a report asks the user to type the stage name."
+      },
+      "typeEdit": {
+        "newTitle": "New interview type",
+        "editTitle": "Edit interview type",
+        "newHint": "Users pick it on an interview event. It joins the end of the list; drag to reorder.",
+        "editHint": "{events, plural, =0 {No event uses it yet.} one {# event uses it.} other {# events use it.}} Renaming it renames it everywhere, past events included.",
+        "nameEn": "Name in English",
+        "namePt": "Name in Português",
+        "key": "Key",
+        "keyHintNew": "Made from the English name. The API and the MCP server send it; it can't change after you create the type.",
+        "keyHintEdit": "Set when the type is created. The API and the MCP server send it; it never changes.",
+        "stage": "Report stage it pre-fills",
+        "stageHint": "Pre-fills Stage when a user reports this interview. Changing it later never rewrites reports already shared.",
+        "foot": "Only active report stage types are listed.",
+        "cancel": "Cancel",
+        "create": "Create",
+        "save": "Save",
+        "saving": "Saving…",
+        "errors": {
+          "nameRequired": "Enter a name.",
+          "nameTooLong": "Use at most 40 characters.",
+          "keyEmpty": "The English name needs a letter or a digit.",
+          "stageRequired": "Choose the stage it pre-fills."
+        }
+      },
+      "stageEdit": {
+        "newTitle": "New report stage type",
+        "editTitle": "Edit report stage type",
+        "newHint": "Reports can be filed under it as soon as it exists. It joins the list before Other.",
+        "keyHintNew": "Made from the English name. The API and the MCP server send it; it can't change after you create the stage type.",
+        "keyHintEdit": "Set when the stage type is created. The API and the MCP server send it; it never changes.",
+        "topics": "Suggested topics",
+        "topicEn": "Topic {n} in English",
+        "topicPt": "Topic {n} in Português",
+        "topicEnPlaceholder": "English",
+        "topicPtPlaceholder": "Português",
+        "removeTopic": "Remove topic {n}",
+        "addTopic": "+ Add topic",
+        "topicsCount": "{count} of 12. Shown in this order as chips in the report; users can still type their own.",
+        "foot": "Saving changes the chips for new reports only.",
+        "otherHint": "Other is the system fallback: always last, never archived. In a report it asks for the stage name.",
+        "errors": {
+          "topicBoth": "Fill in both labels, or remove the topic.",
+          "topicTooLong": "Use at most 40 characters."
+        }
+      }
     }
   },
   "phone": {
@@ -2594,14 +2740,9 @@
     },
     "stageTitle": {
       "interview": {
-        "unknown": "Interview",
-        "initial_screening": "Initial screening",
-        "technical": "Technical interview",
-        "cultural": "Cultural interview",
-        "hiring_manager": "Hiring manager interview",
-        "take_home": "Take-home",
-        "final": "Final interview"
+        "unknown": "Interview"
       },
+      "interviewNamed": "{name} interview",
       "offer": "Offer",
       "denied": "Denied"
     },

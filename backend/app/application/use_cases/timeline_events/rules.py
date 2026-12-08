@@ -4,11 +4,16 @@ The web routes validate the same rules in their request schema (so a bad
 body is a 422 before any I/O); the rules live here as well so a path that
 builds events itself (the outcome finalize) cannot write an
 event the web could not. The database CHECKs
-``ck_timeline_events_interview_type`` and ``ck_timeline_events_offer_salary``
-are the last line.
+``ck_timeline_events_interview_type_key`` and
+``ck_timeline_events_offer_salary`` are the last line.
+
+The interview type is a managed key since ADR-0029: a new value must name
+an active row of ``interview_types`` (:func:`ensure_interview_type`,
+EVT-1014), the FK ``fk_timeline_events_interview_type_key`` behind it.
 """
 
 from app.application.dto.timeline_event import TimelineEventWriteDTO
+from app.application.use_cases.interview_types.rules import unknown_type
 from app.core.enums import DeniedReason, EventType, InterviewType, SalaryPeriod
 from app.core.error_codes import ErrorCode
 from app.core.exceptions import BusinessRuleViolation, ResourceConflict
@@ -74,7 +79,8 @@ def normalize_event[T: TimelineEventWriteDTO](data: T) -> T:
     """
     interview_type = data.interview_type
     if data.event_type is EventType.INTERVIEW:
-        interview_type = interview_type or InterviewType.UNKNOWN
+        if interview_type is None:
+            interview_type = InterviewType.UNKNOWN.value
     elif interview_type is not None:
         raise BusinessRuleViolation(
             INTERVIEW_TYPE_ONLY_ON_INTERVIEW,
@@ -145,6 +151,26 @@ def ensure_offer_period_allowed[T: TimelineEventWriteDTO](data: T) -> None:
         )
 
 
+async def ensure_interview_type(
+    timeline_repo: TimelineEventRepository,
+    data: TimelineEventWriteDTO,
+    current: str | None = None,
+) -> None:
+    """Refuse an interview type that is not an active managed key (ADR-0029,
+    422 EVT-1014).
+
+    ``current`` is the key the event holds before an edit: keeping it is
+    always accepted, archived or not ("editing such an event keeps it"); a
+    newly chosen key must name an active row. Call after
+    :func:`normalize_event`, so an interview already carries its default.
+    """
+    key = data.interview_type
+    if key is None or key == current:
+        return
+    if not await timeline_repo.is_active_interview_type(key):
+        raise unknown_type(key)
+
+
 async def ensure_one_initial_screening(
     timeline_repo: TimelineEventRepository,
     application_id: int,
@@ -158,7 +184,7 @@ async def ensure_one_initial_screening(
     (``replacing_id``). The partial unique index behind it turns a
     concurrent race into the same 409 in the repository.
     """
-    if data.interview_type is not InterviewType.INITIAL_SCREENING:
+    if data.interview_type != InterviewType.INITIAL_SCREENING:
         return
     if await timeline_repo.has_initial_screening(
         application_id, exclude_id=replacing_id

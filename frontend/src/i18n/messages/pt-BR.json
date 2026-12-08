@@ -173,6 +173,7 @@
     "EVT-1008": "start_time, end_time e timezone só são permitidos em eventos de entrevista",
     "EVT-1009": "O salary_period da oferta deve ser mensal ou anual",
     "EVT-1010": "Esta candidatura já tem uma entrevista de triagem inicial; uma candidatura só pode ter uma",
+    "EVT-1014": "Tipo de entrevista ou de etapa desconhecido ou arquivado: {key}",
     "CAT-1001": "Empresa não encontrada",
     "CAT-1002": "Plataforma não encontrada",
     "CAT-1003": "Já existe uma plataforma com este nome: {name}",
@@ -220,6 +221,11 @@
     "ADM-1016": "Cada selo só pode ser escolhido uma vez",
     "ADM-1017": "O rótulo deve ter no máximo {max} caracteres",
     "ADM-1018": "Este webhook já está configurado",
+    "ADM-1019": "Já existe um tipo com esta chave: {key}",
+    "ADM-1020": "Este tipo está em uso: arquive-o em vez de excluir",
+    "ADM-1021": "Um tipo do sistema não pode ser arquivado, excluído nem remapeado",
+    "ADM-1022": "Um tipo de entrevista pré-preenche este tipo de etapa: remapeie-o primeiro",
+    "ADM-1023": "Um tipo de etapa tem no máximo {max} tópicos sugeridos",
     "unknown": "Algo deu errado"
   },
   "timeline": {
@@ -280,6 +286,7 @@
     "copy": {
       "initialScreeningTaken": "Esta candidatura já tem uma triagem inicial. Uma candidatura só pode ter uma.",
       "interviewTypeTaken": "Já registrada",
+      "interviewTypeArchived": "Arquivado",
       "legacyHourlyOffer": "Esta oferta foi registrada por hora. Escolha mensal ou anual para salvá-la.",
       "deniedReasonLabel": "Motivo",
       "deniedFeedbackPrefix": "Feedback"
@@ -2157,7 +2164,8 @@
       "platforms": "Plataformas",
       "jobs": "Vagas",
       "features": "Recursos",
-      "reportWebhooks": "Webhooks"
+      "reportWebhooks": "Webhooks",
+      "interviewTypes": "Tipos de entrevista"
     },
     "time": {
       "today": "hoje",
@@ -2362,6 +2370,144 @@
       "webhookAdded": "Webhook adicionado",
       "webhookUpdated": "Webhook atualizado",
       "webhookDeleted": "Webhook excluído"
+    },
+    "interviewTypes": {
+      "title": "Tipos de entrevista",
+      "tabsLabel": "Configuração de entrevistas",
+      "tabs": {
+        "types": "Tipos de entrevista",
+        "stages": "Tipos de etapa",
+        "stagesLong": "Tipos de etapa do relato"
+      },
+      "required": "*",
+      "status": {
+        "system": "Sistema",
+        "active": "Ativo",
+        "new": "Novo",
+        "archived": "Arquivado"
+      },
+      "actions": {
+        "edit": "Editar",
+        "archive": "Arquivar",
+        "restore": "Restaurar",
+        "delete": "Excluir",
+        "moveUp": "Mover para cima",
+        "moveDown": "Mover para baixo",
+        "sheetLabel": "Ações de {name}",
+        "close": "Fechar"
+      },
+      "done": {
+        "moved": "{name} foi para a posição {position}.",
+        "archived": "{name} arquivado.",
+        "restored": "{name} restaurado.",
+        "deleted": "{name} excluído.",
+        "created": "{name} criado.",
+        "saved": "{name} salvo."
+      },
+      "confirmDelete": {
+        "title": "Excluir {name}?",
+        "body": "Nada usa este tipo ainda. Não é possível desfazer.",
+        "cancel": "Cancelar",
+        "confirm": "Excluir",
+        "pending": "Excluindo…"
+      },
+      "load": {
+        "loading": "Carregando os tipos de entrevista",
+        "errorTitle": "Não foi possível carregar os tipos de entrevista",
+        "errorBody": "Verifique sua conexão e tente de novo.",
+        "retry": "Tentar de novo"
+      },
+      "columns": {
+        "order": "Ordem",
+        "type": "Tipo de entrevista",
+        "stage": "Tipo de etapa",
+        "pt": "Português",
+        "preFills": "Etapa do relato que pré-preenche",
+        "events": "Eventos",
+        "topics": "Tópicos sugeridos",
+        "preFilledBy": "Pré-preenchida por",
+        "reports": "Relatos",
+        "status": "Status",
+        "actions": "Ações"
+      },
+      "types": {
+        "lead": "O que os usuários escolhem numa entrevista e a etapa do relato que cada um pré-preenche.",
+        "leadDesktop": "O que os usuários escolhem num evento de entrevista e a etapa do relato que cada um pré-preenche.",
+        "new": "+ Novo tipo",
+        "newDesktop": "+ Novo tipo de entrevista",
+        "count": "{count, plural, =0 {# tipos} one {# tipo} other {# tipos}}",
+        "sub": "{pt} · {key} · {events, plural, =0 {# eventos} one {# evento} other {# eventos}}",
+        "preFills": "Pré-preenche",
+        "moveLabel": "Mover {name}",
+        "stageSelectLabel": "Etapa do relato de {name}",
+        "remapped": "{name} agora pré-preenche {stage}. Os relatos já compartilhados mantêm a etapa.",
+        "systemStage": "Desconhecida sempre pré-preenche Outro.",
+        "hint": "Edite, reordene e arquive pelo ⋯. Desconhecida é o padrão do sistema e não pode ser arquivada.",
+        "hintDesktop": "Arraste para reordenar: a ordem é a das etapas nas estatísticas e no seletor do usuário. Desconhecida é o padrão do sistema e não pode ser arquivada. Um tipo arquivado sai do seletor; os eventos que o usam o mantêm."
+      },
+      "stages": {
+        "lead": "As etapas em que um relato pode ser registrado, com os tópicos sugeridos para cada uma.",
+        "new": "+ Novo tipo de etapa",
+        "count": "{active, plural, =0 {# ativos} one {# ativo} other {# ativos}} · {archived, plural, =0 {# arquivados} one {# arquivado} other {# arquivados}}",
+        "sub": "{pt} · {key}",
+        "topicsSummary": "{count, plural, =0 {# tópicos} one {# tópico} other {# tópicos}}: {list}",
+        "noTopics": "Nenhum tópico ainda",
+        "usedBy": "Pré-preenchida por {names} · {reports, plural, =0 {# relatos} one {# relato} other {# relatos}}",
+        "notUsed": "Nenhum tipo de entrevista a pré-preenche · {reports, plural, =0 {# relatos} one {# relato} other {# relatos}}",
+        "moreTopics": "+{count}",
+        "noPreFill": "Nenhum",
+        "locked": "Pré-preenchida por {names}: remapeie primeiro",
+        "filterLabel": "Mostrar",
+        "filterActive": "Ativos",
+        "filterAll": "Todos, com arquivados",
+        "hint": "Um tipo de etapa ainda pré-preenchido por um tipo de entrevista não pode ser arquivado: remapeie esses antes. Tipos arquivados saem dos chips do relato; os relatos registrados neles mantêm a etapa. Outro é o recurso do sistema: nunca é arquivado; num relato, pede o nome da etapa.",
+        "hintDesktop": "Um tipo de etapa ainda pré-preenchido por um tipo de entrevista não pode ser arquivado: remapeie esses antes. Tipos de etapa arquivados saem dos chips de Etapa do relato; os relatos registrados neles mantêm a etapa e continuam nas páginas das empresas. Excluir só aparece para um tipo de etapa que nada usou. Outro é o recurso do sistema: sempre por último, nunca arquivado; escolhê-lo num relato pede que o usuário digite o nome da etapa."
+      },
+      "typeEdit": {
+        "newTitle": "Novo tipo de entrevista",
+        "editTitle": "Editar tipo de entrevista",
+        "newHint": "Os usuários o escolhem num evento de entrevista. Ele entra no fim da lista; arraste para reordenar.",
+        "editHint": "{events, plural, =0 {Nenhum evento o usa ainda.} one {# evento o usa.} other {# eventos o usam.}} Renomeá-lo muda o nome em todo lugar, eventos passados incluídos.",
+        "nameEn": "Nome em inglês",
+        "namePt": "Nome em português",
+        "key": "Chave",
+        "keyHintNew": "Feita a partir do nome em inglês. A API e o servidor MCP a enviam; ela não muda depois que o tipo é criado.",
+        "keyHintEdit": "Definida quando o tipo é criado. A API e o servidor MCP a enviam; ela nunca muda.",
+        "stage": "Etapa do relato que pré-preenche",
+        "stageHint": "Pré-preenche a Etapa quando um usuário relata esta entrevista. Mudar depois nunca reescreve relatos já compartilhados.",
+        "foot": "Só os tipos de etapa ativos aparecem.",
+        "cancel": "Cancelar",
+        "create": "Criar",
+        "save": "Salvar",
+        "saving": "Salvando…",
+        "errors": {
+          "nameRequired": "Informe um nome.",
+          "nameTooLong": "Use no máximo 40 caracteres.",
+          "keyEmpty": "O nome em inglês precisa de uma letra ou um número.",
+          "stageRequired": "Escolha a etapa que ele pré-preenche."
+        }
+      },
+      "stageEdit": {
+        "newTitle": "Novo tipo de etapa do relato",
+        "editTitle": "Editar tipo de etapa do relato",
+        "newHint": "Os relatos podem ser registrados nele assim que existir. Ele entra na lista antes de Outro.",
+        "keyHintNew": "Feita a partir do nome em inglês. A API e o servidor MCP a enviam; ela não muda depois que o tipo de etapa é criado.",
+        "keyHintEdit": "Definida quando o tipo de etapa é criado. A API e o servidor MCP a enviam; ela nunca muda.",
+        "topics": "Tópicos sugeridos",
+        "topicEn": "Tópico {n} em inglês",
+        "topicPt": "Tópico {n} em português",
+        "topicEnPlaceholder": "Inglês",
+        "topicPtPlaceholder": "Português",
+        "removeTopic": "Remover o tópico {n}",
+        "addTopic": "+ Adicionar tópico",
+        "topicsCount": "{count} de 12. Mostrados nesta ordem como chips no relato; os usuários ainda podem digitar os seus.",
+        "foot": "Salvar muda os chips só dos relatos novos.",
+        "otherHint": "Outro é o recurso do sistema: sempre por último, nunca arquivado. Num relato, pede o nome da etapa.",
+        "errors": {
+          "topicBoth": "Preencha os dois rótulos ou remova o tópico.",
+          "topicTooLong": "Use no máximo 40 caracteres."
+        }
+      }
     }
   },
   "phone": {
@@ -2594,14 +2740,9 @@
     },
     "stageTitle": {
       "interview": {
-        "unknown": "Entrevista",
-        "initial_screening": "Triagem inicial",
-        "technical": "Entrevista técnica",
-        "cultural": "Entrevista cultural",
-        "hiring_manager": "Entrevista com o gestor",
-        "take_home": "Desafio para casa",
-        "final": "Entrevista final"
+        "unknown": "Entrevista"
       },
+      "interviewNamed": "Entrevista: {name}",
       "offer": "Oferta",
       "denied": "Recusada"
     },

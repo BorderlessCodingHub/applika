@@ -248,3 +248,67 @@ export interface UpdateAdminJobSource {
 export interface AdminJobRunQueued {
   queued: true;
 }
+
+// ── Interview types and report stage types (ADR-0029) ──────────────────
+
+/**
+ * One row of `GET /admin/interview-types`: the public row plus `events`
+ * (every user's events naming the key) and whether a Delete is accepted
+ * (never for `unknown` or the seven seeds, never once used).
+ */
+export interface AdminInterviewType {
+  key: string;
+  name_en: string;
+  name_pt_br: string;
+  sort_order: number;
+  is_system: boolean;
+  archived: boolean;
+  /** The key of the report stage type it pre-fills. */
+  report_stage_type: string;
+  events: number;
+  deletable: boolean;
+}
+
+/** `POST /admin/interview-types`: the key is made from `name_en`. */
+export interface InterviewTypeCreate {
+  name_en: string;
+  name_pt_br: string;
+  report_stage_type: string;
+}
+
+/** `PATCH /admin/interview-types/{key}`: the fields sent change. */
+export type InterviewTypeUpdate = Partial<InterviewTypeCreate>;
+
+/** A suggested topic of a report stage type, in both languages. */
+export interface StageTopic {
+  label_en: string;
+  label_pt_br: string;
+}
+
+/**
+ * One row of `GET /admin/report-stage-types` (`other` last): the topics in
+ * order, the interview type keys that pre-fill it, the reports filed under
+ * it, and whether a Delete is accepted.
+ */
+export interface AdminReportStageType {
+  key: string;
+  name_en: string;
+  name_pt_br: string;
+  sort_order: number;
+  is_system: boolean;
+  archived: boolean;
+  topics: StageTopic[];
+  pre_filled_by: string[];
+  reports: number;
+  deletable: boolean;
+}
+
+/** `POST /admin/report-stage-types`: at most 12 topics (ADM-1023). */
+export interface ReportStageTypeCreate {
+  name_en: string;
+  name_pt_br: string;
+  topics: StageTopic[];
+}
+
+/** `PATCH /admin/report-stage-types/{key}`: `topics` replace the list. */
+export type ReportStageTypeUpdate = Partial<ReportStageTypeCreate>;

@@ -30,12 +30,18 @@ import {
   SALARY_PERIODS,
   TIMELINE_EVENT_TYPES,
   type DeniedReason,
-  type InterviewType,
   type SalaryCurrency,
+  type SeededInterviewType,
   type SalaryPeriod,
   type TimelineEventType,
 } from "@/components/timeline/timeline-types";
 import { word } from "@/i18n/translator";
+import {
+  activeInterviewTypes,
+  getInterviewTypeCatalog,
+  interviewTypeName,
+  interviewTypeRow,
+} from "@/lib/interview-type-label";
 
 export interface SelectOption {
   value: string;
@@ -190,93 +196,84 @@ function liveLabels<K extends string>(
   return out;
 }
 
+/** One option of the interview type picker. */
 export interface InterviewTypeConfig {
-  value: InterviewType;
-  /** Human label for the select, the card badge and tooltips. */
+  value: string;
+  /** The type's name in the user's language, from the table (ADR-0029). */
   label: string;
-  /** Compact label for a chart axis. */
-  shortLabel: string;
+  /** Archived: listed only because the event being edited holds it. */
+  archived: boolean;
 }
 
-export const INTERVIEW_TYPE_CONFIG: Record<InterviewType, InterviewTypeConfig> =
-  {
-    unknown: {
-      value: "unknown",
-      get label() {
-        return word("timeline.interviewType.unknown");
-      },
-      get shortLabel() {
-        return word("timeline.interviewTypeShort.unknown");
-      },
+function interviewTypeConfig(
+  value: string,
+  archived: boolean,
+): InterviewTypeConfig {
+  return {
+    value,
+    get label() {
+      return interviewTypeName(value);
     },
-    initial_screening: {
-      value: "initial_screening",
-      get label() {
-        return word("timeline.interviewType.initial_screening");
-      },
-      get shortLabel() {
-        return word("timeline.interviewTypeShort.initial_screening");
-      },
-    },
-    technical: {
-      value: "technical",
-      get label() {
-        return word("timeline.interviewType.technical");
-      },
-      get shortLabel() {
-        return word("timeline.interviewTypeShort.technical");
-      },
-    },
-    cultural: {
-      value: "cultural",
-      get label() {
-        return word("timeline.interviewType.cultural");
-      },
-      get shortLabel() {
-        return word("timeline.interviewTypeShort.cultural");
-      },
-    },
-    hiring_manager: {
-      value: "hiring_manager",
-      get label() {
-        return word("timeline.interviewType.hiring_manager");
-      },
-      get shortLabel() {
-        return word("timeline.interviewTypeShort.hiring_manager");
-      },
-    },
-    take_home: {
-      value: "take_home",
-      get label() {
-        return word("timeline.interviewType.take_home");
-      },
-      get shortLabel() {
-        return word("timeline.interviewTypeShort.take_home");
-      },
-    },
-    final: {
-      value: "final",
-      get label() {
-        return word("timeline.interviewType.final");
-      },
-      get shortLabel() {
-        return word("timeline.interviewTypeShort.final");
-      },
-    },
+    archived,
   };
+}
 
-/** Ordered interview type list — drive the select off this. */
-export const INTERVIEW_TYPE_OPTIONS: readonly InterviewTypeConfig[] =
-  INTERVIEW_TYPES.map((type) => INTERVIEW_TYPE_CONFIG[type]);
+/**
+ * The picker's options (ADR-0029, R-026): the active managed types in the
+ * admins' order, named in the user's language. `current`, the key an edited
+ * event holds, stays listed when it is archived (marked) or has no row yet
+ * (not marked: nothing says it is archived), so an edit keeps it.
+ */
+export function interviewTypeOptions(
+  current?: string | null,
+): InterviewTypeConfig[] {
+  const catalog = getInterviewTypeCatalog();
+  const active: InterviewTypeConfig[] = (
+    catalog.length > 0
+      ? activeInterviewTypes().map((row) => row.key)
+      : [...INTERVIEW_TYPES]
+  ).map((key) => interviewTypeConfig(key, false));
+  if (current && !active.some((option) => option.value === current)) {
+    const row = interviewTypeRow(current);
+    const position = row
+      ? catalog.filter(
+          (other) => !other.archived && other.sort_order < row.sort_order,
+        ).length
+      : active.length;
+    active.splice(
+      position,
+      0,
+      interviewTypeConfig(current, row?.archived ?? false),
+    );
+  }
+  return active;
+}
 
-/** value -> label lookup for a saved interview type. */
-export const INTERVIEW_TYPE_LABELS: Record<InterviewType, string> = liveLabels(
-  INTERVIEW_TYPES,
-  (type) => INTERVIEW_TYPE_CONFIG[type].label,
-);
+/**
+ * A filter's options (the agenda's stage filter): the active managed types
+ * in the admins' order, plus any other key `inUse` names (an archived type
+ * still on an event), in the catalog's order.
+ */
+export function interviewTypeFilterOptions(
+  inUse: Iterable<string | null | undefined>,
+): InterviewTypeConfig[] {
+  const used = new Set<string>();
+  for (const key of inUse) if (key) used.add(key);
+  const catalog = getInterviewTypeCatalog();
+  const keys =
+    catalog.length > 0
+      ? catalog
+          .filter((row) => !row.archived || used.has(row.key))
+          .map((row) => row.key)
+      : [...INTERVIEW_TYPES];
+  for (const key of used) if (!keys.includes(key)) keys.push(key);
+  return keys.map((key) =>
+    interviewTypeConfig(key, interviewTypeRow(key)?.archived ?? false),
+  );
+}
 
 /** The default interview type for a new interview event. */
-export const DEFAULT_INTERVIEW_TYPE: InterviewType = "unknown";
+export const DEFAULT_INTERVIEW_TYPE: SeededInterviewType = "unknown";
 
 export interface DeniedReasonConfig {
   value: DeniedReason;
@@ -389,18 +386,38 @@ export const CURRENCY_OPTIONS: readonly CurrencyOption[] =
 /** One dashboard stage: an interview type, or `offer` / `denied`. */
 export interface TimelineStage {
   eventType: TimelineEventType;
-  interviewType: InterviewType | null;
+  interviewType: string | null;
 }
 
-/** The 9 stages in the order the statistics endpoints return them. */
-export const TIMELINE_STAGES: readonly TimelineStage[] = [
-  ...INTERVIEW_TYPES.map((interviewType) => ({
-    eventType: "interview" as const,
-    interviewType,
-  })),
-  { eventType: "offer", interviewType: null },
-  { eventType: "denied", interviewType: null },
-];
+/**
+ * The stages in the order the statistics endpoints return them (R-023,
+ * ADR-0029): every active managed type in the admins' order (an archived
+ * one only when `present` names it: the user has events of it), then offer
+ * and denied. Before the first answer, the seven seeds.
+ */
+export function timelineStages(
+  present: readonly { interview_type?: string | null }[] = [],
+): TimelineStage[] {
+  const catalog = getInterviewTypeCatalog();
+  const named = new Set(
+    present.map((row) => row.interview_type).filter(Boolean) as string[],
+  );
+  const keys =
+    catalog.length > 0
+      ? catalog
+          .filter((row) => !row.archived || named.has(row.key))
+          .map((row) => row.key)
+      : [...INTERVIEW_TYPES];
+  for (const key of named) if (!keys.includes(key)) keys.push(key);
+  return [
+    ...keys.map((interviewType) => ({
+      eventType: "interview" as const,
+      interviewType,
+    })),
+    { eventType: "offer", interviewType: null },
+    { eventType: "denied", interviewType: null },
+  ];
+}
 
 /**
  * Full stage label, e.g. "Interview - Technical", "Offer" (R-027: a spaced
@@ -414,23 +431,23 @@ export const TIMELINE_STAGES: readonly TimelineStage[] = [
  */
 export function stageLabel(
   eventType: TimelineEventType,
-  interviewType?: InterviewType | null,
+  interviewType?: string | null,
 ): string {
   const base = EVENT_TYPE_CONFIG[eventType].label;
   if (eventType !== "interview") return base;
-  return `${base} - ${INTERVIEW_TYPE_LABELS[interviewType ?? DEFAULT_INTERVIEW_TYPE]}`;
+  return `${base} - ${interviewTypeName(interviewType ?? DEFAULT_INTERVIEW_TYPE)}`;
 }
 
 /**
- * Compact stage label for a chart axis, e.g. "Screening", "Offer". Interview
- * stages drop the "Interview - " prefix; pair the axis with `stageLabel` in
- * the tooltip.
+ * Compact stage label for a chart axis, e.g. "Initial screening", "Offer".
+ * Interview stages drop the "Interview - " prefix and read the type's name
+ * as every surface does (`interviewTypeName`); pair the axis with
+ * `stageLabel` in the tooltip.
  */
 export function stageShortLabel(
   eventType: TimelineEventType,
-  interviewType?: InterviewType | null,
+  interviewType?: string | null,
 ): string {
   if (eventType !== "interview") return EVENT_TYPE_CONFIG[eventType].label;
-  return INTERVIEW_TYPE_CONFIG[interviewType ?? DEFAULT_INTERVIEW_TYPE]
-    .shortLabel;
+  return interviewTypeName(interviewType ?? DEFAULT_INTERVIEW_TYPE);
 }

@@ -53,6 +53,10 @@ from sqlalchemy.pool import NullPool
 from testcontainers.postgres import PostgresContainer
 
 from app.config.settings import envs
+from tests.interview_types_seed import (
+    DROP_SYNC,
+    add_release_a_interview_types,
+)
 
 REVISION = 'afd4074c70c2'
 PARENT_REVISION = 'd3f7b1c9e2a4'
@@ -1778,6 +1782,15 @@ async def _session_run(url: str, work: Callable[..., Any]) -> Any:
         await engine.dispose()
 
 
+async def _add_interview_types(url: str) -> None:
+    engine = create_async_engine(url, poolclass=NullPool)
+    try:
+        async with engine.begin() as conn:
+            await add_release_a_interview_types(conn)
+    finally:
+        await engine.dispose()
+
+
 def _app_code(url: str, work: Callable[..., Any]) -> Any:
     """Run ``work(session)`` with the application's own repositories."""
     return _run(_session_run(url, work))
@@ -1976,6 +1989,12 @@ def test_release_b_code_runs_on_r1_and_rolls_back_with_its_data(
     # ``b28d5134631f``) the same way, so the column is added here for the
     # same reason. No FK: ``jobs`` does not exist at R3.
     _sql(migration_db, 'ALTER TABLE applications ADD COLUMN job_id bigint')
+    # ADR-0029 mapped ``TimelineEventModel.interview_type`` onto the managed
+    # key (revision ``8064c71d218a``), and every write checks the key in
+    # ``interview_types``: the same "expand first" reasoning adds that
+    # revision's tables, seeds, key column and sync trigger here, so the
+    # legacy column R1's downgrade reads stays filled.
+    _run(_add_interview_types(migration_db))
 
     written = _release_b_code_writes(migration_db)
 
@@ -2000,6 +2019,8 @@ def test_release_b_code_runs_on_r1_and_rolls_back_with_its_data(
     assert offer[0]['observation'] == 'Feedback: Accepted'
     assert _salary(offer[0]) == (Decimal('1234.50'), 'EUR', 'MONTHLY')
 
+    # Revision ``8064c71d218a``'s downgrade drops its trigger first.
+    _apply(migration_db, [(statement, {}) for statement in DROP_SYNC])
     _downgrade(migration_db, PARENT_REVISION)
 
     steps_back = _step_rows(migration_db)

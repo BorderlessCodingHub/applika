@@ -14,12 +14,16 @@ import {
   mondayOf,
   nextInterview,
   parseDayKey,
-  stagePillKey,
-  stageTitleKey,
+  stagePill,
+  stageTitle,
   timeToStart,
   upcomingAgenda,
 } from "./phone-format";
+import ptBR from "@/i18n/messages/pt-BR.json";
+import { setTranslatorLocale } from "@/i18n/translator";
+import { setInterviewTypeCatalog } from "@/lib/interview-type-label";
 import type { AgendaStep } from "@/services/types/applications";
+import { SEED_INTERVIEW_TYPE_ROWS } from "@/test/interview-types";
 
 describe("initials", () => {
   it("takes the first letters of the first and last name", () => {
@@ -253,18 +257,91 @@ describe("the next interview", () => {
 
 describe("stage words", () => {
   it("titles a stage as the boards do", () => {
-    expect(stageTitleKey("interview", "technical")).toBe("interview.technical");
-    expect(stageTitleKey("interview", null)).toBe("interview.unknown");
-    expect(stageTitleKey("offer")).toBe("offer");
+    expect(stageTitle("interview", "technical")).toBe("Technical interview");
+    expect(stageTitle("interview", "initial_screening")).toBe(
+      "Initial screening interview",
+    );
+    expect(stageTitle("interview", null)).toBe("Interview");
+    expect(stageTitle("interview", "unknown")).toBe("Interview");
+    expect(stageTitle("offer")).toBe("Offer");
+  });
+
+  it("titles a renamed seed by its new name (R-026: a rename reaches every surface)", () => {
+    setInterviewTypeCatalog(
+      SEED_INTERVIEW_TYPE_ROWS.map((row) =>
+        row.key === "technical"
+          ? { ...row, name_en: "Tech round", name_pt_br: "Rodada técnica" }
+          : row,
+      ),
+    );
+
+    expect(stageTitle("interview", "technical")).toBe("Tech round interview");
+    setTranslatorLocale("pt-BR", ptBR);
+    expect(stageTitle("interview", "technical")).toBe(
+      "Entrevista: Rodada técnica",
+    );
+  });
+
+  it("titles a seed the same before and after the first answer lands", () => {
+    const seeds = ["technical", "initial_screening", "hiring_manager"];
+    const titles = () => seeds.map((key) => stageTitle("interview", key));
+    const english = [
+      "Technical interview",
+      "Initial screening interview",
+      "Hiring manager interview",
+    ];
+    const portuguese = [
+      "Entrevista: Técnica",
+      "Entrevista: Triagem inicial",
+      "Entrevista: Gestor da vaga",
+    ];
+
+    setInterviewTypeCatalog([]);
+    expect(titles()).toEqual(english);
+    expect(stageTitle("interview", "unknown")).toBe("Interview");
+    setInterviewTypeCatalog(SEED_INTERVIEW_TYPE_ROWS);
+    expect(titles()).toEqual(english);
+
+    setTranslatorLocale("pt-BR", ptBR);
+    setInterviewTypeCatalog([]);
+    expect(titles()).toEqual(portuguese);
+    expect(stageTitle("interview", "unknown")).toBe("Entrevista");
+    setInterviewTypeCatalog(SEED_INTERVIEW_TYPE_ROWS);
+    expect(titles()).toEqual(portuguese);
   });
 
   it("puts the interview type on the Agenda pill, else the event type", () => {
-    expect(stagePillKey("interview", "initial_screening")).toBe(
-      "timeline.interviewType.initial_screening",
+    expect(stagePill("interview", "initial_screening")).toBe(
+      "Initial screening",
     );
-    expect(stagePillKey("interview", "unknown")).toBe(
-      "timeline.eventType.interview",
+    expect(stagePill("interview", "unknown")).toBe("Interview");
+    expect(stagePill("denied", null)).toBe("Denied");
+  });
+
+  it("names an admin-created type from the table (ADR-0029)", () => {
+    setInterviewTypeCatalog([
+      ...SEED_INTERVIEW_TYPE_ROWS,
+      {
+        key: "pair_programming",
+        name_en: "Pair programming",
+        name_pt_br: "Programação em par",
+        sort_order: 8,
+        is_system: false,
+        archived: false,
+        report_stage_type: "technical",
+      },
+    ]);
+    expect(stageTitle("interview", "pair_programming")).toBe(
+      "Pair programming interview",
     );
-    expect(stagePillKey("denied", null)).toBe("timeline.eventType.denied");
+    expect(stagePill("interview", "pair_programming")).toBe("Pair programming");
+    setTranslatorLocale("pt-BR", ptBR);
+    expect(stageTitle("interview", "pair_programming")).toBe(
+      "Entrevista: Programação em par",
+    );
+    expect(stageTitle("interview", "technical")).toBe("Entrevista: Técnica");
+    expect(stageTitle("interview", null)).toBe("Entrevista");
+    // A key with no row is named by the key itself.
+    expect(stageTitle("interview", "gone_type")).toBe("Entrevista: gone_type");
   });
 });

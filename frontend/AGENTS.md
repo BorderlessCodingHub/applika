@@ -1475,17 +1475,40 @@ rather than reimplementing from scratch.
   3-value `event_type` (`interview | offer | denied`, NOT a DB catalog — R-021
   removed the old step/feedback definition catalogs entirely; PRD 0015 /
   ADR 0020 removed `note` and `feedback`: the API refuses them with 422 and
-  stored ones read as interviews of type unknown), the hardcoded
-  7-value `interview_type` (`unknown | initial_screening | technical |
-cultural | hiring_manager | take_home | final`, `unknown` is the default),
-  the 20 `SALARY_CURRENCIES` and the 3 `SALARY_PERIODS` (`hourly | monthly |
+  stored ones read as interviews of type unknown), `interview_type`, the key
+  of an admin-managed interview type (ADR-0029; `INTERVIEW_TYPES` keeps only
+  the seven seeded keys as constants: `unknown`, the default, and
+  `initial_screening`, one per application), the 20 `SALARY_CURRENCIES` and the 3 `SALARY_PERIODS` (`hourly | monthly |
 annually` — an OFFER's own period is further restricted to `monthly |
 annually`; `hourly` survives only on a legacy offer migrated from a step or
   written by an old CLI). `timeline-options.ts` carries the presentation
-  config (`EVENT_TYPE_CONFIG`, `INTERVIEW_TYPE_CONFIG`, `CURRENCY_OPTIONS`,
-  `SALARY_PERIOD_OPTIONS`) and `TIMELINE_STAGES` — the 9 dashboard/API stages
-  (each interview type, then offer, then denied) plus `stageLabel()` /
-  `stageShortLabel()`.
+  config (`EVENT_TYPE_CONFIG`, `interviewTypeOptions()`, `CURRENCY_OPTIONS`,
+  `SALARY_PERIOD_OPTIONS`) and `timelineStages()` — the dashboard/API stages
+  (each active managed interview type in the admins' order, an archived one
+  only while the user has data in it, then offer, then denied) plus
+  `stageLabel()` / `stageShortLabel()`.
+- **Managed interview types (ADR-0029).** Names come from
+  `GET /interview-types` wherever a type is named, the seven seeds included:
+  the picker, the timeline, the agenda, the chart axes (`stageShortLabel`)
+  and the phone titles (`stageTitle` wraps the name in
+  `phone.stageTitle.interviewNamed`: "{name} interview" /
+  "Entrevista: {name}"; `unknown` is "Interview"), so an admin's rename
+  reaches every surface. `timeline.interviewType.*` is only the fallback
+  for a seed key with no row yet, the name the row is seeded with, so no
+  text changes when the catalog lands. `useInterviewTypes()`
+  (`hooks/use-interview-types.ts`, `staleTime: 0`) is mounted by
+  `AgendaNotificationsProvider` on every signed-in page and by
+  `TimelineEventForm` (so an admin's change reaches the picker at once); each
+  answer fills the catalog in `lib/interview-type-label.ts`, which
+  module-level code reads like `word()` (`interviewTypeName`,
+  `stageLabel`, `stageShortLabel`, `stageTitle`, `stagePill`). A
+  component that shows a name calls `useInterviewTypeCatalog()` (no query
+  client needed) so it re-renders when the catalog changes. The picker offers
+  the active types only, plus the type the edited event holds as saved
+  (`current`, marked "Archived" when its row is), even after the user picks
+  another. Tests start with the seven seeded rows in the catalog
+  (`src/test/setup.ts`, `src/test/interview-types.ts`); a test that needs an
+  admin-created type calls `setInterviewTypeCatalog`.
 - **AC9 (R-031): one source of the 20 currencies and the 3 periods.**
   `src/services/types/users.ts`'s `SalaryPeriodValues`/`SalaryCurrencyValues`
   and `src/options.ts`'s `CURRENCY`/`SALARY_PERIOD` are DERIVED from
@@ -2392,6 +2415,30 @@ link still works; static export, no rewrite).
   ("Background service unavailable"), or "Could not start a run. Try again."
   when there is no string `detail`. Pending uses the job board's pattern
   (`aria-disabled` + `aria-busy`, focus stays).
+
+### Admin — Interview types (`app/(protected)/admin/interview-types/`, ADR-0029)
+
+Two addresses, one tab: `/admin/interview-types` (boards AdminTypes /
+DeskAdminTypes) and `/admin/interview-types/stages` (AdminStages /
+DeskAdminStages); the "Interview setup" segmented control is a `nav` of
+two links, the current one `aria-current="page"`. Admin only, not
+beta-gated (R-036). `useInterviewTypesAdmin`
+(`components/admin/interview-types/`) holds the state of both widths; the
+phone screen is `components/phone/screens/admin-interview-types-screen.tsx`
+(classes `ph-it-*`). A type row's stage select saves at once and says what
+changed in the `role="status"` notice, and holds the new stage until the
+refetched list lands (every write's `onSettled` returns the invalidations);
+reorder is drag or the grip with Arrow Up / Down at md and up, ⋯ ("Actions
+for {name}") → Move up / Move down below; Other never moves. A row has one
+action besides Edit: Restore (archived), Delete (the API's `deletable`:
+never `unknown`, the seven seeds or a used row), else Archive (a stage type
+an interview type pre-fills shows it `aria-disabled` with the reason). The
+edit sheets (`InterviewTypeForm`, `StageTypeForm`) render in a `Dialog` at md
+and up and a `PhoneSheetFrame` below: the key is previewed from the English
+name on create (`typeKeyOf`, the backend's rule) and fixed after; topics are
+rows of English + Português inputs, at most 12; Cancel and Save are
+`FormFootButtons` (the `Button` component at md and up). Every write
+invalidates both admin lists and the users' `["interview-types"]` catalog.
 
 ### Admin — Features (`app/(protected)/admin/features/`, PRD 0013)
 

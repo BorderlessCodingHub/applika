@@ -25,6 +25,7 @@ import { fromQuery, mapLoad } from "@/components/phone/phone-query-load";
 import type { TodayUpcomingItem } from "@/components/phone/screens/today-screen";
 import { useAgendaNotifications } from "@/contexts/agenda-notifications-context";
 import { useAuth } from "@/contexts/auth-context";
+import { useInterviewTypeCatalog } from "@/hooks/use-interview-types";
 import { useMinuteClock } from "@/hooks/use-minute-clock";
 import { useAgenda } from "@/hooks/use-user";
 import { genAgendaStepIcsFile } from "@/lib/calendar";
@@ -36,8 +37,8 @@ import {
   initials as initialsOf,
   mondayOf,
   parseDayKey,
-  stagePillKey,
-  stageTitleKey,
+  stagePill,
+  stageTitle,
   type TimeToStart,
 } from "@/lib/phone-format";
 import type { AgendaStep } from "@/services/types/applications";
@@ -549,6 +550,8 @@ function durationOf(step: AgendaStep, localTz: string): number | undefined {
  */
 export function AgendaScreen() {
   const t = useTranslations();
+  // Stage titles and pills name the managed types (ADR-0029).
+  useInterviewTypeCatalog();
   const { user } = useAuth();
   const now = useMinuteClock();
   const localTz = getUserTimezone();
@@ -586,7 +589,7 @@ export function AgendaScreen() {
         return {
           id: step.id,
           applicationId: step.application_id,
-          stage: t(stagePillKey(step.event_type, step.interview_type)),
+          stage: stagePill(step.event_type, step.interview_type),
           role: step.role,
           company: step.company_name,
           time: display?.time,
@@ -614,9 +617,7 @@ export function AgendaScreen() {
       .map((step) => ({
         id: step.id,
         applicationId: step.application_id,
-        title: t(
-          `phone.stageTitle.${stageTitleKey(step.event_type, step.interview_type)}`,
-        ),
+        title: stageTitle(step.event_type, step.interview_type),
         company: step.company_name,
         date: parseDayKey(agendaDay(step, localTz)),
         time: getDisplayTime(step, localTz)?.time,

@@ -4,10 +4,9 @@ import {
   getUserTimezone,
   isStepPast,
 } from "@/components/agenda/agenda-view";
-import type {
-  InterviewType,
-  TimelineEventType,
-} from "@/components/timeline/timeline-types";
+import type { TimelineEventType } from "@/components/timeline/timeline-types";
+import { word } from "@/i18n/translator";
+import { interviewTypeName } from "@/lib/interview-type-label";
 import type { AgendaStep } from "@/services/types/applications";
 import type { User } from "@/services/types/users";
 
@@ -185,32 +184,41 @@ export function agendaTimeToStart(
 }
 
 /**
- * The boards' stage title ("Technical interview", "Initial screening",
- * "Offer"), a key under `phone.stageTitle`. An interview with no type is
- * "Interview".
+ * The boards' stage title ("Technical interview", "Offer") in the active
+ * language. An interview names its type (`interviewTypeName`: the table's
+ * name, ADR-0029, so an admin's rename reaches it; a seed with no row yet
+ * reads its seeded name) in one template, "{name} interview" /
+ * "Entrevista: {name}" (`phone.stageTitle.interviewNamed`), so the title
+ * never changes when the catalog lands. An interview with no type (or
+ * `unknown`) is "Interview". A component rendering it subscribes to the
+ * language and the catalog.
  */
-export function stageTitleKey(
+export function stageTitle(
   eventType: TimelineEventType,
-  interviewType?: InterviewType | null,
+  interviewType?: string | null,
 ): string {
-  if (eventType !== "interview") return eventType;
-  return `interview.${interviewType ?? "unknown"}`;
+  if (eventType !== "interview") return word(`phone.stageTitle.${eventType}`);
+  const key = interviewType || "unknown";
+  if (key === "unknown") return word("phone.stageTitle.interview.unknown");
+  return word("phone.stageTitle.interviewNamed", {
+    name: interviewTypeName(key),
+  });
 }
 
 /**
  * v2/Schedule's stage pill ("Technical", "Initial screening"): the interview
- * type's words, else the event type's ("Interview", "Offer"). A full key.
+ * type's name from the table, else the event type's ("Interview", "Offer").
  */
-export function stagePillKey(
+export function stagePill(
   eventType: TimelineEventType,
-  interviewType?: InterviewType | null,
+  interviewType?: string | null,
 ): string {
   if (
     eventType === "interview" &&
     interviewType &&
     interviewType !== "unknown"
   ) {
-    return `timeline.interviewType.${interviewType}`;
+    return interviewTypeName(interviewType);
   }
-  return `timeline.eventType.${eventType}`;
+  return word(`timeline.eventType.${eventType}`);
 }

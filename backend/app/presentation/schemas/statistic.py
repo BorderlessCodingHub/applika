@@ -2,7 +2,7 @@ from datetime import date
 
 from pydantic import BaseModel
 
-from app.core.enums import EventType, InterviewType
+from app.core.enums import EventType
 from app.lib.types import SnowflakeID
 from app.presentation.schemas import BaseSchema
 
@@ -16,19 +16,21 @@ class ApplicationsStatistics(BaseSchema):
 
 
 class StepConversionRate(BaseModel):
-    """One stage (R-023): an interview type, offer or denied."""
+    """One stage (R-023): an interview type (its managed key, in the
+    admins' order, ADR-0029), offer or denied."""
 
     event_type: EventType
-    interview_type: InterviewType | None = None
+    interview_type: str | None = None
     total_applications: int
     conversion_rate: float
 
 
 class AvarageDaysSteps(BaseModel):
-    """One stage (R-023): an interview type, offer or denied."""
+    """One stage (R-023): an interview type (its managed key, in the
+    admins' order, ADR-0029), offer or denied."""
 
     event_type: EventType
-    interview_type: InterviewType | None = None
+    interview_type: str | None = None
     average_days: float
 
 

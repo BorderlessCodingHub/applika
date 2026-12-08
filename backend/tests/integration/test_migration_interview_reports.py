@@ -32,7 +32,10 @@ What is asserted here:
   deleted stays deleted, an edited one stays edited; only a deleted
   interview type the previous image wrote again comes back, archived;
 * nothing is missing after the upgrade, only renamed ``_old``;
-* nothing in ``app/`` maps or names the new objects yet (release B).
+* release B maps the managed lists, ``stage_reports`` and the key by the
+  revision's names and definitions (``create_all`` builds them
+  identically), and nothing in ``app/`` maps or names an ``_old`` object,
+  the legacy column or the trigger.
 
 Plumbing is copied from ``tests/integration/test_migration_mcp_sessions.py``
 and ``tests/integration/test_migration_cvs_feature_event_types.py``.
@@ -920,41 +923,112 @@ def test_the_revision_is_a_new_child_of_the_feedback_catalog_contract() -> None:
 
 
 # --------------------------------------------------------------------------
-# prod-release-runbook.md 4: no code reads or writes the new objects yet
+# Release B maps the new objects by the revision's names, never an ``_old``
+# one, and ``create_all`` (the test schema) builds them identically
 # --------------------------------------------------------------------------
 
+# Release B (plan 0024 ``## Data`` B) maps these; the rest come later.
+MAPPED_TABLES = (
+    'report_stage_types',
+    'report_stage_topics',
+    'interview_types',
+    'stage_reports',
+)
 
-def test_nothing_in_app_maps_or_names_the_new_objects() -> None:
+
+def test_app_maps_the_key_and_never_an_old_object_or_the_trigger() -> None:
+    """Release B reads and writes the key, never the legacy column; no
+    ``_old`` table or column is mapped or named in ``app/``, and the
+    transitional trigger is the database's business only
+    (non-destructive-migrations.md 7)."""
     from app.domain.models import Base
 
     mapped_tables = set(Base.metadata.tables)
+    for table in MAPPED_TABLES:
+        assert table in mapped_tables, table
     for table in NEW_TABLES:
-        assert table not in mapped_tables
         assert f'{table}_old' not in mapped_tables
     event_columns = {c.name for c in TimelineEventModel.__table__.columns}
-    assert event_columns.isdisjoint({
-        KEY,
-        OCCURRED,
-        f'{KEY}_old',
-        f'{OCCURRED}_old',
-    })
+    assert KEY in event_columns
+    assert 'interview_type' not in event_columns
+    assert event_columns.isdisjoint({f'{KEY}_old', f'{OCCURRED}_old'})
 
-    names = (
-        *NEW_TABLES,
-        KEY,
-        *FEATURE_SEEDS,
-        SYNC_FUNCTION,
-        SYNC_TRIGGER,
-        *APPLICATION_INDEXES,
-    )
-    # ``occurred`` is also an English word: matched whole (``.occurred``,
-    # ``'occurred'``, ``occurred_old``), never inside another word.
-    occurred = re.compile(rf'\b{OCCURRED}(?:_old)?\b')
+    old_names = [f'{name}_old' for name in (*NEW_TABLES, KEY, OCCURRED)]
+    # The legacy CHECK's name is a prefix of the key's: matched whole.
+    legacy_check = re.compile(rf'\b{LEGACY_CHECK}\b')
     for path in _APP_ROOT.rglob('*.py'):
         source = path.read_text()
-        for name in names:
+        for name in (*old_names, SYNC_FUNCTION, SYNC_TRIGGER):
             assert name not in source, (str(path), name)
-        assert occurred.search(source) is None, (str(path), OCCURRED)
+        assert legacy_check.search(source) is None, (str(path), LEGACY_CHECK)
+
+
+def _mapped_catalog(url: str) -> dict[str, Any]:
+    """The columns (type, length, nullability, default), constraints and
+    indexes of the mapped tables, and ``timeline_events.interview_type_key``
+    with its own three, by name and definition."""
+    keyed = {KEY_CHECK, KEY_FK, KEY_UNIQUE}
+    columns = {
+        (table, column): definition
+        for (table, column), definition in _column_types(url).items()
+        if table in MAPPED_TABLES or (table, column) == (EVENTS, KEY)
+    }
+    constraints = {
+        (f'{table}.{name}', definition)
+        for (table, name), definition in _constraints(url).items()
+        if table in MAPPED_TABLES or name in keyed
+    }
+    tables = _index_tables(url)
+    indexes = {
+        (name, definition)
+        for name, definition in _index_defs(url).items()
+        if tables[name] in MAPPED_TABLES or name in keyed
+    }
+    return {'columns': columns, 'constraints': constraints, 'indexes': indexes}
+
+
+def test_create_all_builds_the_mapped_objects_as_the_revision_does(
+    migration_db: str,
+) -> None:
+    """Column types, lengths, nullability and defaults, names, FK targets
+    and ``ON DELETE``, UNIQUE, CHECK, PKs and indexes of what release B
+    maps: the ORM's ``create_all`` (the test schema) and this revision build
+    them identically."""
+    from app.domain.models import Base
+
+    _upgraded(migration_db)
+    migrated = _mapped_catalog(migration_db)
+
+    _apply(
+        migration_db,
+        [
+            ('DROP SCHEMA public CASCADE', {}),
+            ('CREATE SCHEMA public', {}),
+        ],
+    )
+
+    async def create_all() -> None:
+        engine = create_async_engine(migration_db, poolclass=NullPool)
+        try:
+            async with engine.begin() as conn:
+                await conn.run_sync(Base.metadata.create_all)
+        finally:
+            await engine.dispose()
+
+    _run(create_all())
+    created = _mapped_catalog(migration_db)
+
+    assert created == migrated
+    assert migrated['columns'][(EVENTS, KEY)] == KEY_COLUMN_TYPE
+    assert {table for table, _ in migrated['columns']} == {
+        *MAPPED_TABLES,
+        EVENTS,
+    }
+    names = {name for name, _ in migrated['constraints']}
+    assert f'{EVENTS}.{KEY_CHECK}' in names
+    assert f'{EVENTS}.{KEY_FK}' in names
+    assert KEY_UNIQUE in {name for name, _ in migrated['indexes']}
+    assert 'stage_reports.ck_stage_reports_offer' in names
 
 
 # --------------------------------------------------------------------------
@@ -1282,8 +1356,8 @@ def test_an_old_shape_insert_and_update_fill_the_key(migration_db: str) -> None:
 
 
 async def _orm_write(url: str) -> None:
-    """The image in production writes through ``TimelineEventModel``, which
-    binds the legacy enum and knows nothing of the key."""
+    """Release B writes through ``TimelineEventModel``, which maps the key
+    and knows nothing of the legacy column: the trigger fills it."""
     engine = create_async_engine(url, poolclass=NullPool)
     try:
         maker = async_sessionmaker(bind=engine, expire_on_commit=False)
@@ -1293,18 +1367,18 @@ async def _orm_write(url: str) -> None:
                 application_id=APP_B,
                 user_id=USER_A,
                 event_type=EventType.INTERVIEW,
-                interview_type=InterviewType.HIRING_MANAGER,
+                interview_type=InterviewType.HIRING_MANAGER.value,
                 event_date=date(2026, 11, 21),
             )
             session.add(event)
             await session.commit()
-            event.interview_type = InterviewType.INITIAL_SCREENING
+            event.interview_type = InterviewType.INITIAL_SCREENING.value
             await session.commit()
     finally:
         await engine.dispose()
 
 
-def test_the_running_orm_model_writes_and_the_key_follows(
+def test_the_release_b_orm_model_writes_the_key_and_the_legacy_follows(
     migration_db: str,
 ) -> None:
     _upgraded(migration_db)

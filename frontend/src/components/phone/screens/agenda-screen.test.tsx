@@ -263,7 +263,7 @@ describe("AgendaScreen", () => {
       "app-l4",
       "app-l5",
     ]);
-    expect(rows[0]).toHaveAccessibleName("Initial screening");
+    expect(rows[0]).toHaveAccessibleName("Initial screening interview");
     expect(rows[0]).toHaveTextContent("THU");
     expect(rows[0]).toHaveTextContent("11:00");
   });
