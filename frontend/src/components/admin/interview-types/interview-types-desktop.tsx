@@ -119,7 +119,10 @@ export function InterviewTypesDesktop({
   );
 }
 
-/** The board's "Interview setup" tabs: two addresses, so each is a link. */
+/**
+ * The board's "Interview setup" switch: two addresses, so a `nav` of two
+ * links, the current one `aria-current="page"` (as the admin chips).
+ */
 export function SubTabs({
   tab,
   long = false,
@@ -135,8 +138,7 @@ export function SubTabs({
     ["stages", long ? t("tabs.stagesLong") : t("tabs.stages")],
   ];
   return (
-    <div
-      role="tablist"
+    <nav
       aria-label={t("tabsLabel")}
       data-slot="interview-setup-tabs"
       className={
@@ -150,8 +152,7 @@ export function SubTabs({
         return (
           <Link
             key={value}
-            role="tab"
-            aria-selected={on}
+            aria-current={on ? "page" : undefined}
             href={INTERVIEW_TYPES_PATHS[value]}
             className={
               phone
@@ -167,7 +168,7 @@ export function SubTabs({
           </Link>
         );
       })}
-    </div>
+    </nav>
   );
 }
 

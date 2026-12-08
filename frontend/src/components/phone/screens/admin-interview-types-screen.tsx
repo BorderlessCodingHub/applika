@@ -219,7 +219,7 @@ function TypeCard({
         </span>
         <PhonePill tone={TONE[status]}>{t(`status.${status}`)}</PhonePill>
         <MoreButton
-          label={t("actions.more", { name: row.name_en })}
+          label={t("actions.sheetLabel", { name: row.name_en })}
           onClick={() => admin.setMenu({ kind: "type", row })}
         />
       </div>
@@ -351,7 +351,7 @@ function StageCard({
         </span>
         <PhonePill tone={TONE[status]}>{t(`status.${status}`)}</PhonePill>
         <MoreButton
-          label={t("actions.more", { name: row.name_en })}
+          label={t("actions.sheetLabel", { name: row.name_en })}
           onClick={() => admin.setMenu({ kind: "stage", row })}
         />
       </div>

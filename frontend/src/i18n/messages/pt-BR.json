@@ -239,6 +239,15 @@
       "offer": "Você recebeu uma oferta — registre o salário.",
       "denied": "A candidatura foi recusada ou retirada."
     },
+    "interviewType": {
+      "unknown": "Desconhecida",
+      "initial_screening": "Triagem inicial",
+      "technical": "Técnica",
+      "cultural": "Cultural",
+      "hiring_manager": "Gestor da vaga",
+      "take_home": "Desafio para casa",
+      "final": "Final"
+    },
     "interviewTypeShort": {
       "unknown": "Desconhecida",
       "initial_screening": "Triagem",
@@ -2384,7 +2393,6 @@
         "delete": "Excluir",
         "moveUp": "Mover para cima",
         "moveDown": "Mover para baixo",
-        "more": "Editar {name}",
         "sheetLabel": "Ações de {name}",
         "close": "Fechar"
       },
@@ -2740,6 +2748,7 @@
         "take_home": "Desafio para casa",
         "final": "Entrevista final"
       },
+      "interviewNamed": "Entrevista: {name}",
       "offer": "Oferta",
       "denied": "Recusada"
     },

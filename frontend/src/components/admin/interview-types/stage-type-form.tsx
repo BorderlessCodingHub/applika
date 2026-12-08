@@ -7,6 +7,7 @@ import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import { useTranslations } from "next-intl";
 import { z } from "zod";
 
+import { FormFootButtons } from "@/components/admin/interview-types/form-foot-buttons";
 import { typeKeyOf } from "@/components/admin/interview-types/type-key";
 import { cn } from "@/lib/utils";
 import type {
@@ -217,6 +218,7 @@ export function StageTypeForm({
             {topics.fields.map((field, index) => {
               const n = index + 1;
               const topicErrors = errors.topics?.[index];
+              const errorId = `${ids}-topic-${index}-e`;
               return (
                 <li
                   key={field.id}
@@ -233,6 +235,9 @@ export function StageTypeForm({
                     aria-label={t("stageEdit.topicEn", { n })}
                     placeholder={t("stageEdit.topicEnPlaceholder")}
                     aria-invalid={topicErrors?.label_en ? true : undefined}
+                    aria-describedby={
+                      topicErrors?.label_en ? errorId : undefined
+                    }
                     {...form.register(`topics.${index}.label_en`)}
                   />
                   <input
@@ -242,6 +247,9 @@ export function StageTypeForm({
                     aria-label={t("stageEdit.topicPt", { n })}
                     placeholder={t("stageEdit.topicPtPlaceholder")}
                     aria-invalid={topicErrors?.label_pt_br ? true : undefined}
+                    aria-describedby={
+                      topicErrors?.label_pt_br ? errorId : undefined
+                    }
                     {...form.register(`topics.${index}.label_pt_br`)}
                   />
                   <button
@@ -257,7 +265,7 @@ export function StageTypeForm({
                     <X size={16} strokeWidth={2.5} aria-hidden="true" />
                   </button>
                   {topicErrors?.label_en || topicErrors?.label_pt_br ? (
-                    <p className={cn(error, "col-span-3")}>
+                    <p id={errorId} className={cn(error, "col-span-3")}>
                       {(topicErrors.label_en ?? topicErrors.label_pt_br)
                         ?.message ?? ""}
                     </p>
@@ -312,35 +320,20 @@ export function StageTypeForm({
         <p className={cn(hint, phone ? undefined : "flex-1")}>
           {t("stageEdit.foot")}
         </p>
-        <div className={phone ? "ph-it-foot-row" : "ml-auto flex gap-2"}>
-          <button
-            type="button"
-            onClick={onCancel}
-            className={
-              phone
-                ? "ph-btn ph-sec ph-it-cancel"
-                : "h-[52px] w-[120px] rounded-2xl bg-muted px-5 text-[15px] font-semibold text-foreground"
-            }
-          >
-            {t("typeEdit.cancel")}
-          </button>
-          <button
-            type="submit"
-            aria-disabled={pending || undefined}
-            data-action="save-stage-type"
-            className={
-              phone
-                ? "ph-btn ph-pri ph-it-save"
-                : "h-[52px] min-w-40 rounded-2xl bg-primary px-5 text-[15px] font-semibold text-primary-foreground"
-            }
-          >
-            {pending
+        <FormFootButtons
+          phone={phone}
+          pending={pending}
+          action="save-stage-type"
+          onCancel={onCancel}
+          cancel={t("typeEdit.cancel")}
+          save={
+            pending
               ? t("typeEdit.saving")
               : row
                 ? t("typeEdit.save")
-                : t("typeEdit.create")}
-          </button>
-        </div>
+                : t("typeEdit.create")
+          }
+        />
       </div>
     </form>
   );

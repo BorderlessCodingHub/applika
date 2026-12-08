@@ -8,14 +8,17 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
+import { toast } from "sonner";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { InterviewTypesPage } from "./interview-types-page";
+import { useInterviewTypes } from "@/hooks/use-interview-types";
 import { services } from "@/services/services";
 import type {
   AdminInterviewType,
   AdminReportStageType,
 } from "@/services/types/admin";
+import { SEED_INTERVIEW_TYPE_ROWS } from "@/test/interview-types";
 import { mockPhoneViewport } from "@/test/phone";
 import { renderInPortuguese } from "@/test/portuguese";
 
@@ -26,7 +29,9 @@ import { renderInPortuguese } from "@/test/portuguese";
  * and says what changed, reorder, archive, restore, delete an unused row,
  * the New and Edit sheets (key from the English name, stage radios, topics
  * in both languages, at most 12), the system rows' locks, a refusal said
- * once in place on the phone, and Portuguese.
+ * once in place on the phone, and Portuguese. Every user's catalog
+ * (`useInterviewTypes`, mounted on every signed-in page) is mounted beside
+ * the tab, so a write is seen reaching it.
  */
 
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
@@ -164,9 +169,63 @@ function wrapper({ children }: { children: ReactNode }) {
   return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
 }
 
-function renderTab(tab: "types" | "stages") {
-  return render(<InterviewTypesPage tab={tab} />, { wrapper });
+/** Every signed-in page mounts the users' catalog (the agenda provider). */
+function UsersCatalog() {
+  useInterviewTypes();
+  return null;
 }
+
+function Tab({ tab }: { tab: "types" | "stages" }) {
+  return (
+    <>
+      <UsersCatalog />
+      <InterviewTypesPage tab={tab} />
+    </>
+  );
+}
+
+function renderTab(tab: "types" | "stages") {
+  return render(<Tab tab={tab} />, { wrapper });
+}
+
+/** The "Interview setup" switch: a nav of two links. */
+function setupLink(name: string) {
+  return within(
+    screen.getByRole("navigation", { name: /Interview setup|Configuração/ }),
+  ).getByRole("link", { name });
+}
+
+function stageKeys() {
+  return [...document.querySelectorAll('tr[data-slot="stage-type-row"]')].map(
+    (row) => row.getAttribute("data-key"),
+  );
+}
+
+/**
+ * The stage types as the API keeps them: a reorder puts the keys sent
+ * first, the rest after, and `other` always last (ReorderReportStageTypes).
+ */
+function serveStageOrder(initial: AdminReportStageType[]) {
+  let rows = initial;
+  admin.getReportStageTypes.mockImplementation(async () => rows);
+  admin.reorderReportStageTypes.mockImplementation(async (keys: string[]) => {
+    const byKey = new Map(rows.map((row) => [row.key, row]));
+    const order = [
+      ...keys,
+      ...rows.map((row) => row.key).filter((key) => !keys.includes(key)),
+    ].filter((key) => key !== "other");
+    rows = [...order, "other"].map((key, index) => ({
+      ...byKey.get(key)!,
+      sort_order: index + 1,
+    }));
+  });
+}
+
+/** Case study, used by 2 reports and pre-filled by nothing: Archive, unlocked. */
+const STAGES_WITH_REPORTED_CASE_STUDY = () =>
+  STAGES.map((row) =>
+    row.key === "case_study" ? { ...row, reports: 2, deletable: false } : row,
+  );
 
 function refusal(code: string) {
   return Object.assign(new Error(code), {
@@ -189,6 +248,7 @@ function stageRow(key: string) {
 
 beforeEach(() => {
   for (const fn of Object.values(admin)) vi.mocked(fn).mockReset();
+  vi.mocked(toast.error).mockClear();
   admin.getInterviewTypes.mockResolvedValue(TYPES);
   admin.getReportStageTypes.mockResolvedValue(STAGES);
   admin.updateInterviewType.mockResolvedValue(TYPES[0]);
@@ -202,7 +262,10 @@ beforeEach(() => {
   admin.archiveReportStageType.mockResolvedValue(STAGES[0]);
   admin.deleteReportStageType.mockResolvedValue();
   admin.reorderReportStageTypes.mockResolvedValue();
-  vi.mocked(services.timeline.listInterviewTypes).mockResolvedValue([]);
+  vi.mocked(services.timeline.listInterviewTypes).mockReset();
+  vi.mocked(services.timeline.listInterviewTypes).mockResolvedValue([
+    ...SEED_INTERVIEW_TYPE_ROWS,
+  ]);
 });
 
 describe("Interview types tab at md and up (DeskAdminTypes)", () => {
@@ -230,12 +293,15 @@ describe("Interview types tab at md and up (DeskAdminTypes)", () => {
     expect(
       within(typeRow("cultural")).getByText("Archived"),
     ).toBeInTheDocument();
-    expect(
-      screen.getByRole("tab", { name: "Interview types" }),
-    ).toHaveAttribute("aria-selected", "true");
-    expect(
-      screen.getByRole("tab", { name: "Report stage types" }),
-    ).toHaveAttribute("href", "/admin/interview-types/stages");
+    expect(setupLink("Interview types")).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(setupLink("Report stage types")).toHaveAttribute(
+      "href",
+      "/admin/interview-types/stages",
+    );
+    expect(setupLink("Report stage types")).not.toHaveAttribute("aria-current");
   });
 
   it("offers only active stages, never None, and locks Unknown on Other (R-023)", async () => {
@@ -255,6 +321,9 @@ describe("Interview types tab at md and up (DeskAdminTypes)", () => {
       "Other",
     ]);
     expect(within(typeRow("unknown")).getByRole("combobox")).toBeDisabled();
+    expect(within(typeRow("unknown")).getByRole("combobox")).toHaveValue(
+      "other",
+    );
     expect(
       within(typeRow("unknown")).queryByRole("button", {
         name: /Archive|Delete/,
@@ -265,6 +334,9 @@ describe("Interview types tab at md and up (DeskAdminTypes)", () => {
   it("saves a remap at once and says what changed (R-021)", async () => {
     renderTab("types");
     await waitFor(() => expect(typeRow("take_home")).not.toBeNull());
+    await waitFor(() =>
+      expect(services.timeline.listInterviewTypes).toHaveBeenCalledTimes(1),
+    );
 
     fireEvent.change(within(typeRow("take_home")).getByRole("combobox"), {
       target: { value: "technical" },
@@ -278,9 +350,45 @@ describe("Interview types tab at md and up (DeskAdminTypes)", () => {
     expect(await screen.findByRole("status", {})).toHaveTextContent(
       "Take-home now pre-fills Technical. Reports already shared keep their stage.",
     );
+    // Every user's picker asks again (PRD 0024: at once).
+    expect(services.timeline.listInterviewTypes).toHaveBeenCalledTimes(2);
   });
 
-  it("reorders with the grip and the arrow keys (R-021, R-026)", async () => {
+  it("keeps the select on the new stage until the list is back", async () => {
+    const remapped = TYPES.map((row) =>
+      row.key === "take_home"
+        ? { ...row, report_stage_type: "technical" }
+        : row,
+    );
+    let land: (rows: AdminInterviewType[]) => void = () => {};
+    admin.getInterviewTypes.mockResolvedValueOnce(TYPES).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          land = resolve;
+        }),
+    );
+    renderTab("types");
+    await waitFor(() => expect(typeRow("take_home")).not.toBeNull());
+    const select = () => within(typeRow("take_home")).getByRole("combobox");
+
+    fireEvent.change(select(), { target: { value: "technical" } });
+
+    await waitFor(() =>
+      expect(admin.getInterviewTypes).toHaveBeenCalledTimes(2),
+    );
+    expect(admin.updateInterviewType).toHaveBeenCalledTimes(1);
+    // The PATCH answered; the list has not: the select holds the new stage.
+    expect(select()).toHaveValue("technical");
+    expect(screen.queryByRole("status")).toBeNull();
+
+    land(remapped);
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Take-home now pre-fills Technical.",
+    );
+    expect(select()).toHaveValue("technical");
+  });
+
+  it("reorders with the grip's arrow keys (R-021, R-026)", async () => {
     const user = userEvent.setup();
     renderTab("types");
     await waitFor(() => expect(typeRow("technical")).not.toBeNull());
@@ -302,6 +410,30 @@ describe("Interview types tab at md and up (DeskAdminTypes)", () => {
     );
     expect(
       await screen.findByText("Technical moved to position 4."),
+    ).toBeInTheDocument();
+  });
+
+  it("reorders by dragging a row onto another", async () => {
+    renderTab("types");
+    await waitFor(() => expect(typeRow("take_home")).not.toBeNull());
+    const dataTransfer = { effectAllowed: "", dropEffect: "" };
+
+    fireEvent.dragStart(typeRow("take_home"), { dataTransfer });
+    fireEvent.dragOver(typeRow("initial_screening"), { dataTransfer });
+    fireEvent.drop(typeRow("initial_screening"), { dataTransfer });
+
+    await waitFor(() =>
+      expect(admin.reorderInterviewTypes).toHaveBeenCalledWith([
+        "unknown",
+        "take_home",
+        "initial_screening",
+        "technical",
+        "pair_programming",
+        "cultural",
+      ]),
+    );
+    expect(
+      await screen.findByText("Take-home moved to position 2."),
     ).toBeInTheDocument();
   });
 
@@ -387,6 +519,9 @@ describe("Interview types tab at md and up (DeskAdminTypes)", () => {
       }),
     );
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    // The new type reaches every user's picker at once (PRD 0024).
+    expect(services.timeline.listInterviewTypes).toHaveBeenCalledTimes(2);
+    expect(admin.getInterviewTypes).toHaveBeenCalledTimes(2);
   });
 
   it("edits a type with its key fixed", async () => {
@@ -451,10 +586,162 @@ describe("Report stage types tab at md and up (DeskAdminStages)", () => {
         name: /Archive|Delete|Restore/,
       }),
     ).toBeNull();
-    const keys = [
-      ...document.querySelectorAll('tr[data-slot="stage-type-row"]'),
-    ].map((row) => row.getAttribute("data-key"));
-    expect(keys.at(-1)).toBe("other");
+    expect(stageKeys().at(-1)).toBe("other");
+    expect(setupLink("Report stage types")).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+  });
+
+  it("creates a stage type with its names and topics (R-022)", async () => {
+    const user = userEvent.setup();
+    renderTab("stages");
+    await waitFor(() => expect(stageRow("technical")).not.toBeNull());
+
+    await user.click(screen.getByRole("button", { name: "+ New stage type" }));
+    const dialog = await screen.findByRole("dialog", {
+      name: "New report stage type",
+    });
+    expect(
+      within(dialog).getByText(
+        "Reports can be filed under it as soon as it exists. It joins the list before Other.",
+      ),
+    ).toBeInTheDocument();
+    await user.type(
+      within(dialog).getByLabelText(/Name in English/),
+      "Panel interview",
+    );
+    await user.type(
+      within(dialog).getByLabelText(/Name in Português/),
+      "Entrevista em painel",
+    );
+    expect(within(dialog).getByLabelText(/^Key/)).toHaveValue(
+      "panel_interview",
+    );
+    await user.click(
+      within(dialog).getByRole("button", { name: "+ Add topic" }),
+    );
+    await user.type(
+      within(dialog).getByLabelText("Topic 1 in English"),
+      "Presentation",
+    );
+    await user.type(
+      within(dialog).getByLabelText("Topic 1 in Português"),
+      "Apresentação",
+    );
+    await user.click(within(dialog).getByRole("button", { name: "Create" }));
+
+    await waitFor(() =>
+      expect(admin.createReportStageType).toHaveBeenCalledWith({
+        name_en: "Panel interview",
+        name_pt_br: "Entrevista em painel",
+        topics: [{ label_en: "Presentation", label_pt_br: "Apresentação" }],
+      }),
+    );
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Panel interview created.",
+    );
+  });
+
+  it("renames a stage type with its key fixed (R-022)", async () => {
+    const user = userEvent.setup();
+    renderTab("stages");
+    await waitFor(() => expect(stageRow("technical")).not.toBeNull());
+
+    await user.click(
+      within(stageRow("technical")).getByRole("button", { name: "Edit" }),
+    );
+    const dialog = await screen.findByRole("dialog", {
+      name: "Edit report stage type",
+    });
+    const english = within(dialog).getByLabelText(/Name in English/);
+    await user.clear(english);
+    await user.type(english, "Tech round");
+    expect(within(dialog).getByLabelText(/^Key/)).toHaveValue("technical");
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(admin.updateReportStageType).toHaveBeenCalled());
+    const [key, data] = admin.updateReportStageType.mock.calls[0];
+    expect(key).toBe("technical");
+    expect(data).toMatchObject({
+      name_en: "Tech round",
+      name_pt_br: "Técnica",
+    });
+    expect(data.topics).toHaveLength(6);
+  });
+
+  it("reorders with the grip, never past Other, and Other stays last (R-023)", async () => {
+    serveStageOrder(STAGES);
+    const user = userEvent.setup();
+    renderTab("stages");
+    await waitFor(() => expect(stageRow("panel")).not.toBeNull());
+
+    // Panel sits just above Other: it cannot go down past it.
+    within(stageRow("panel"))
+      .getByRole("button", { name: "Move Panel" })
+      .focus();
+    await user.keyboard("{ArrowDown}");
+    // Other's grip is locked: it cannot go up.
+    const otherGrip = within(stageRow("other")).getByRole("button", {
+      name: "Move Other",
+    });
+    expect(otherGrip).toHaveAttribute("aria-disabled", "true");
+    otherGrip.focus();
+    await user.keyboard("{ArrowUp}");
+    // Case study goes down one: the order sent leaves Other out.
+    within(stageRow("case_study"))
+      .getByRole("button", { name: "Move Case study" })
+      .focus();
+    await user.keyboard("{ArrowDown}");
+
+    await waitFor(() =>
+      expect(admin.reorderReportStageTypes).toHaveBeenCalledTimes(1),
+    );
+    expect(admin.reorderReportStageTypes).toHaveBeenCalledWith([
+      "screening",
+      "technical",
+      "cultural",
+      "take_home",
+      "panel",
+      "case_study",
+    ]);
+    expect(
+      await screen.findByText("Case study moved to position 6."),
+    ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(stageKeys()).toEqual([
+        "screening",
+        "technical",
+        "cultural",
+        "take_home",
+        "panel",
+        "case_study",
+        "other",
+      ]),
+    );
+  });
+
+  it("archives a stage type nothing pre-fills (R-022)", async () => {
+    admin.getReportStageTypes.mockResolvedValue(
+      STAGES_WITH_REPORTED_CASE_STUDY(),
+    );
+    const user = userEvent.setup();
+    renderTab("stages");
+    await waitFor(() => expect(stageRow("case_study")).not.toBeNull());
+
+    const archive = within(stageRow("case_study")).getByRole("button", {
+      name: "Archive",
+    });
+    expect(archive).not.toHaveAttribute("aria-disabled");
+    await user.click(archive);
+
+    await waitFor(() =>
+      expect(admin.archiveReportStageType).toHaveBeenCalledWith("case_study"),
+    );
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Case study archived.",
+    );
   });
 
   it("hides archived rows under Active", async () => {
@@ -570,9 +857,14 @@ describe("Interview types tab below md (AdminTypes, AdminStages)", () => {
         "Edit, reorder and archive from ⋯. Unknown is the system default and can't be archived.",
       ),
     ).toBeInTheDocument();
-    expect(
-      screen.getByRole("tab", { name: "Stage types" }),
-    ).toBeInTheDocument();
+    expect(setupLink("Stage types")).toHaveAttribute(
+      "href",
+      "/admin/interview-types/stages",
+    );
+    expect(setupLink("Interview types")).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
   });
 
   it("moves a type down from ⋯ and says where it went", async () => {
@@ -581,7 +873,7 @@ describe("Interview types tab below md (AdminTypes, AdminStages)", () => {
     renderTab("types");
 
     await user.click(
-      await screen.findByRole("button", { name: "Edit Technical" }),
+      await screen.findByRole("button", { name: "Actions for Technical" }),
     );
     const sheet = await screen.findByRole("dialog", { name: "Technical" });
     await user.click(within(sheet).getByRole("button", { name: "Move down" }));
@@ -602,6 +894,9 @@ describe("Interview types tab below md (AdminTypes, AdminStages)", () => {
     const card = (
       await screen.findByText("Take-home", { selector: ".ph-it-name" })
     ).closest("li") as HTMLElement;
+    await waitFor(() =>
+      expect(services.timeline.listInterviewTypes).toHaveBeenCalledTimes(1),
+    );
 
     fireEvent.change(within(card).getByLabelText("Pre-fills"), {
       target: { value: "case_study" },
@@ -610,6 +905,10 @@ describe("Interview types tab below md (AdminTypes, AdminStages)", () => {
     expect(await screen.findByRole("status")).toHaveTextContent(
       "Take-home now pre-fills Case study. Reports already shared keep their stage.",
     );
+    expect(admin.updateInterviewType).toHaveBeenCalledWith("take_home", {
+      report_stage_type: "case_study",
+    });
+    expect(services.timeline.listInterviewTypes).toHaveBeenCalledTimes(2);
   });
 
   it("says a refused delete once, in place (ADM-1020)", async () => {
@@ -619,7 +918,9 @@ describe("Interview types tab below md (AdminTypes, AdminStages)", () => {
     renderTab("types");
 
     await user.click(
-      await screen.findByRole("button", { name: "Edit Pair programming" }),
+      await screen.findByRole("button", {
+        name: "Actions for Pair programming",
+      }),
     );
     await user.click(
       within(
@@ -632,6 +933,9 @@ describe("Interview types tab below md (AdminTypes, AdminStages)", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "This type is in use: archive it instead",
     );
+    // Said once: in place, never also as a toast.
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+    expect(toast.error).not.toHaveBeenCalled();
   });
 
   it("creates a type in the New type sheet", async () => {
@@ -664,7 +968,7 @@ describe("Interview types tab below md (AdminTypes, AdminStages)", () => {
     );
   });
 
-  it("lists stage types with topics and who pre-fills them; Other cannot be archived", async () => {
+  it("lists stage types with topics and who pre-fills them; a pre-filled one cannot be archived", async () => {
     mockPhoneViewport();
     const user = userEvent.setup();
     renderTab("stages");
@@ -684,7 +988,9 @@ describe("Interview types tab below md (AdminTypes, AdminStages)", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("6 active · 1 archived")).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Edit Technical" }));
+    await user.click(
+      screen.getByRole("button", { name: "Actions for Technical" }),
+    );
     const sheet = await screen.findByRole("dialog", { name: "Technical" });
     expect(
       within(sheet).getByRole("button", { name: "Archive" }),
@@ -696,6 +1002,173 @@ describe("Interview types tab below md (AdminTypes, AdminStages)", () => {
     ).toBeInTheDocument();
     await user.click(within(sheet).getByRole("button", { name: "Archive" }));
     expect(admin.archiveReportStageType).not.toHaveBeenCalled();
+  });
+
+  it("Other cannot be archived, deleted or moved (R-023)", async () => {
+    mockPhoneViewport();
+    const user = userEvent.setup();
+    renderTab("stages");
+
+    await user.click(
+      await screen.findByRole("button", { name: "Actions for Other" }),
+    );
+    const sheet = await screen.findByRole("dialog", { name: "Other" });
+
+    expect(within(sheet).getByRole("button", { name: "Edit" })).toBeVisible();
+    expect(
+      within(sheet).queryByRole("button", {
+        name: /Archive|Delete|Restore|Move up|Move down/,
+      }),
+    ).toBeNull();
+    expect(admin.archiveReportStageType).not.toHaveBeenCalled();
+    expect(admin.deleteReportStageType).not.toHaveBeenCalled();
+    expect(admin.reorderReportStageTypes).not.toHaveBeenCalled();
+  });
+
+  it("creates a stage type in the New stage type sheet (R-022)", async () => {
+    mockPhoneViewport();
+    const user = userEvent.setup();
+    renderTab("stages");
+
+    await user.click(
+      await screen.findByRole("button", { name: "+ New stage type" }),
+    );
+    const sheet = await screen.findByRole("dialog", {
+      name: "New report stage type",
+    });
+    await user.type(
+      within(sheet).getByLabelText(/Name in English/),
+      "Case interview",
+    );
+    await user.type(
+      within(sheet).getByLabelText(/Name in Português/),
+      "Entrevista de caso",
+    );
+    expect(within(sheet).getByLabelText(/^Key/)).toHaveValue("case_interview");
+    await user.click(
+      within(sheet).getByRole("button", { name: "+ Add topic" }),
+    );
+    await user.type(within(sheet).getByLabelText("Topic 1 in English"), "Math");
+    await user.type(
+      within(sheet).getByLabelText("Topic 1 in Português"),
+      "Matemática",
+    );
+    await user.click(within(sheet).getByRole("button", { name: "Create" }));
+
+    await waitFor(() =>
+      expect(admin.createReportStageType).toHaveBeenCalledWith({
+        name_en: "Case interview",
+        name_pt_br: "Entrevista de caso",
+        topics: [{ label_en: "Math", label_pt_br: "Matemática" }],
+      }),
+    );
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Case interview created.",
+    );
+  });
+
+  it("renames a stage type from ⋯ → Edit (R-022)", async () => {
+    mockPhoneViewport();
+    const user = userEvent.setup();
+    renderTab("stages");
+
+    await user.click(
+      await screen.findByRole("button", { name: "Actions for Cultural" }),
+    );
+    await user.click(
+      within(await screen.findByRole("dialog", { name: "Cultural" })).getByRole(
+        "button",
+        { name: "Edit" },
+      ),
+    );
+    const sheet = await screen.findByRole("dialog", {
+      name: "Edit report stage type",
+    });
+    const portuguese = within(sheet).getByLabelText(/Name in Português/);
+    await user.clear(portuguese);
+    await user.type(portuguese, "Fit cultural");
+    expect(within(sheet).getByLabelText(/^Key/)).toHaveValue("cultural");
+    await user.click(within(sheet).getByRole("button", { name: "Save" }));
+
+    await waitFor(() =>
+      expect(admin.updateReportStageType).toHaveBeenCalledWith("cultural", {
+        name_en: "Cultural",
+        name_pt_br: "Fit cultural",
+        topics: [{ label_en: "Values", label_pt_br: "Values (pt)" }],
+      }),
+    );
+  });
+
+  it("moves a stage type from ⋯, never past Other (R-023)", async () => {
+    mockPhoneViewport();
+    serveStageOrder(STAGES);
+    const user = userEvent.setup();
+    renderTab("stages");
+
+    // Panel sits just above Other: Move down is off.
+    await user.click(
+      await screen.findByRole("button", { name: "Actions for Panel" }),
+    );
+    const panel = await screen.findByRole("dialog", { name: "Panel" });
+    const down = within(panel).getByRole("button", { name: "Move down" });
+    expect(down).toHaveAttribute("aria-disabled", "true");
+    await user.click(down);
+    await user.click(within(panel).getByRole("button", { name: "Close" }));
+
+    await user.click(
+      await screen.findByRole("button", { name: "Actions for Case study" }),
+    );
+    await user.click(
+      within(
+        await screen.findByRole("dialog", { name: "Case study" }),
+      ).getByRole("button", { name: "Move down" }),
+    );
+
+    await waitFor(() =>
+      expect(admin.reorderReportStageTypes).toHaveBeenCalledTimes(1),
+    );
+    expect(admin.reorderReportStageTypes).toHaveBeenCalledWith([
+      "screening",
+      "technical",
+      "cultural",
+      "take_home",
+      "panel",
+      "case_study",
+    ]);
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Case study moved to position 6.",
+    );
+    await waitFor(() => {
+      const cards = [
+        ...document.querySelectorAll('li[data-slot="stage-type-card"]'),
+      ].map((card) => card.getAttribute("data-key"));
+      expect(cards.slice(-3)).toEqual(["panel", "case_study", "other"]);
+    });
+  });
+
+  it("archives a stage type nothing pre-fills, from ⋯ (R-022)", async () => {
+    mockPhoneViewport();
+    admin.getReportStageTypes.mockResolvedValue(
+      STAGES_WITH_REPORTED_CASE_STUDY(),
+    );
+    const user = userEvent.setup();
+    renderTab("stages");
+
+    await user.click(
+      await screen.findByRole("button", { name: "Actions for Case study" }),
+    );
+    const archive = within(
+      await screen.findByRole("dialog", { name: "Case study" }),
+    ).getByRole("button", { name: "Archive" });
+    expect(archive).not.toHaveAttribute("aria-disabled");
+    await user.click(archive);
+
+    await waitFor(() =>
+      expect(admin.archiveReportStageType).toHaveBeenCalledWith("case_study"),
+    );
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Case study archived.",
+    );
   });
 });
 
@@ -741,7 +1214,7 @@ describe("loading and failure (both widths)", () => {
 
 describe("Interview types tab in Portuguese", () => {
   it("speaks Portuguese at md and up; names stay as the table has them", async () => {
-    await renderInPortuguese(<InterviewTypesPage tab="types" />, { wrapper });
+    await renderInPortuguese(<Tab tab="types" />, { wrapper });
 
     expect(
       await screen.findByRole("heading", {
@@ -767,15 +1240,228 @@ describe("Interview types tab in Portuguese", () => {
 
   it("speaks Portuguese below md", async () => {
     mockPhoneViewport();
-    await renderInPortuguese(<InterviewTypesPage tab="stages" />, { wrapper });
+    await renderInPortuguese(<Tab tab="stages" />, { wrapper });
 
     expect(
       await screen.findByText("6 ativos · 1 arquivado"),
     ).toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: "Tipos de etapa" })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
+    expect(setupLink("Tipos de etapa")).toHaveAttribute("aria-current", "page");
     expect(screen.getAllByText("Nenhum tópico ainda")).toHaveLength(2);
+  });
+
+  it("writes the New and Edit interview type dialogs in Portuguese", async () => {
+    const user = userEvent.setup();
+    await renderInPortuguese(<Tab tab="types" />, { wrapper });
+    await waitFor(() => expect(typeRow("technical")).not.toBeNull());
+
+    await user.click(
+      screen.getByRole("button", { name: "+ Novo tipo de entrevista" }),
+    );
+    const created = await screen.findByRole("dialog", {
+      name: "Novo tipo de entrevista",
+    });
+    expect(
+      within(created).getByText(
+        "Os usuários o escolhem num evento de entrevista. Ele entra no fim da lista; arraste para reordenar.",
+      ),
+    ).toBeInTheDocument();
+    expect(within(created).getByLabelText(/Nome em inglês/)).toBeVisible();
+    expect(within(created).getByLabelText(/Nome em português/)).toBeVisible();
+    expect(
+      within(created).getByLabelText(/^Chave/),
+    ).toHaveAccessibleDescription(
+      "Feita a partir do nome em inglês. A API e o servidor MCP a enviam; ela não muda depois que o tipo é criado.",
+    );
+    expect(
+      within(created).getByRole("group", {
+        name: /Etapa do relato que pré-preenche/,
+      }),
+    ).toBeVisible();
+    expect(
+      within(created).getByRole("radio", { name: "Estudo de caso" }),
+    ).toBeInTheDocument();
+    expect(
+      within(created).getByText("Só os tipos de etapa ativos aparecem."),
+    ).toBeInTheDocument();
+    await user.click(within(created).getByRole("button", { name: "Criar" }));
+    expect(
+      await within(created).findAllByText("Informe um nome."),
+    ).toHaveLength(2);
+    expect(
+      within(created).getByText("Escolha a etapa que ele pré-preenche."),
+    ).toBeInTheDocument();
+    await user.click(within(created).getByRole("button", { name: "Cancelar" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    await user.click(
+      within(typeRow("technical")).getByRole("button", { name: "Editar" }),
+    );
+    const edited = await screen.findByRole("dialog", {
+      name: "Editar tipo de entrevista",
+    });
+    expect(
+      within(edited).getByText(
+        "740 eventos o usam. Renomeá-lo muda o nome em todo lugar, eventos passados incluídos.",
+      ),
+    ).toBeInTheDocument();
+    expect(within(edited).getByLabelText(/^Chave/)).toHaveAccessibleDescription(
+      "Definida quando o tipo é criado. A API e o servidor MCP a enviam; ela nunca muda.",
+    );
+    expect(
+      within(edited).getByRole("button", { name: "Salvar" }),
+    ).toBeInTheDocument();
+  });
+
+  it("writes the New and Edit report stage type dialogs in Portuguese", async () => {
+    const user = userEvent.setup();
+    await renderInPortuguese(<Tab tab="stages" />, { wrapper });
+    await waitFor(() => expect(stageRow("technical")).not.toBeNull());
+
+    await user.click(
+      screen.getByRole("button", { name: "+ Novo tipo de etapa" }),
+    );
+    const created = await screen.findByRole("dialog", {
+      name: "Novo tipo de etapa do relato",
+    });
+    expect(
+      within(created).getByText(
+        "Os relatos podem ser registrados nele assim que existir. Ele entra na lista antes de Outro.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      within(created).getByRole("group", { name: "Tópicos sugeridos" }),
+    ).toBeVisible();
+    await user.click(
+      within(created).getByRole("button", { name: "+ Adicionar tópico" }),
+    );
+    expect(
+      within(created).getByText(
+        "1 de 12. Mostrados nesta ordem como chips no relato; os usuários ainda podem digitar os seus.",
+      ),
+    ).toBeInTheDocument();
+    await user.type(
+      within(created).getByLabelText("Tópico 1 em inglês"),
+      "Slides",
+    );
+    await user.click(within(created).getByRole("button", { name: "Criar" }));
+    const topicError = await within(created).findByText(
+      "Preencha os dois rótulos ou remova o tópico.",
+    );
+    expect(
+      within(created).getByLabelText("Tópico 1 em português"),
+    ).toHaveAccessibleDescription(topicError.textContent ?? "");
+    expect(
+      within(created).getByText("Salvar muda os chips só dos relatos novos."),
+    ).toBeInTheDocument();
+    expect(admin.createReportStageType).not.toHaveBeenCalled();
+    await user.click(within(created).getByRole("button", { name: "Cancelar" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    await user.click(
+      within(stageRow("technical")).getByRole("button", { name: "Editar" }),
+    );
+    const edited = await screen.findByRole("dialog", {
+      name: "Editar tipo de etapa do relato",
+    });
+    expect(
+      within(edited).getByText(
+        "Pré-preenchida por Técnica, Programação em par · 63 relatos",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      within(edited).getByRole("button", { name: "Remover o tópico 1" }),
+    ).toBeInTheDocument();
+  });
+
+  it("says a remap and a move in Portuguese", async () => {
+    const user = userEvent.setup();
+    await renderInPortuguese(<Tab tab="types" />, { wrapper });
+    await waitFor(() => expect(typeRow("take_home")).not.toBeNull());
+
+    fireEvent.change(within(typeRow("take_home")).getByRole("combobox"), {
+      target: { value: "technical" },
+    });
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Desafio para casa agora pré-preenche Técnica. Os relatos já compartilhados mantêm a etapa.",
+    );
+
+    within(typeRow("technical"))
+      .getByRole("button", { name: "Mover Technical" })
+      .focus();
+    await user.keyboard("{ArrowDown}");
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent(
+        "Técnica foi para a posição 4.",
+      ),
+    );
+  });
+
+  it("says a refused delete in Portuguese below md, once, in place", async () => {
+    mockPhoneViewport();
+    admin.deleteInterviewType.mockRejectedValue(refusal("ADM-1020"));
+    const user = userEvent.setup();
+    await renderInPortuguese(<Tab tab="types" />, { wrapper });
+
+    await user.click(
+      await screen.findByRole("button", {
+        name: "Ações de Pair programming",
+      }),
+    );
+    await user.click(
+      within(
+        await screen.findByRole("dialog", { name: "Programação em par" }),
+      ).getByRole("button", { name: "Excluir" }),
+    );
+    const confirm = await screen.findByRole("alertdialog", {
+      name: "Excluir Programação em par?",
+    });
+    await user.click(within(confirm).getByRole("button", { name: "Excluir" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Este tipo está em uso: arquive-o em vez de excluir",
+    );
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it("writes the New type and New stage type sheets in Portuguese below md", async () => {
+    mockPhoneViewport();
+    const user = userEvent.setup();
+    const { unmount } = await renderInPortuguese(<Tab tab="types" />, {
+      wrapper,
+    });
+
+    await user.click(
+      await screen.findByRole("button", { name: "+ Novo tipo" }),
+    );
+    const typeSheet = await screen.findByRole("dialog", {
+      name: "Novo tipo de entrevista",
+    });
+    expect(within(typeSheet).getByLabelText(/Nome em inglês/)).toBeVisible();
+    expect(
+      within(typeSheet).getByRole("radio", { name: "Triagem" }),
+    ).toBeInTheDocument();
+    expect(
+      within(typeSheet).getByRole("button", { name: "Criar" }),
+    ).toBeInTheDocument();
+    unmount();
+
+    await renderInPortuguese(<Tab tab="stages" />, { wrapper });
+    await user.click(
+      await screen.findByRole("button", { name: "+ Novo tipo de etapa" }),
+    );
+    const stageSheet = await screen.findByRole("dialog", {
+      name: "Novo tipo de etapa do relato",
+    });
+    expect(
+      within(stageSheet).getByRole("button", { name: "+ Adicionar tópico" }),
+    ).toBeInTheDocument();
+    expect(
+      within(stageSheet).getByText(
+        "0 de 12. Mostrados nesta ordem como chips no relato; os usuários ainda podem digitar os seus.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      within(stageSheet).getByRole("button", { name: "Cancelar" }),
+    ).toBeInTheDocument();
   });
 });

@@ -21,9 +21,11 @@ import {
  * md and up (DeskAdminTypes' dialog) and once at 390×844 (AdminTypes'
  * sheet); both pages and the stage types tab pass the phone checks; then
  * `e2e-user` picks the new type in the timeline's Interview type select and
- * the event shows its name. The types carry the run's stamp in their names
- * (so their keys never collide across runs) and are deleted afterwards,
- * once the user's applications (and so their events) are gone.
+ * the event shows its name. Both tabs draw in dark (the default) and in
+ * light, at md and up and at 390×844 (R-037). The types carry the run's
+ * stamp in their names (so their keys never collide across runs) and are
+ * deleted afterwards, once the user's applications (and so their events)
+ * are gone.
  */
 
 test.describe.configure({ mode: "serial" });
@@ -87,6 +89,36 @@ async function createType(page: Page, name: string, phone: boolean) {
   await expect(
     page.locator('[data-slot="interview-types-notice"]'),
   ).toContainText(`${name} created.`);
+}
+
+const TAB_PATHS = [
+  "/admin/interview-types",
+  "/admin/interview-types/stages",
+] as const;
+
+/** The colours a theme paints the tab with: the heading's text, a surface. */
+async function tabColours(page: Page, surface: string) {
+  const heading = page.getByRole("heading", { level: 1 });
+  await expect(heading).toBeVisible();
+  const box = page.locator(surface).first();
+  await expect(box).toBeVisible();
+  return {
+    text: await heading.evaluate((el) => getComputedStyle(el).color),
+    surface: await box.evaluate((el) => getComputedStyle(el).backgroundColor),
+  };
+}
+
+/** The surface each tab draws on: a table's card (md+) or a row's card. */
+function surfaceOf(path: (typeof TAB_PATHS)[number], phone: boolean) {
+  const stages = path.endsWith("/stages");
+  if (phone) {
+    return stages
+      ? '[data-slot="stage-type-card"]'
+      : '[data-slot="interview-type-card"]';
+  }
+  return stages
+    ? 'div:has(> [data-slot="stage-types-table"])'
+    : 'div:has(> [data-slot="interview-types-table"])';
 }
 
 test.beforeAll(async ({ request }) => {
@@ -154,12 +186,76 @@ test.describe("at 390×844", () => {
     await page.goto("/admin/interview-types/stages");
 
     await expect(
-      page.getByRole("tab", { name: "Stage types" }),
-    ).toHaveAttribute("aria-selected", "true");
+      page
+        .getByRole("navigation", { name: "Interview setup" })
+        .getByRole("link", { name: "Stage types" }),
+    ).toHaveAttribute("aria-current", "page");
     await expect(page.getByText("Other", { exact: true })).toBeVisible();
     await expectPhoneTargets(page, 10, ['[data-slot="admin-phone-chips"]']);
     await expectNoSidewaysScroll(page);
   });
+
+  test("both tabs draw in dark and in light below md", async ({ page }) => {
+    await loginAs(page, "admin");
+    const html = page.locator("html");
+    const dark: Record<string, { text: string; surface: string }> = {};
+    for (const path of TAB_PATHS) {
+      await page.goto(path);
+      await expect(html, path).toHaveClass(/\bdark\b/);
+      dark[path] = await tabColours(page, surfaceOf(path, true));
+    }
+
+    // The phone's theme switch lives in the Account hub.
+    await page.goto("/account");
+    const theme = page.getByRole("radiogroup", { name: "Theme" });
+    await theme.getByRole("radio", { name: "Light", exact: true }).click();
+    await expect(html).not.toHaveClass(/\bdark\b/);
+    try {
+      for (const path of TAB_PATHS) {
+        await page.goto(path);
+        await expect(html, path).not.toHaveClass(/\bdark\b/);
+        const light = await tabColours(page, surfaceOf(path, true));
+        expect(light.text, path).not.toBe(dark[path].text);
+        expect(light.surface, path).not.toBe(dark[path].surface);
+        await expectNoSidewaysScroll(page);
+      }
+    } finally {
+      await page.goto("/account");
+      await theme.getByRole("radio", { name: "Dark", exact: true }).click();
+      await expect(html).toHaveClass(/\bdark\b/);
+    }
+  });
+});
+
+test("both tabs draw in dark and in light at md and up", async ({ page }) => {
+  await loginAs(page, "admin");
+  const html = page.locator("html");
+  const toggle = page
+    .locator("header")
+    .first()
+    .getByRole("button", { name: "Toggle theme", exact: true });
+  for (const path of TAB_PATHS) {
+    await page.goto(path);
+    const link = path.endsWith("/stages")
+      ? "Report stage types"
+      : "Interview types";
+    await expect(
+      page
+        .getByRole("navigation", { name: "Interview setup" })
+        .getByRole("link", { name: link, exact: true }),
+    ).toHaveAttribute("aria-current", "page");
+    await expect(html, path).toHaveClass(/\bdark\b/);
+    const dark = await tabColours(page, surfaceOf(path, false));
+
+    await toggle.click();
+    await expect(html, path).not.toHaveClass(/\bdark\b/);
+    const light = await tabColours(page, surfaceOf(path, false));
+    expect(light.text, path).not.toBe(dark.text);
+    expect(light.surface, path).not.toBe(dark.surface);
+
+    await toggle.click();
+    await expect(html, path).toHaveClass(/\bdark\b/);
+  }
 });
 
 test("a user picks the admin's new type in the picker", async ({
