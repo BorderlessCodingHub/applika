@@ -258,7 +258,7 @@ describe("ApplicationScreen", () => {
           .map((item) => item.textContent),
       ).toEqual([
         "Technical interviewOct 25 · scheduled",
-        "Initial screeningOct 21 · passed",
+        "Initial screening interviewOct 21 · passed",
         "AppliedOct 18",
       ]),
     );

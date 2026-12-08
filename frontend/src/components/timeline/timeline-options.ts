@@ -227,8 +227,8 @@ function interviewTypeConfig(
 /**
  * The picker's options (ADR-0029, R-026): the active managed types in the
  * admins' order, named in the user's language. `current`, the key an edited
- * event holds, stays listed when it is archived or has no row, so an edit
- * keeps it.
+ * event holds, stays listed when it is archived (marked) or has no row yet
+ * (not marked: nothing says it is archived), so an edit keeps it.
  */
 export function interviewTypeOptions(
   current?: string | null,
@@ -246,7 +246,11 @@ export function interviewTypeOptions(
           (other) => !other.archived && other.sort_order < row.sort_order,
         ).length
       : active.length;
-    active.splice(position, 0, interviewTypeConfig(current, true));
+    active.splice(
+      position,
+      0,
+      interviewTypeConfig(current, row?.archived ?? false),
+    );
   }
   return active;
 }
@@ -273,13 +277,6 @@ export function interviewTypeFilterOptions(
     interviewTypeConfig(key, interviewTypeRow(key)?.archived ?? false),
   );
 }
-
-/**
- * value -> label for the seven seeded keys (any other key reads
- * `interviewTypeName`). The names come from the table.
- */
-export const INTERVIEW_TYPE_LABELS: Record<SeededInterviewType, string> =
-  liveLabels(INTERVIEW_TYPES, (type) => interviewTypeName(type));
 
 /** The default interview type for a new interview event. */
 export const DEFAULT_INTERVIEW_TYPE: SeededInterviewType = "unknown";

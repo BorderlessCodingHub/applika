@@ -6,13 +6,21 @@ import {
   CLOSE_TYPE_OPTIONS,
   EVENT_TYPE_CONFIG,
   EVENT_TYPE_OPTIONS,
-  INTERVIEW_TYPE_LABELS,
   SALARY_PERIOD_LABELS,
+  interviewTypeOptions,
   stageLabel,
   stageShortLabel,
 } from "@/components/timeline/timeline-options";
 import { loadMessages } from "@/i18n/load-messages";
 import { setTranslatorLocale } from "@/i18n/translator";
+import {
+  interviewTypeName,
+  setInterviewTypeCatalog,
+} from "@/lib/interview-type-label";
+import {
+  SEED_INTERVIEW_TYPE_ROWS,
+  interviewTypeRow,
+} from "@/test/interview-types";
 import { SelectOptions } from "@/options";
 
 /**
@@ -110,8 +118,10 @@ describe("stage vocabulary by language", () => {
     );
     expect(stageLabel("offer")).toBe("Oferta");
     expect(stageLabel("denied")).toBe("Recusada");
-    expect(stageShortLabel("interview", "hiring_manager")).toBe("Gestor");
-    expect(INTERVIEW_TYPE_LABELS.take_home).toBe("Desafio para casa");
+    expect(stageShortLabel("interview", "hiring_manager")).toBe(
+      "Gestor da vaga",
+    );
+    expect(interviewTypeName("take_home")).toBe("Desafio para casa");
     expect(SALARY_PERIOD_LABELS.monthly).toBe("Mensal");
     expect(SelectOptions.WORK_MODE.map((o) => o.label)).toEqual([
       "Remoto",
@@ -122,13 +132,60 @@ describe("stage vocabulary by language", () => {
 
   it("keeps the English words under en", () => {
     expect(stageLabel("interview", "technical")).toBe("Interview - Technical");
-    expect(stageShortLabel("interview", "hiring_manager")).toBe("Manager");
-    expect(INTERVIEW_TYPE_LABELS.take_home).toBe("Take-home");
+    expect(stageShortLabel("interview", "hiring_manager")).toBe(
+      "Hiring manager",
+    );
+    expect(interviewTypeName("take_home")).toBe("Take-home");
     expect(SALARY_PERIOD_LABELS.monthly).toBe("Monthly");
     expect(SelectOptions.WORK_MODE.map((o) => o.label)).toEqual([
       "Remote",
       "Hybrid",
       "On-site",
     ]);
+  });
+});
+
+/**
+ * The picker's options for an edited event (ADR-0029): the key it holds
+ * stays listed; it is marked archived only when its row says so.
+ */
+describe("interviewTypeOptions(current)", () => {
+  it("marks the held key archived when its row is archived", () => {
+    setInterviewTypeCatalog(
+      SEED_INTERVIEW_TYPE_ROWS.map((row) =>
+        row.key === "cultural" ? { ...row, archived: true } : row,
+      ),
+    );
+
+    const held = interviewTypeOptions("cultural").find(
+      (option) => option.value === "cultural",
+    );
+
+    expect(held?.archived).toBe(true);
+  });
+
+  it("keeps a held key with no row yet, unmarked, at the end", () => {
+    setInterviewTypeCatalog(SEED_INTERVIEW_TYPE_ROWS);
+
+    const options = interviewTypeOptions("pair_programming");
+
+    expect(options.at(-1)).toMatchObject({
+      value: "pair_programming",
+      archived: false,
+    });
+    expect(options.filter((option) => option.archived)).toEqual([]);
+  });
+
+  it("lists an active held key once", () => {
+    setInterviewTypeCatalog([
+      ...SEED_INTERVIEW_TYPE_ROWS,
+      interviewTypeRow({ key: "pair_programming" }),
+    ]);
+
+    const options = interviewTypeOptions("pair_programming");
+
+    expect(
+      options.filter((option) => option.value === "pair_programming"),
+    ).toHaveLength(1);
   });
 });
