@@ -21,8 +21,8 @@ kept as it is.
    system row ``other`` (always last).
 2. ``report_stage_topics``: up to 12 suggested topics per stage type (the
    limit is the code's), in English and Portuguese. Seeded from the
-   approved board ``AdminStages`` (six per stage, three for ``other``), only
-   for a stage type this upgrade inserts.
+   approved board ``AdminStages`` (six per stage, three for ``other``) with
+   the stage types.
 3. ``interview_types``: the seven ``InterviewType`` values in their
    declaration order (``app/core/enums.py``), with the names the web shows
    today (``timeline.interviewType.*`` in ``en.json`` / ``pt-BR.json``).
@@ -43,8 +43,15 @@ kept as it is.
 6. ``stage_report_flags``: one flag per user per report; the partial index
    ``ix_stage_report_flags_open`` serves the open flags.
 
-Seeds are written with ``ON CONFLICT (key) DO NOTHING``: a re-adopted table
-keeps its rows and the admins' edits.
+The stage types with their topics, and the interview types, are seeded only
+into a table this run creates. A re-adopted table keeps its rows as the
+admins left them: an edited row stays edited, a deleted one stays deleted.
+One exception keeps every event's interview type: a seeded interview type
+an admin deleted that an event's legacy column names again (the previous
+image wrote it after a downgrade) comes back, because the backfill gives
+that event its key. It comes back archived (ADR-0029: a used type is
+archived, never deleted) and last, pre-filling its stage type, or ``other``
+when that one was deleted too.
 
 Then, on existing tables:
 
@@ -674,10 +681,12 @@ def _constraint_exists(bind: sa.engine.Connection, name: str) -> bool:
     )
 
 
-def _adopt_tables(bind: sa.engine.Connection) -> None:
+def _adopt_tables(bind: sa.engine.Connection) -> set[str]:
     """Rename back the ``_old`` twin this revision's downgrade left, rows
-    included; else create the table. One that exists is kept."""
+    included; else create the table. One that exists is kept. Returns the
+    tables created in this run: only those take the seeds."""
     tables = _tables(bind)
+    created: set[str] = set()
     for table in NEW_TABLES:
         if table in tables:
             continue
@@ -685,6 +694,8 @@ def _adopt_tables(bind: sa.engine.Connection) -> None:
             op.rename_table(f'{table}_old', table)
         else:
             _CREATORS[table]()
+            created.add(table)
+    return created
 
 
 def _adopt_column(
@@ -706,6 +717,7 @@ def _adopt_column(
 
 
 def _seed_stage_types(bind: sa.engine.Connection) -> None:
+    """Into ``report_stage_types`` as this run creates it, topics included."""
     now = datetime.now(timezone.utc)
     for order, (key, name_en, name_pt_br, is_system, topics) in enumerate(
         SEED_STAGE_TYPES, start=1
@@ -717,7 +729,6 @@ def _seed_stage_types(bind: sa.engine.Connection) -> None:
                 'is_system) '
                 'VALUES (:id, :now, :key, :name_en, :name_pt_br, :order, '
                 ':is_system) '
-                'ON CONFLICT (key) DO NOTHING '
                 'RETURNING id'
             ),
             {
@@ -729,11 +740,7 @@ def _seed_stage_types(bind: sa.engine.Connection) -> None:
                 'order': order,
                 'is_system': is_system,
             },
-        ).scalar_one_or_none()
-        # Topics only with a stage type inserted here: a kept one keeps the
-        # topics an admin left on it.
-        if stage_type_id is None:
-            continue
+        ).scalar_one()
         for position, (label_en, label_pt_br) in enumerate(topics, start=1):
             bind.execute(
                 sa.text(
@@ -754,19 +761,30 @@ def _seed_stage_types(bind: sa.engine.Connection) -> None:
             )
 
 
-def _seed_interview_types(bind: sa.engine.Connection) -> None:
+def _seed_interview_types(bind: sa.engine.Connection, *, created: bool) -> None:
+    """All seven, in order, into ``interview_types`` as this run creates it.
+
+    Into a re-adopted one, only a seeded type an admin deleted that an
+    event's legacy column names again: the backfill gives that event the
+    key, which must exist. It comes back archived (``unknown``, the system
+    row, never is), last, pre-filling its stage type or else ``other``.
+    """
     now = datetime.now(timezone.utc)
-    for order, (key, name_en, name_pt_br, is_system, stage) in enumerate(
-        SEED_INTERVIEW_TYPES, start=1
-    ):
+    for key, name_en, name_pt_br, is_system, stage in SEED_INTERVIEW_TYPES:
         bind.execute(
             sa.text(
                 'INSERT INTO interview_types '
                 '(id, created_at, key, name_en, name_pt_br, sort_order, '
-                'is_system, report_stage_type_id) '
-                'SELECT :id, :now, :key, :name_en, :name_pt_br, :order, '
-                ':is_system, s.id FROM report_stage_types s '
-                'WHERE s.key = :stage '
+                'is_system, archived_at, report_stage_type_id) '
+                'SELECT :id, :now, :key, :name_en, :name_pt_br, '
+                '(SELECT COALESCE(MAX(sort_order), 0) + 1 '
+                'FROM interview_types), :is_system, :archived_at, s.id '
+                'FROM report_stage_types s '
+                "WHERE s.key IN (:stage, 'other') "
+                'AND (CAST(:created AS boolean) OR EXISTS ('
+                'SELECT 1 FROM timeline_events e '
+                'WHERE e.interview_type::text = :legacy)) '
+                'ORDER BY s.key = :stage DESC LIMIT 1 '
                 'ON CONFLICT (key) DO NOTHING'
             ),
             {
@@ -775,9 +793,13 @@ def _seed_interview_types(bind: sa.engine.Connection) -> None:
                 'key': key,
                 'name_en': name_en,
                 'name_pt_br': name_pt_br,
-                'order': order,
                 'is_system': is_system,
+                'archived_at': None if created or is_system else now,
                 'stage': stage,
+                'created': created,
+                # Its own parameter: Postgres types ``:key`` varchar above
+                # and would type it text here.
+                'legacy': key,
             },
         )
 
@@ -842,9 +864,10 @@ def _create_application_indexes(bind: sa.engine.Connection) -> None:
 def upgrade() -> None:
     bind = op.get_bind()
 
-    _adopt_tables(bind)
-    _seed_stage_types(bind)
-    _seed_interview_types(bind)
+    created = _adopt_tables(bind)
+    if 'report_stage_types' in created:
+        _seed_stage_types(bind)
+    _seed_interview_types(bind, created='interview_types' in created)
 
     _adopt_interview_type_key(bind)
     _adopt_column(bind, OCCURRED, sa.Boolean())

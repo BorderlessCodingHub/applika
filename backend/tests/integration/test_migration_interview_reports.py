@@ -28,6 +28,9 @@ What is asserted here:
   again;
 * the re-upgrade equals the first upgrade, and refills the key of the rows
   the previous image wrote or edited in between;
+* the re-upgrade seeds nothing into a re-adopted table: a seed row an admin
+  deleted stays deleted, an edited one stays edited; only a deleted
+  interview type the previous image wrote again comes back, archived;
 * nothing is missing after the upgrade, only renamed ``_old``;
 * nothing in ``app/`` maps or names the new objects yet (release B).
 
@@ -40,6 +43,7 @@ Every user, application and report here is invented.
 import asyncio
 import importlib.util
 import inspect
+import re
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from datetime import date, datetime, timezone
@@ -89,6 +93,7 @@ NEW_EVENT_COLUMNS = (KEY, OCCURRED)
 
 KEY_FK = 'fk_timeline_events_interview_type_key'
 KEY_CHECK = 'ck_timeline_events_interview_type_key'
+LEGACY_CHECK = 'ck_timeline_events_interview_type'
 KEY_UNIQUE = 'uq_timeline_events_one_initial_screening_key'
 LEGACY_UNIQUE = 'uq_timeline_events_one_initial_screening'
 SYNC_FUNCTION = 'timeline_events_interview_type_sync'
@@ -133,7 +138,8 @@ INTERVIEW_TYPE_SEEDS = [
     ('final', 'Final', 'Final', False, 'final'),
 ]
 # R-025: the six stage types plus Other (system, last), named and topped as
-# on the approved board ``AdminStages`` (English topics).
+# on the approved board ``AdminStages`` (English topics), with the
+# Portuguese topics this revision writes for the owner to review.
 STAGE_TYPE_SEEDS = [
     (
         'screening',
@@ -141,12 +147,12 @@ STAGE_TYPE_SEEDS = [
         'Triagem',
         False,
         [
-            'Background',
-            'Salary',
-            'Notice period',
-            'English',
-            'Remote work',
-            'Why us',
+            ('Background', 'Experiência'),
+            ('Salary', 'Salário'),
+            ('Notice period', 'Aviso prévio'),
+            ('English', 'Inglês'),
+            ('Remote work', 'Trabalho remoto'),
+            ('Why us', 'Por que a empresa'),
         ],
     ),
     (
@@ -155,12 +161,12 @@ STAGE_TYPE_SEEDS = [
         'Técnica',
         False,
         [
-            'System design',
-            'Algorithms',
-            'Live coding',
-            'SQL',
-            'APIs',
-            'Testing',
+            ('System design', 'Design de sistemas'),
+            ('Algorithms', 'Algoritmos'),
+            ('Live coding', 'Código ao vivo'),
+            ('SQL', 'SQL'),
+            ('APIs', 'APIs'),
+            ('Testing', 'Testes'),
         ],
     ),
     (
@@ -169,12 +175,12 @@ STAGE_TYPE_SEEDS = [
         'Cultural',
         False,
         [
-            'Values',
-            'Conflict',
-            'Teamwork',
-            'Feedback',
-            'Failure story',
-            'Ownership',
+            ('Values', 'Valores'),
+            ('Conflict', 'Conflitos'),
+            ('Teamwork', 'Trabalho em equipe'),
+            ('Feedback', 'Feedback'),
+            ('Failure story', 'História de fracasso'),
+            ('Ownership', 'Senso de dono'),
         ],
     ),
     (
@@ -183,12 +189,12 @@ STAGE_TYPE_SEEDS = [
         'Gestor',
         False,
         [
-            'Past projects',
-            'Team fit',
-            'Leadership',
-            'Career goals',
-            'Salary',
-            'Remote work',
+            ('Past projects', 'Projetos anteriores'),
+            ('Team fit', 'Encaixe no time'),
+            ('Leadership', 'Liderança'),
+            ('Career goals', 'Objetivos de carreira'),
+            ('Salary', 'Salário'),
+            ('Remote work', 'Trabalho remoto'),
         ],
     ),
     (
@@ -197,12 +203,12 @@ STAGE_TYPE_SEEDS = [
         'Desafio para casa',
         False,
         [
-            'Build an API',
-            'Frontend task',
-            'Data task',
-            'Code review',
-            'Time limit',
-            'Docs',
+            ('Build an API', 'Construir uma API'),
+            ('Frontend task', 'Tarefa de frontend'),
+            ('Data task', 'Tarefa de dados'),
+            ('Code review', 'Revisão de código'),
+            ('Time limit', 'Prazo'),
+            ('Docs', 'Documentação'),
         ],
     ),
     (
@@ -211,15 +217,25 @@ STAGE_TYPE_SEEDS = [
         'Final',
         False,
         [
-            'Founders',
-            'Vision',
-            'Salary',
-            'References',
-            'Start date',
-            'Q&A',
+            ('Founders', 'Fundadores'),
+            ('Vision', 'Visão'),
+            ('Salary', 'Salário'),
+            ('References', 'Referências'),
+            ('Start date', 'Data de início'),
+            ('Q&A', 'Perguntas e respostas'),
         ],
     ),
-    ('other', 'Other', 'Outro', True, ['Background', 'Salary', 'Q&A']),
+    (
+        'other',
+        'Other',
+        'Outro',
+        True,
+        [
+            ('Background', 'Experiência'),
+            ('Salary', 'Salário'),
+            ('Q&A', 'Perguntas e respostas'),
+        ],
+    ),
 ]
 FEATURE_SEEDS = {
     'interview_reports': 'Interview reports',
@@ -395,15 +411,49 @@ def _load_migration_module() -> ModuleType:
 # --------------------------------------------------------------------------
 
 
-def _columns(url: str) -> set[tuple[str, str]]:
+_COLUMN_TYPE_FIELDS = (
+    'data_type',
+    'udt_name',
+    'character_maximum_length',
+    'numeric_precision',
+    'numeric_scale',
+    'is_nullable',
+    'column_default',
+)
+
+
+def _column_types(url: str) -> dict[tuple[str, str], dict[str, Any]]:
+    """(table, column) -> type, length, precision, nullability, default."""
     return {
-        (row['table_name'], row['column_name'])
+        (row['table_name'], row['column_name']): {
+            field: row[field] for field in _COLUMN_TYPE_FIELDS
+        }
         for row in _query(
             url,
-            'SELECT table_name, column_name FROM information_schema.columns '
-            "WHERE table_schema = 'public'",
+            'SELECT table_name, column_name, '
+            f'{", ".join(_COLUMN_TYPE_FIELDS)} '
+            "FROM information_schema.columns WHERE table_schema = 'public'",
         )
     }
+
+
+def _nullable(
+    data_type: str, udt_name: str, length: int | None = None
+) -> dict[str, Any]:
+    """A nullable column without a default, as ``_column_types`` reads it."""
+    return {
+        'data_type': data_type,
+        'udt_name': udt_name,
+        'character_maximum_length': length,
+        'numeric_precision': None,
+        'numeric_scale': None,
+        'is_nullable': 'YES',
+        'column_default': None,
+    }
+
+
+KEY_COLUMN_TYPE = _nullable('character varying', 'varchar', 40)
+OCCURRED_COLUMN_TYPE = _nullable('boolean', 'bool')
 
 
 def _tables(url: str) -> set[str]:
@@ -531,7 +581,7 @@ def _new_table_rows(url: str, suffix: str = '') -> dict[str, Any]:
 def _schema(url: str) -> tuple[Any, ...]:
     return (
         _tables(url),
-        _columns(url),
+        _column_types(url),
         _constraints(url),
         _index_defs(url),
         _triggers(url),
@@ -579,6 +629,22 @@ _KEY_INSERT_EVENT = (
     "VALUES (:id, :application_id, :user_id, 'interview', :key, "
     ':event_date, :occurred, :created_at)'
 )
+
+# Both columns in one statement, as neither image writes them; with the
+# trigger off they can disagree, so each constraint is seen on its own.
+_BOTH_INSERT_EVENT = (
+    'INSERT INTO timeline_events '
+    '(id, application_id, user_id, event_type, interview_type, '
+    'interview_type_key, event_date, salary_amount, salary_currency, '
+    'salary_period, denied_reason, created_at, updated_at) '
+    'VALUES (:id, :application_id, :user_id, '
+    'CAST(:event_type AS event_type), '
+    'CAST(:interview_type AS interview_type), :key, :event_date, '
+    ':salary_amount, CAST(:salary_currency AS currency), '
+    'CAST(:salary_period AS salaryperiod), '
+    'CAST(:denied_reason AS denied_reason), :created_at, :updated_at)'
+)
+DISABLE_SYNC = (f'ALTER TABLE {EVENTS} DISABLE TRIGGER {SYNC_TRIGGER}',)
 
 _INSERT_INTERVIEW_TYPE = (
     'INSERT INTO interview_types '
@@ -634,6 +700,26 @@ def _key_event(event_id: int, key: str | None, **over: Any) -> dict:
     }
     params.update(over)
     return params
+
+
+def _both_event(
+    event_id: int,
+    legacy: str | None,
+    key: str | None,
+    event_type: str = 'interview',
+    **over: Any,
+) -> dict:
+    """Parameters of ``_BOTH_INSERT_EVENT``, on APP_B unless told."""
+    return _event_params(
+        event_id,
+        event_type,
+        **{
+            'application_id': APP_B,
+            'interview_type': legacy,
+            'key': key,
+            **over,
+        },
+    )
 
 
 def _report(**over: Any) -> dict[str, Any]:
@@ -853,11 +939,22 @@ def test_nothing_in_app_maps_or_names_the_new_objects() -> None:
         f'{OCCURRED}_old',
     })
 
-    names = (*NEW_TABLES, KEY, *FEATURE_SEEDS, SYNC_FUNCTION)
+    names = (
+        *NEW_TABLES,
+        KEY,
+        *FEATURE_SEEDS,
+        SYNC_FUNCTION,
+        SYNC_TRIGGER,
+        *APPLICATION_INDEXES,
+    )
+    # ``occurred`` is also an English word: matched whole (``.occurred``,
+    # ``'occurred'``, ``occurred_old``), never inside another word.
+    occurred = re.compile(rf'\b{OCCURRED}(?:_old)?\b')
     for path in _APP_ROOT.rglob('*.py'):
         source = path.read_text()
         for name in names:
             assert name not in source, (str(path), name)
+        assert occurred.search(source) is None, (str(path), OCCURRED)
 
 
 # --------------------------------------------------------------------------
@@ -868,7 +965,8 @@ def test_nothing_in_app_maps_or_names_the_new_objects() -> None:
 def test_round_trip_upgrade_downgrade_upgrade(migration_db: str) -> None:
     _at_parent(migration_db)
     parent_tables = _tables(migration_db)
-    parent_columns = _columns(migration_db)
+    parent_types = _column_types(migration_db)
+    parent_columns = set(parent_types)
     parent_constraints = _constraints(migration_db)
     parent_indexes = _index_defs(migration_db)
     parent_triggers = _triggers(migration_db)
@@ -883,14 +981,22 @@ def test_round_trip_upgrade_downgrade_upgrade(migration_db: str) -> None:
 
     assert _version(migration_db) == REVISION
     assert _tables(migration_db) == parent_tables | set(NEW_TABLES)
-    first_columns = _columns(migration_db)
-    # Nothing that existed is missing; the events gain two columns.
-    assert parent_columns <= first_columns
+    first_types = _column_types(migration_db)
+    first_columns = set(first_types)
+    # Nothing that existed is missing or changed; the events gain two
+    # nullable columns without a default.
+    assert {
+        column: column_type
+        for column, column_type in first_types.items()
+        if column in parent_columns
+    } == parent_types
     assert {
         (table, column)
         for table, column in first_columns - parent_columns
         if table not in NEW_TABLES
     } == {(EVENTS, KEY), (EVENTS, OCCURRED)}
+    assert first_types[EVENTS, KEY] == KEY_COLUMN_TYPE
+    assert first_types[EVENTS, OCCURRED] == OCCURRED_COLUMN_TYPE
     # Every event keeps every value it had; an interview's key is its
     # legacy type, an offer and a denial carry none; nobody was asked yet.
     events = _events(migration_db)
@@ -949,15 +1055,18 @@ def test_round_trip_upgrade_downgrade_upgrade(migration_db: str) -> None:
     assert _version(migration_db) == PARENT_REVISION
     old_tables = {f'{table}_old' for table in NEW_TABLES}
     assert _tables(migration_db) == parent_tables | old_tables
-    assert _columns(migration_db) == (
-        parent_columns
-        | {
-            (f'{table}_old', column)
-            for table, column in first_columns
+    # The parent's columns as they were; every new column, as _old, as it
+    # was after the upgrade.
+    assert _column_types(migration_db) == {
+        **parent_types,
+        **{
+            (f'{table}_old', column): column_type
+            for (table, column), column_type in first_types.items()
             if table in NEW_TABLES
-        }
-        | {(EVENTS, f'{KEY}_old'), (EVENTS, f'{OCCURRED}_old')}
-    )
+        },
+        (EVENTS, f'{KEY}_old'): KEY_COLUMN_TYPE,
+        (EVENTS, f'{OCCURRED}_old'): OCCURRED_COLUMN_TYPE,
+    }
     assert _new_table_rows(migration_db, '_old') == first_rows
     # The legacy column is intact; the key stays beside it as _old.
     down_events = _events(migration_db)
@@ -1073,13 +1182,13 @@ def test_the_seeds_hold_todays_types_names_and_stages(
         'JOIN report_stage_types s ON s.id = t.report_stage_type_id '
         'ORDER BY s.sort_order, t.sort_order',
     )
-    by_stage: dict[str, list[str]] = {}
+    by_stage: dict[str, list[tuple[str, str]]] = {}
     for row in topics:
-        by_stage.setdefault(row['key'], []).append(row['label_en'])
-        assert 0 < len(row['label_pt_br']) <= 40
-        assert len(row['label_en']) <= 40
+        by_stage.setdefault(row['key'], []).append((
+            row['label_en'],
+            row['label_pt_br'],
+        ))
     assert by_stage == {seed[0]: seed[4] for seed in STAGE_TYPE_SEEDS}
-    assert all(len(labels) <= 12 for labels in by_stage.values())
 
     interview_types = _query(
         migration_db,
@@ -1261,6 +1370,23 @@ def test_a_key_only_insert_fills_the_legacy_column(migration_db: str) -> None:
     )
 
 
+def _set_types(
+    url: str, event_id: int, assignments: str
+) -> tuple[str | None, str | None]:
+    """Update one event; return its (key, legacy type) afterwards."""
+    _apply(
+        url,
+        [
+            (
+                f'UPDATE timeline_events SET {assignments} WHERE id = :id',
+                {'id': event_id},
+            )
+        ],
+    )
+    row = _event(url, event_id)
+    return row[KEY], row['interview_type']
+
+
 def test_both_columns_written_at_once_the_key_wins(migration_db: str) -> None:
     _upgraded(migration_db)
 
@@ -1268,24 +1394,31 @@ def test_both_columns_written_at_once_the_key_wins(migration_db: str) -> None:
         migration_db,
         [
             (
-                'INSERT INTO timeline_events '
-                '(id, application_id, user_id, event_type, interview_type, '
-                'interview_type_key, event_date, created_at) '
-                "VALUES (:id, :app, :user, 'interview', "
-                "'technical'::interview_type, 'cultural', :day, :now)",
-                {
-                    'id': NEW_EVENT_ID,
-                    'app': APP_B,
-                    'user': USER_A,
-                    'day': date(2026, 11, 22),
-                    'now': CREATED,
-                },
+                _BOTH_INSERT_EVENT,
+                _both_event(NEW_EVENT_ID, 'technical', 'cultural'),
             )
         ],
     )
-
     row = _event(migration_db, NEW_EVENT_ID)
     assert (row[KEY], row['interview_type']) == ('cultural', 'cultural')
+
+    # An update that sets both to different values: the key wins again.
+    assert _set_types(
+        migration_db,
+        NEW_EVENT_ID,
+        "interview_type = 'final'::interview_type, "
+        "interview_type_key = 'hiring_manager'",
+    ) == ('hiring_manager', 'hiring_manager')
+    # The legacy column alone: the key follows.
+    assert _set_types(
+        migration_db,
+        NEW_EVENT_ID,
+        "interview_type = 'technical'::interview_type",
+    ) == ('technical', 'technical')
+    # The key alone: the legacy column follows.
+    assert _set_types(
+        migration_db, NEW_EVENT_ID, "interview_type_key = 'take_home'"
+    ) == ('take_home', 'take_home')
 
 
 def test_an_unknown_key_is_refused(migration_db: str) -> None:
@@ -1298,14 +1431,54 @@ def test_an_unknown_key_is_refused(migration_db: str) -> None:
     assert KEY_FK in error
 
 
-def test_an_interview_without_a_type_is_refused(migration_db: str) -> None:
+def test_the_key_check_refuses_on_its_own(migration_db: str) -> None:
+    """An interview needs a key, an offer or a denial takes none."""
     _upgraded(migration_db)
+    before = _events(migration_db)
 
+    # The trigger on: a key-only interview without a key is refused;
+    # Postgres names whichever of the two CHECKs it tries first.
     error = _refused(
         migration_db, _KEY_INSERT_EVENT, _key_event(NEW_EVENT_ID, None)
     )
+    assert f'"{LEGACY_CHECK}"' in error or f'"{KEY_CHECK}"' in error
 
-    assert KEY_CHECK in error or 'ck_timeline_events_interview_type' in error
+    # The trigger off and the legacy column right: only the key CHECK is
+    # broken, and it refuses.
+    interview = _refused(
+        migration_db,
+        _BOTH_INSERT_EVENT,
+        _both_event(NEW_EVENT_ID, 'technical', None),
+        DISABLE_SYNC,
+    )
+    offer = _refused(
+        migration_db,
+        _BOTH_INSERT_EVENT,
+        _both_event(
+            NEW_EVENT_ID,
+            None,
+            'technical',
+            'offer',
+            salary_amount=Decimal('5000.00'),
+            salary_currency='USD',
+            salary_period='MONTHLY',
+        ),
+        DISABLE_SYNC,
+    )
+    for refused in (interview, offer):
+        assert f'"{KEY_CHECK}"' in refused
+
+    assert _events(migration_db) == before
+
+
+def _sync_trigger_state(url: str) -> str:
+    """``O``: fires on origin and local sessions; ``D``: disabled."""
+    return _query(
+        url,
+        'SELECT tgenabled::text AS state FROM pg_trigger '
+        f"WHERE tgname = :name AND tgrelid = '{EVENTS}'::regclass",
+        {'name': SYNC_TRIGGER},
+    )[0]['state']
 
 
 def test_a_second_initial_screening_is_refused_by_both_indexes(
@@ -1327,45 +1500,38 @@ def test_a_second_initial_screening_is_refused_by_both_indexes(
         _key_event(NEW_EVENT_ID, 'initial_screening', application_id=APP_A),
     )
     for error in (old_shape, key_only):
-        assert LEGACY_UNIQUE in error or KEY_UNIQUE in error
+        assert f'"{LEGACY_UNIQUE}"' in error or f'"{KEY_UNIQUE}"' in error
 
     # Each index on its own, the trigger off so the two columns disagree.
-    disable = (f'ALTER TABLE {EVENTS} DISABLE TRIGGER {SYNC_TRIGGER}',)
-    both = (
-        'INSERT INTO timeline_events '
-        '(id, application_id, user_id, event_type, interview_type, '
-        'interview_type_key, event_date, created_at) '
-        "VALUES (:id, :app, :user, 'interview', "
-        'CAST(:legacy AS interview_type), :key, :day, :now)'
-    )
-    params = {
-        'id': NEW_EVENT_ID,
-        'app': APP_A,
-        'user': USER_A,
-        'day': date(2026, 11, 23),
-        'now': CREATED,
-    }
     legacy_error = _refused(
         migration_db,
-        both,
-        {**params, 'legacy': 'initial_screening', 'key': 'technical'},
-        disable,
+        _BOTH_INSERT_EVENT,
+        _both_event(
+            NEW_EVENT_ID, 'initial_screening', 'technical', application_id=APP_A
+        ),
+        DISABLE_SYNC,
     )
     assert f'"{LEGACY_UNIQUE}"' in legacy_error
     key_error = _refused(
         migration_db,
-        both,
-        {**params, 'legacy': 'technical', 'key': 'initial_screening'},
-        disable,
+        _BOTH_INSERT_EVENT,
+        _both_event(
+            NEW_EVENT_ID, 'technical', 'initial_screening', application_id=APP_A
+        ),
+        DISABLE_SYNC,
     )
     assert f'"{KEY_UNIQUE}"' in key_error
 
+    # The refused transactions took the DISABLE with them.
     assert _events(migration_db) == before
-    assert (EVENTS, SYNC_TRIGGER) in _triggers(migration_db)
-    # Another application takes its own initial screening.
+    assert _sync_trigger_state(migration_db) == 'O'
+    # Another application takes its own initial screening, synced.
     _apply(
         migration_db,
         [(_KEY_INSERT_EVENT, _key_event(NEW_EVENT_ID, 'initial_screening'))],
+    )
+    assert _event(migration_db, NEW_EVENT_ID)['interview_type'] == (
+        'initial_screening'
     )
 
 
@@ -1425,6 +1591,127 @@ def test_the_previous_image_writes_after_the_downgrade_and_the_re_upgrade_refill
     for row in events.values():
         if row['interview_type'] is not None and row[KEY] != 'case_study':
             assert row[KEY] == row['interview_type']
+
+
+def _delete_take_home(url: str, *, stage_type: bool) -> None:
+    """What an admin does in release B: the take-home interview type goes
+    once its only event is gone and, when asked, the take-home stage type
+    with its topics."""
+    statements: list[tuple[str, dict[str, Any]]] = [
+        (
+            'DELETE FROM timeline_events WHERE id = :id',
+            {'id': INTERVIEW_IDS['take_home']},
+        ),
+        ("DELETE FROM interview_types WHERE key = 'take_home'", {}),
+    ]
+    if stage_type:
+        statements += [
+            (
+                'DELETE FROM report_stage_topics WHERE report_stage_type_id '
+                '= (SELECT id FROM report_stage_types '
+                "WHERE key = 'take_home')",
+                {},
+            ),
+            ("DELETE FROM report_stage_types WHERE key = 'take_home'", {}),
+        ]
+    _apply(url, statements)
+
+
+def _keys(url: str, table: str) -> list[str]:
+    return [
+        row['key']
+        for row in _query(url, f'SELECT key FROM {table} ORDER BY sort_order')
+    ]
+
+
+def test_a_re_upgrade_keeps_the_seed_rows_an_admin_deleted_or_edited(
+    migration_db: str,
+) -> None:
+    """Rollback and roll-forward: no seed row comes back, none is reset."""
+    _upgraded(migration_db)
+    _delete_take_home(migration_db, stage_type=True)
+    _apply(
+        migration_db,
+        [
+            (
+                "UPDATE report_stage_types SET name_en = 'Tech round' "
+                "WHERE key = 'technical'",
+                {},
+            ),
+            (
+                "UPDATE interview_types SET name_en = 'Culture fit' "
+                "WHERE key = 'cultural'",
+                {},
+            ),
+        ],
+    )
+    kept = _new_table_rows(migration_db)
+    assert len(kept['report_stage_topics']) == sum(
+        len(seed[4]) for seed in STAGE_TYPE_SEEDS if seed[0] != 'take_home'
+    )
+
+    _downgrade(migration_db, PARENT_REVISION)
+    _upgrade(migration_db, REVISION)
+
+    assert _new_table_rows(migration_db) == kept
+    assert 'take_home' not in _keys(migration_db, 'interview_types')
+    assert 'take_home' not in _keys(migration_db, 'report_stage_types')
+
+
+@pytest.mark.parametrize(
+    ('stage_type_deleted', 'prefilled'),
+    [(False, 'take_home'), (True, 'other')],
+    ids=['stage-type-kept', 'stage-type-deleted'],
+)
+def test_a_deleted_interview_type_the_previous_image_writes_comes_back_archived(  # noqa: E501
+    migration_db: str, stage_type_deleted: bool, prefilled: str
+) -> None:
+    """The previous image offers every legacy type. An event it writes with
+    one an admin had deleted needs that key on the re-upgrade, so that type
+    alone comes back: archived, last, with its seeded names."""
+    _upgraded(migration_db)
+    _delete_take_home(migration_db, stage_type=stage_type_deleted)
+    interview_types = _rows(migration_db, 'interview_types')
+    stage_types = _rows(migration_db, 'report_stage_types')
+    _downgrade(migration_db, PARENT_REVISION)
+    _apply(
+        migration_db,
+        [
+            (
+                _PARENT_INSERT_EVENT,
+                _interview(NEW_EVENT_ID, 'take_home', application_id=APP_B),
+            )
+        ],
+    )
+
+    _upgrade(migration_db, REVISION)
+
+    event = _event(migration_db, NEW_EVENT_ID)
+    assert (event[KEY], event['interview_type']) == ('take_home', 'take_home')
+    restored = _query(
+        migration_db,
+        'SELECT i.name_en, i.name_pt_br, i.is_system, i.archived_at, '
+        'i.sort_order, s.key AS stage FROM interview_types i '
+        'JOIN report_stage_types s ON s.id = i.report_stage_type_id '
+        "WHERE i.key = 'take_home'",
+    )
+    assert len(restored) == 1
+    row = restored[0]
+    assert (
+        row['name_en'],
+        row['name_pt_br'],
+        row['is_system'],
+        row['stage'],
+    ) == ('Take-home', 'Desafio para casa', False, prefilled)
+    assert row['archived_at'] is not None
+    assert row['sort_order'] > max(r['sort_order'] for r in interview_types)
+    # Nothing else came back or changed.
+    assert [
+        r
+        for r in _rows(migration_db, 'interview_types')
+        if r['key'] != 'take_home'
+    ] == interview_types
+    assert _rows(migration_db, 'report_stage_types') == stage_types
 
 
 # --------------------------------------------------------------------------
