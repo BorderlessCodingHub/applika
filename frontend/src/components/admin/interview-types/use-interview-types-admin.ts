@@ -74,33 +74,38 @@ export function useInterviewTypesAdmin() {
     return stage ? name(stage) : key;
   };
 
-  /** The stage select on a row: saves at once and says what changed. */
+  /**
+   * The stage select on a row: saves at once and says what changed. Each
+   * remap settles on its own promise: TanStack Query runs `mutate`'s
+   * callbacks for the latest call only, so a second row remapped before
+   * the first settles would leave the first one pending and unsaid.
+   */
   const remap = (row: AdminInterviewType, stageKey: string) => {
     if (stageKey === row.report_stage_type) return;
     setPendingStage((map) => ({ ...map, [row.key]: stageKey }));
-    typeAction.mutate(
-      {
+    typeAction
+      .mutateAsync({
         kind: "update",
         key: row.key,
         data: { report_stage_type: stageKey },
-      },
-      {
-        onSuccess: () =>
+      })
+      .then(
+        () =>
           done(
             t("types.remapped", {
               name: name(row),
               stage: stageName(stageKey),
             }),
           ),
-        onError: refused,
-        onSettled: () =>
-          setPendingStage((map) => {
-            const next = { ...map };
-            delete next[row.key];
-            return next;
-          }),
-      },
-    );
+        refused,
+      )
+      .finally(() =>
+        setPendingStage((map) => {
+          const next = { ...map };
+          delete next[row.key];
+          return next;
+        }),
+      );
   };
 
   const moveType = (index: number, delta: number) => {

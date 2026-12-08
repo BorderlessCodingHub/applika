@@ -218,7 +218,14 @@ export function StageTypeForm({
             {topics.fields.map((field, index) => {
               const n = index + 1;
               const topicErrors = errors.topics?.[index];
-              const errorId = `${ids}-topic-${index}-e`;
+              // One message per label, said once when both say the same.
+              const enError = topicErrors?.label_en?.message;
+              const ptError = topicErrors?.label_pt_br?.message;
+              const ptOwn = ptError !== undefined && ptError !== enError;
+              const enErrorId = `${ids}-topic-${index}-en-e`;
+              const ptErrorId = ptOwn
+                ? `${ids}-topic-${index}-pt-e`
+                : enErrorId;
               return (
                 <li
                   key={field.id}
@@ -234,9 +241,9 @@ export function StageTypeForm({
                     maxLength={MAX_LABEL}
                     aria-label={t("stageEdit.topicEn", { n })}
                     placeholder={t("stageEdit.topicEnPlaceholder")}
-                    aria-invalid={topicErrors?.label_en ? true : undefined}
+                    aria-invalid={enError !== undefined || undefined}
                     aria-describedby={
-                      topicErrors?.label_en ? errorId : undefined
+                      enError !== undefined ? enErrorId : undefined
                     }
                     {...form.register(`topics.${index}.label_en`)}
                   />
@@ -246,9 +253,9 @@ export function StageTypeForm({
                     lang="pt-BR"
                     aria-label={t("stageEdit.topicPt", { n })}
                     placeholder={t("stageEdit.topicPtPlaceholder")}
-                    aria-invalid={topicErrors?.label_pt_br ? true : undefined}
+                    aria-invalid={ptError !== undefined || undefined}
                     aria-describedby={
-                      topicErrors?.label_pt_br ? errorId : undefined
+                      ptError !== undefined ? ptErrorId : undefined
                     }
                     {...form.register(`topics.${index}.label_pt_br`)}
                   />
@@ -264,10 +271,14 @@ export function StageTypeForm({
                   >
                     <X size={16} strokeWidth={2.5} aria-hidden="true" />
                   </button>
-                  {topicErrors?.label_en || topicErrors?.label_pt_br ? (
-                    <p id={errorId} className={cn(error, "col-span-3")}>
-                      {(topicErrors.label_en ?? topicErrors.label_pt_br)
-                        ?.message ?? ""}
+                  {enError !== undefined ? (
+                    <p id={enErrorId} className={cn(error, "col-span-3")}>
+                      {enError}
+                    </p>
+                  ) : null}
+                  {ptOwn ? (
+                    <p id={ptErrorId} className={cn(error, "col-span-3")}>
+                      {ptError}
                     </p>
                   ) : null}
                 </li>
