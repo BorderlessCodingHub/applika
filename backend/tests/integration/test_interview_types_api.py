@@ -153,7 +153,7 @@ async def test_an_admin_created_type_is_accepted_on_the_timeline(
     assert response.json()['interview_type'] == 'pair_programming'
 
 
-@pytest.mark.parametrize('key', ['phone', 'Technical', '', 'x' * 41])
+@pytest.mark.parametrize('key', ['phone', 'Technical', 'x' * 40])
 async def test_an_unknown_key_is_evt_1014(
     async_client: AsyncClient, db_session: AsyncSession, key: str
 ):
@@ -168,6 +168,24 @@ async def test_an_unknown_key_is_evt_1014(
     body = response.json()
     assert body['code'] == 'EVT-1014'
     assert body['params'] == {'key': key}
+
+
+@pytest.mark.parametrize('key', ['', 'x' * 41])
+async def test_a_key_outside_1_to_40_characters_is_gen_1003(
+    async_client: AsyncClient, db_session: AsyncSession, key: str
+):
+    """The key is bounded as its column is (``String(40)``): an empty or
+    longer one never reaches the lookup."""
+    await ts.seed_open_application(db_session)
+
+    response = await async_client.post(
+        BASE, json=_interview(interview_type=key)
+    )
+
+    assert response.status_code == 422
+    assert response.json()['code'] == 'GEN-1003'
+    listed = await async_client.get(BASE)
+    assert listed.json() == []
 
 
 async def test_a_newly_chosen_archived_key_is_evt_1014(

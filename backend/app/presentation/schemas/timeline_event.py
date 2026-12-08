@@ -16,8 +16,9 @@ The write body is validated in cross-field passes (``model_validator``, mode
   salary). ``annual`` from an installed CLI is accepted as ``annually``.
 * **Interview type** (applika, R-002/R-003): only on an ``interview``, where
   it defaults to ``unknown``; on any other type it is refused. It is the
-  managed key of an ``interview_types`` row (ADR-0029), a plain string with
-  no OpenAPI enum: the use case refuses an unknown or archived key with 422
+  managed key of an ``interview_types`` row (ADR-0029), a string of 1 to
+  40 characters with no OpenAPI enum (a longer or empty one is 422
+  GEN-1003): the use case refuses an unknown or archived key with 422
   EVT-1014, and keeps the archived key an edited event already holds.
 * **Denied reason** (R-033..R-036, the same pattern): only on a
   ``denied`` event, where it defaults to ``unknown``; on any other type it
@@ -57,6 +58,7 @@ from app.core.enums import (
 )
 from app.lib.types import SnowflakeID
 from app.presentation.schemas import BaseSchema
+from app.presentation.schemas.interview_type import TypeKey
 
 MAX_TIMEZONE = 100
 MAX_OBSERVATION = 5000
@@ -66,7 +68,7 @@ class _TimelineEventWrite(BaseSchema):
     """The full write body of a timeline event (create and replace)."""
 
     event_type: EventType
-    interview_type: str | None = None
+    interview_type: TypeKey | None = None
     denied_reason: DeniedReason | None = None
     event_date: date
     start_time: time | None = None
