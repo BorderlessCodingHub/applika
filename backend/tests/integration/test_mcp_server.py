@@ -2553,8 +2553,9 @@ async def test_a_failed_read_after_the_write_never_fails_the_write(
     interview_reports_beta,
     monkeypatch,
 ):
-    """The event is stored by then: the answer says so, with no pending
-    list, rather than an error an AI app would retry."""
+    """The event is stored by then: the answer says so, rather than an
+    error an AI app would retry, and says the stages still due could not
+    be read (``pending_reports: null``) and to call ``list_timeline``."""
 
     async def broken(ctx, application_id):
         raise RuntimeError('read failed')
@@ -2573,9 +2574,12 @@ async def test_a_failed_read_after_the_write_never_fails_the_write(
             'occurred': True,
         },
     )
-    body = _ok(answer)
-    assert body['pending_reports'] == []
-    assert 'applika.dev/reports' not in (answer.get('_meta') or {})
+    body = _ok_nudged(answer)
+    assert body['pending_reports'] is None
+    _validates_output('add_timeline_event', answer)
+    nudge = answer['_meta']['applika.dev/reports']
+    assert nudge.startswith('The stages still waiting for a report could')
+    assert 'Call list_timeline' in nudge
     events = await _rows(
         async_engine,
         TimelineEventModel,
