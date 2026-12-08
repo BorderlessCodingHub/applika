@@ -47,9 +47,9 @@ revision ``e3abe9dc93d4_init_db`` bulk-inserts them, so ``alembic upgrade
 head`` already provides them.
 
 Every run also puts the beta features back in a known state (ADR-0018):
-``jobs`` and ``cvs`` in ``beta`` with ``released_at`` NULL, ``e2e-user`` on
-their beta lists, ``e2e-discord`` off them, and every opt-out of
-``e2e-admin`` gone.
+``jobs``, ``cvs``, ``interview_reports`` and ``platform_insights`` in
+``beta`` with ``released_at`` NULL, ``e2e-user`` on their beta lists,
+``e2e-discord`` off them, and every opt-out of ``e2e-admin`` gone.
 
 Prints exactly one JSON line to stdout::
 
@@ -243,14 +243,16 @@ BETA_FEATURE_REVISIONS: tuple[tuple[FeatureKey, str], ...] = (
     # ADR-0029: e2e-user is asked for stage reports on every update, so
     # the timeline, agenda, phone and CV specs answer those prompts.
     (FeatureKey.INTERVIEW_REPORTS, '8064c71d218a'),
+    # ADR-0029: e2e-user sees the Job platforms card and page.
+    (FeatureKey.PLATFORM_INSIGHTS, '8064c71d218a'),
 )
 
 
 async def reset_beta_features(
     user: Identity, admin: Identity, discord_user: Identity
 ) -> None:
-    """Put ``jobs``, ``cvs`` and ``interview_reports`` back in ``beta``
-    (``released_at`` NULL),
+    """Put ``jobs``, ``cvs``, ``interview_reports`` and
+    ``platform_insights`` back in ``beta`` (``released_at`` NULL),
     enrol ``e2e-user`` (added by ``e2e-admin``), take ``e2e-discord`` off
     each list and clear every opt-out of ``e2e-admin`` - the same state on
     every run (ADR-0018). Every row is looked up before anything is

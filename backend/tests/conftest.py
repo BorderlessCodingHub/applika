@@ -43,6 +43,7 @@ from tests.features_seed import (
     seed_cvs_feature,
     seed_interview_reports_feature,
     seed_jobs_feature,
+    seed_platform_insights_feature,
 )
 from tests.fixtures.borderless.fake_oidc import FakeBorderless, load_config
 from tests.interview_types_seed import (
@@ -388,6 +389,17 @@ async def interview_reports_beta(db_session) -> int:
     ``async_client`` user on its beta list. ``admin_client`` has it as an
     admin once the row exists. Returns the feature id."""
     feature_id = await seed_interview_reports_feature(db_session)
+    await enrol(db_session, base_data()['user'].id, feature_id)
+    return feature_id
+
+
+@pytest_asyncio.fixture
+async def platform_insights_beta(db_session) -> int:
+    """ADR-0029: the ``platform_insights`` feature row as revision
+    ``8064c71d218a`` seeds it (``create_all`` has no seed rows), with the
+    ``async_client`` user on its beta list. ``admin_client`` has it as an
+    admin once the row exists. Returns the feature id."""
+    feature_id = await seed_platform_insights_feature(db_session)
     await enrol(db_session, base_data()['user'].id, feature_id)
     return feature_id
 

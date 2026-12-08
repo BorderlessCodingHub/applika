@@ -167,6 +167,9 @@ from app.domain.repositories.job_repository import JobRepository
 from app.domain.repositories.job_source_repository import (
     JobSourceRepository,
 )
+from app.domain.repositories.platform_insight_repository import (
+    PlatformInsightRepository,
+)
 from app.domain.repositories.platform_repository import PlatformRepository
 from app.domain.repositories.quinzenal_report_repository import (
     QuinzenalReportRepository,
@@ -327,6 +330,15 @@ def get_stage_report_repository(session: DbSession):
 
 StageReportRepositoryDp = Annotated[
     StageReportRepository, Depends(get_stage_report_repository)
+]
+
+
+def get_platform_insight_repository(session: DbSession):
+    return PlatformInsightRepository(session)
+
+
+PlatformInsightRepositoryDp = Annotated[
+    PlatformInsightRepository, Depends(get_platform_insight_repository)
 ]
 
 CompanyRepositoryDp = Annotated[
