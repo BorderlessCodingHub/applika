@@ -9,7 +9,8 @@ import {
 /**
  * The key a new interview type or report stage type gets (ADR-0029, R-024):
  * the sheet previews what the API makes (`type_key` in
- * `backend/app/application/use_cases/interview_types/rules.py`).
+ * `backend/app/application/use_cases/interview_types/rules.py`); the API's
+ * key is the one stored.
  */
 describe("typeKeyOf", () => {
   it("lower-cases, drops accents and joins the rest with one _", () => {
@@ -23,6 +24,13 @@ describe("typeKeyOf", () => {
     // class, so the backend drops them and keeps the word whole.
     expect(typeKeyOf("Ca᪰fe")).toBe("cafe");
     expect(typeKeyOf("Ve⃗ctor round")).toBe("vector_round");
+  });
+
+  it("also drops a mark of combining class 0, which the backend makes _", () => {
+    // U+20DD (combining enclosing circle) is a mark with class 0: the
+    // preview drops it ("ab"); the API stores "a_b". The preview is only a
+    // preview: the list shows the stored key.
+    expect(typeKeyOf("a\u20DDb")).toBe("ab");
   });
 
   it("stops at 40 characters, never on a trailing _", () => {

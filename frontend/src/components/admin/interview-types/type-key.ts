@@ -1,9 +1,13 @@
 /**
- * The key of a new interview type or report stage type (ADR-0029): its
- * English name lower-cased, accents dropped (every combining mark after
- * NFD, as the backend's `unicodedata.combining`), every run of other
- * characters one `_`, at most 40 characters. The API makes the same key
- * (`type_key` in the backend); the sheet only previews it.
+ * The preview of a new interview type's or report stage type's key
+ * (ADR-0029): its English name lower-cased, every Unicode mark dropped
+ * after NFD (`\p{M}`), every run of other characters one `_`, at most 40
+ * characters. The key stored is the one the API makes (`type_key` in the
+ * backend), which drops only the marks with a combining class
+ * (`unicodedata.combining`): the two agree on accents and on every mark
+ * with a combining class, but a mark of class 0 (an enclosing one such as
+ * U+20DD) is dropped here and becomes `_` there. The sheet only previews
+ * the key; the list shows the stored one once it is created.
  */
 export const MAX_TYPE_KEY = 40;
 
