@@ -258,8 +258,41 @@ describe("the next interview", () => {
 describe("stage words", () => {
   it("titles a stage as the boards do", () => {
     expect(stageTitle("interview", "technical")).toBe("Technical interview");
+    expect(stageTitle("interview", "initial_screening")).toBe(
+      "Initial screening interview",
+    );
     expect(stageTitle("interview", null)).toBe("Interview");
+    expect(stageTitle("interview", "unknown")).toBe("Interview");
     expect(stageTitle("offer")).toBe("Offer");
+  });
+
+  it("titles a renamed seed by its new name (R-026: a rename reaches every surface)", () => {
+    setInterviewTypeCatalog(
+      SEED_INTERVIEW_TYPE_ROWS.map((row) =>
+        row.key === "technical"
+          ? { ...row, name_en: "Tech round", name_pt_br: "Rodada técnica" }
+          : row,
+      ),
+    );
+
+    expect(stageTitle("interview", "technical")).toBe("Tech round interview");
+    setTranslatorLocale("pt-BR", ptBR);
+    expect(stageTitle("interview", "technical")).toBe(
+      "Entrevista: Rodada técnica",
+    );
+  });
+
+  it("keeps a seed's title from the message files until the first answer lands", () => {
+    setInterviewTypeCatalog([]);
+
+    expect(stageTitle("interview", "technical")).toBe("Technical interview");
+    expect(stageTitle("interview", "initial_screening")).toBe(
+      "Initial screening",
+    );
+    setTranslatorLocale("pt-BR", ptBR);
+    expect(stageTitle("interview", "hiring_manager")).toBe(
+      "Entrevista com o gestor",
+    );
   });
 
   it("puts the interview type on the Agenda pill, else the event type", () => {
@@ -284,15 +317,16 @@ describe("stage words", () => {
       },
     ]);
     expect(stageTitle("interview", "pair_programming")).toBe(
-      "Pair programming",
+      "Pair programming interview",
     );
     expect(stagePill("interview", "pair_programming")).toBe("Pair programming");
     setTranslatorLocale("pt-BR", ptBR);
     expect(stageTitle("interview", "pair_programming")).toBe(
-      "Programação em par",
+      "Entrevista: Programação em par",
     );
-    expect(stageTitle("interview", "technical")).toBe("Entrevista técnica");
-    // A key with no row reads as itself.
-    expect(stageTitle("interview", "gone_type")).toBe("gone_type");
+    expect(stageTitle("interview", "technical")).toBe("Entrevista: Técnica");
+    expect(stageTitle("interview", null)).toBe("Entrevista");
+    // A key with no row is named by the key itself.
+    expect(stageTitle("interview", "gone_type")).toBe("Entrevista: gone_type");
   });
 });

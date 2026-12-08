@@ -9,7 +9,10 @@ import {
   type TimelineEventType,
 } from "@/components/timeline/timeline-types";
 import { word } from "@/i18n/translator";
-import { interviewTypeName } from "@/lib/interview-type-label";
+import {
+  interviewTypeName,
+  interviewTypeRow,
+} from "@/lib/interview-type-label";
 import type { AgendaStep } from "@/services/types/applications";
 import type { User } from "@/services/types/users";
 
@@ -187,10 +190,12 @@ export function agendaTimeToStart(
 }
 
 /**
- * The boards' stage title ("Technical interview", "Initial screening",
- * "Offer") in the active language. The seven seeded types keep the boards'
- * titles under `phone.stageTitle`; any other managed type (ADR-0029) is its
- * name from the table. An interview with no type is "Interview". A
+ * The boards' stage title ("Technical interview", "Offer") in the active
+ * language. An interview names its type from the table (ADR-0029), so an
+ * admin's rename reaches it: "{name} interview" / "Entrevista: {name}"
+ * (`phone.stageTitle.interviewNamed`). An interview with no type (or
+ * `unknown`) is "Interview". A seed with no row yet (the first answer has
+ * not landed) keeps its title under `phone.stageTitle.interview`. A
  * component rendering it subscribes to the language and the catalog.
  */
 export function stageTitle(
@@ -199,9 +204,13 @@ export function stageTitle(
 ): string {
   if (eventType !== "interview") return word(`phone.stageTitle.${eventType}`);
   const key = interviewType || "unknown";
-  return isSeededInterviewType(key)
-    ? word(`phone.stageTitle.interview.${key}`)
-    : interviewTypeName(key);
+  if (key === "unknown") return word("phone.stageTitle.interview.unknown");
+  if (!interviewTypeRow(key) && isSeededInterviewType(key)) {
+    return word(`phone.stageTitle.interview.${key}`);
+  }
+  return word("phone.stageTitle.interviewNamed", {
+    name: interviewTypeName(key),
+  });
 }
 
 /**

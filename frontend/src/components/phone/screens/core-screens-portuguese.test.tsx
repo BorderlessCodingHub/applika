@@ -155,7 +155,7 @@ describe("the core phone screens in Portuguese", () => {
       await screen.findByText("Próxima entrevista · em 5 h"),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("heading", { name: "Entrevista técnica" }),
+      screen.getByRole("heading", { name: "Entrevista: Técnica" }),
     ).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Abrir" })).toBeInTheDocument();
     expect(
@@ -178,7 +178,7 @@ describe("the core phone screens in Portuguese", () => {
       screen.getByRole("region", { name: "A seguir" }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("link", { name: "Triagem inicial" }),
+      screen.getByRole("link", { name: "Entrevista: Triagem inicial" }),
     ).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Conta" })).toHaveTextContent("SC");
     expect(screen.queryByText(/Needs your attention|Coming up/)).toBeNull();

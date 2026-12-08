@@ -26,18 +26,25 @@ const PAIR = interviewTypeRow({
   sort_order: 0,
 });
 
+/** The seeds (Cultural archived), then `rows`: the answer's own order. */
 function catalogWith(...rows: ReturnType<typeof interviewTypeRow>[]) {
   setInterviewTypeCatalog([
-    ...rows,
     ...SEED_INTERVIEW_TYPE_ROWS.map((row) =>
       row.key === "cultural" ? { ...row, archived: true } : row,
     ),
+    ...rows,
   ]);
 }
 
-async function openOptions(value = "unknown") {
+async function openOptions(value = "unknown", current?: string | null) {
   const user = userEvent.setup();
-  render(<InterviewTypeSelect value={value} onValueChange={vi.fn()} />);
+  render(
+    <InterviewTypeSelect
+      value={value}
+      current={current}
+      onValueChange={vi.fn()}
+    />,
+  );
   await user.click(screen.getByRole("combobox"));
   return screen
     .getAllByRole("option")
@@ -46,6 +53,7 @@ async function openOptions(value = "unknown") {
 
 describe("InterviewTypeSelect", () => {
   it("offers the active types in the admins' order, never an archived one", async () => {
+    // PAIR (sort_order 0) comes last in the answer and first in the picker.
     catalogWith(PAIR);
 
     const options = await openOptions();
@@ -65,12 +73,29 @@ describe("InterviewTypeSelect", () => {
   it("keeps the archived type an edited event holds, marked", async () => {
     catalogWith(PAIR);
 
-    const options = await openOptions("cultural");
+    const options = await openOptions("cultural", "cultural");
 
     expect(options).toContain("Cultural· Archived");
     expect(options.indexOf("Cultural· Archived")).toBe(
       options.indexOf("Technical") + 1,
     );
+  });
+
+  it("keeps the held archived type offered after the user picks another", async () => {
+    catalogWith(PAIR);
+
+    // The form now holds Technical; the event was saved as Cultural.
+    const options = await openOptions("technical", "cultural");
+
+    expect(options).toContain("Cultural· Archived");
+  });
+
+  it("offers no archived type on a new event", async () => {
+    catalogWith(PAIR);
+
+    const options = await openOptions("unknown", null);
+
+    expect(options.some((label) => label.startsWith("Cultural"))).toBe(false);
   });
 
   it("hands back the chosen key", async () => {

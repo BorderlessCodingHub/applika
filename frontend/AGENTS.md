@@ -1488,9 +1488,14 @@ annually`; `hourly` survives only on a legacy offer migrated from a step or
   only while the user has data in it, then offer, then denied) plus
   `stageLabel()` / `stageShortLabel()`.
 - **Managed interview types (ADR-0029).** Names come from
-  `GET /interview-types`, never from the message files (only the seeds'
-  short chart labels `timeline.interviewTypeShort.*` and the phone titles
-  `phone.stageTitle.interview.*` stay there). `useInterviewTypes()`
+  `GET /interview-types` wherever a type is named, the seven seeds included:
+  the picker, the timeline, the agenda, the chart axes
+  (`interviewTypeShortName`) and the phone titles (`stageTitle` wraps the
+  row's name in `phone.stageTitle.interviewNamed`: "{name} interview" /
+  "Entrevista: {name}"; `unknown` is "Interview"), so an admin's rename
+  reaches every surface. The message files (`timeline.interviewType.*`,
+  `timeline.interviewTypeShort.*`, `phone.stageTitle.interview.*`) are only
+  the fallback for a seed key with no row yet. `useInterviewTypes()`
   (`hooks/use-interview-types.ts`, `staleTime: 0`) is mounted by
   `AgendaNotificationsProvider` on every signed-in page and by
   `TimelineEventForm` (so an admin's change reaches the picker at once); each
@@ -1499,8 +1504,9 @@ annually`; `hourly` survives only on a legacy offer migrated from a step or
   `interviewTypeShortName`, `stageLabel`, `stageTitle`, `stagePill`). A
   component that shows a name calls `useInterviewTypeCatalog()` (no query
   client needed) so it re-renders when the catalog changes. The picker offers
-  the active types only, plus the archived type an edited event holds
-  (marked "Archived"). Tests start with the seven seeded rows in the catalog
+  the active types only, plus the type the edited event holds as saved
+  (`current`, marked "Archived" when its row is), even after the user picks
+  another. Tests start with the seven seeded rows in the catalog
   (`src/test/setup.ts`, `src/test/interview-types.ts`); a test that needs an
   admin-created type calls `setInterviewTypeCatalog`.
 - **AC9 (R-031): one source of the 20 currencies and the 3 periods.**
@@ -2414,21 +2420,25 @@ link still works; static export, no rewrite).
 
 Two addresses, one tab: `/admin/interview-types` (boards AdminTypes /
 DeskAdminTypes) and `/admin/interview-types/stages` (AdminStages /
-DeskAdminStages); the "Interview setup" segmented control is two links.
-Admin only, not beta-gated (R-036). `useInterviewTypesAdmin`
+DeskAdminStages); the "Interview setup" segmented control is a `nav` of
+two links, the current one `aria-current="page"`. Admin only, not
+beta-gated (R-036). `useInterviewTypesAdmin`
 (`components/admin/interview-types/`) holds the state of both widths; the
 phone screen is `components/phone/screens/admin-interview-types-screen.tsx`
 (classes `ph-it-*`). A type row's stage select saves at once and says what
-changed in the `role="status"` notice; reorder is drag or the grip with
-Arrow Up / Down at md and up, ⋯ → Move up / Move down below. A row has one
+changed in the `role="status"` notice, and holds the new stage until the
+refetched list lands (every write's `onSettled` returns the invalidations);
+reorder is drag or the grip with Arrow Up / Down at md and up, ⋯ ("Actions
+for {name}") → Move up / Move down below; Other never moves. A row has one
 action besides Edit: Restore (archived), Delete (the API's `deletable`:
 never `unknown`, the seven seeds or a used row), else Archive (a stage type
 an interview type pre-fills shows it `aria-disabled` with the reason). The
 edit sheets (`InterviewTypeForm`, `StageTypeForm`) render in a `Dialog` at md
 and up and a `PhoneSheetFrame` below: the key is previewed from the English
 name on create (`typeKeyOf`, the backend's rule) and fixed after; topics are
-rows of English + Português inputs, at most 12. Every write invalidates both
-admin lists and the users' `["interview-types"]` catalog.
+rows of English + Português inputs, at most 12; Cancel and Save are
+`FormFootButtons` (the `Button` component at md and up). Every write
+invalidates both admin lists and the users' `["interview-types"]` catalog.
 
 ### Admin — Features (`app/(protected)/admin/features/`, PRD 0013)
 
