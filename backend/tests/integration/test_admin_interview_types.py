@@ -18,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.models import (
     FeatureModel,
+    ReportStageTopicModel,
     ReportStageTypeModel,
     StageReportModel,
 )
@@ -59,6 +60,17 @@ async def _rows(client: AsyncClient, route: str) -> dict[str, dict]:
 async def _keys(client: AsyncClient, route: str) -> list[str]:
     response = await client.get(route)
     return [row['key'] for row in response.json()]
+
+
+async def _topic_ids(session: AsyncSession, stage_type_id: int) -> list[int]:
+    """The suggested topics stored for a stage type, read from the table."""
+    session.expire_all()
+    result = await session.scalars(
+        select(ReportStageTopicModel.id).where(
+            ReportStageTopicModel.report_stage_type_id == stage_type_id
+        )
+    )
+    return list(result.all())
 
 
 # --------------------------------------------------------------------------
@@ -148,6 +160,7 @@ async def test_create_makes_the_key_from_the_english_name(
     row = response.json()
     assert row['key'] == 'cafe_com_codigo'
     assert row['name_en'] == 'Café  com Código!'
+    assert row['name_pt_br'] == 'Programação em par'
     assert row['report_stage_type'] == 'technical'
     assert (row['is_system'], row['archived']) == (False, False)
     assert (row['events'], row['deletable']) == (0, True)
@@ -447,18 +460,28 @@ async def test_a_seeded_type_is_never_deleted_even_unused(
 async def test_a_change_reaches_every_users_list_at_once(
     admin_client: AsyncClient, db_session: AsyncSession
 ):
+    user = base_data()['user']
+    async with as_user(user.id, user.username):
+        before = await admin_client.get('/interview-types')
+    assert before.status_code == 200
+    seen = {row['key']: row for row in before.json()}
+    assert 'pair_programming' not in seen
+    assert seen['cultural']['archived'] is False
+    assert seen['final']['name_pt_br'] == 'Final'
+
     await admin_client.post(TYPES, json=_type())
     await admin_client.post(f'{TYPES}/cultural/archive')
     await admin_client.patch(
         f'{TYPES}/final', json={'name_pt_br': 'Rodada final'}
     )
 
-    user = base_data()['user']
     async with as_user(user.id, user.username):
-        response = await admin_client.get('/interview-types')
+        after = await admin_client.get('/interview-types')
 
-    rows = {row['key']: row for row in response.json()}
+    assert after.status_code == 200
+    rows = {row['key']: row for row in after.json()}
     assert rows['pair_programming']['archived'] is False
+    assert rows['pair_programming']['name_pt_br'] == 'Programação em par'
     assert rows['cultural']['archived'] is True
     assert rows['final']['name_pt_br'] == 'Rodada final'
     assert 'events' not in rows['final']
@@ -503,6 +526,10 @@ async def test_create_a_stage_type_with_topics_before_other(
     assert response.status_code == 201, response.text
     row = response.json()
     assert row['key'] == 'case_study'
+    assert (row['name_en'], row['name_pt_br']) == (
+        'Case study',
+        'Estudo de caso',
+    )
     assert len(row['topics']) == 12
     assert row['topics'][0] == {
         'label_en': 'Topic 1',
@@ -513,7 +540,33 @@ async def test_create_a_stage_type_with_topics_before_other(
         0,
         True,
     )
-    assert (await _keys(admin_client, STAGES))[-2:] == ['case_study', 'other']
+    rows = (await admin_client.get(STAGES)).json()
+    assert [r['key'] for r in rows][-2:] == ['case_study', 'other']
+    # It takes Other's place and Other moves to the end: sort_order agrees
+    # with the list order, and Other's is the largest.
+    orders = [r['sort_order'] for r in rows]
+    assert orders == sorted(orders)
+    assert len(set(orders)) == len(orders)
+    assert rows[-2]['sort_order'] == len(SEED_STAGE_TYPE_KEYS)
+    assert rows[-1]['sort_order'] == len(SEED_STAGE_TYPE_KEYS) + 1
+
+
+async def test_each_new_stage_type_lands_just_before_other(
+    admin_client: AsyncClient, db_session: AsyncSession
+):
+    """Two creates in a row: each joins the end of the list, before Other,
+    and sort_order keeps agreeing with the order the list answers."""
+    for name_en, name_pt_br in (('Panel', 'Painel'), ('Case study', 'Caso')):
+        created = await admin_client.post(
+            STAGES, json={'name_en': name_en, 'name_pt_br': name_pt_br}
+        )
+        assert created.status_code == 201, created.text
+
+    rows = (await admin_client.get(STAGES)).json()
+    assert [r['key'] for r in rows][-3:] == ['panel', 'case_study', 'other']
+    orders = [r['sort_order'] for r in rows]
+    assert orders == sorted(orders)
+    assert len(set(orders)) == len(orders)
 
 
 async def test_thirteen_topics_are_adm_1023(
@@ -568,6 +621,9 @@ async def test_topics_are_replaced_in_english_and_portuguese(
     renamed = await admin_client.patch(
         f'{STAGES}/technical', json={'name_pt_br': 'Rodada técnica'}
     )
+    assert renamed.status_code == 200, renamed.text
+    assert renamed.json()['name_pt_br'] == 'Rodada técnica'
+    assert renamed.json()['name_en'] == 'Technical round'
     assert len(renamed.json()['topics']) == 2
 
 
@@ -644,8 +700,20 @@ async def test_a_stage_type_in_use_is_archived_never_deleted(
         json={'name_en': 'Panel', 'name_pt_br': 'Painel', 'topics': _topics(2)},
     )
     await admin_client.post(
-        STAGES, json={'name_en': 'Case study', 'name_pt_br': 'Estudo'}
+        STAGES,
+        json={
+            'name_en': 'Case study',
+            'name_pt_br': 'Estudo',
+            'topics': _topics(3),
+        },
     )
+    case_study_id = await db_session.scalar(
+        select(ReportStageTypeModel.id).where(
+            ReportStageTypeModel.key == 'case_study'
+        )
+    )
+    assert case_study_id is not None
+    assert len(await _topic_ids(db_session, case_study_id)) == 3
     panel_id = await db_session.scalar(
         select(ReportStageTypeModel.id).where(
             ReportStageTypeModel.key == 'panel'
@@ -683,6 +751,8 @@ async def test_a_stage_type_in_use_is_archived_never_deleted(
     unused = await admin_client.delete(f'{STAGES}/case_study')
     assert unused.status_code == 204
     assert 'case_study' not in await _keys(admin_client, STAGES)
+    # Its topics go with it.
+    assert await _topic_ids(db_session, case_study_id) == []
 
 
 async def test_a_new_interview_type_can_pre_fill_a_new_stage_type(

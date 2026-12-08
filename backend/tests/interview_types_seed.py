@@ -114,11 +114,13 @@ async def seed_interview_types(conn: AsyncConnection) -> None:
 async def add_release_a_interview_types(conn: AsyncConnection) -> None:
     """For a migration test that runs today's code on a schema older than
     revision ``8064c71d218a``: what the code needs of that revision, as it
-    builds it. The three managed tables with their seeds,
+    builds it. The three managed tables with their seeds;
     ``timeline_events.interview_type_key`` backfilled from the legacy
-    column, and the sync trigger that keeps the legacy column filled from
-    the key. Undo the trigger with :data:`DROP_SYNC` before an older
-    revision's ``downgrade()``, as the revision's own downgrade does."""
+    column, with the revision's own FK (``ON DELETE RESTRICT``), CHECK and
+    one-initial-screening unique index; and the sync trigger that keeps the
+    legacy column filled from the key. Undo the trigger with
+    :data:`DROP_SYNC` before an older revision's ``downgrade()``, as the
+    revision's own downgrade does."""
     await conn.run_sync(
         Base.metadata.create_all,
         tables=[
@@ -128,11 +130,18 @@ async def add_release_a_interview_types(conn: AsyncConnection) -> None:
         ],
     )
     await seed_interview_types(conn)
+    events, key = _SEEDS.EVENTS, _SEEDS.KEY
     for statement in (
-        'ALTER TABLE timeline_events ADD COLUMN interview_type_key '
-        'VARCHAR(40) REFERENCES interview_types (key)',
-        'UPDATE timeline_events SET interview_type_key = '
-        'interview_type::text WHERE interview_type IS NOT NULL',
+        f'ALTER TABLE {events} ADD COLUMN {key} VARCHAR(40)',
+        f'UPDATE {events} SET {key} = interview_type::text '
+        'WHERE interview_type IS NOT NULL',
+        f'ALTER TABLE {events} ADD CONSTRAINT {_SEEDS.KEY_FK} '
+        f'FOREIGN KEY ({key}) REFERENCES interview_types (key) '
+        'ON DELETE RESTRICT',
+        f'ALTER TABLE {events} ADD CONSTRAINT {_SEEDS.KEY_CHECK} '
+        f'CHECK ({_SEEDS.KEY_CHECK_SQL})',
+        f'CREATE UNIQUE INDEX {_SEEDS.KEY_UNIQUE} ON {events} '
+        f"(application_id) WHERE {key} = 'initial_screening'",
         SYNC_FUNCTION_SQL,
         SYNC_TRIGGER_SQL,
     ):

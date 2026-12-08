@@ -70,11 +70,25 @@ class ReportStageTypeRepository:
             self._select().where(ReportStageTypeModel.key == key)
         )
 
-    async def next_sort_order(self) -> int:
+    async def place_before_other(self) -> int:
+        """The ``sort_order`` of a new row: just after every other row
+        and before ``other``, which moves one step on, so ``sort_order``
+        agrees with the list's order. ``other``'s move is committed with
+        the create, and rolled back with it."""
         last = await self.session.scalar(
-            select(func.max(ReportStageTypeModel.sort_order))
+            select(func.max(ReportStageTypeModel.sort_order)).where(
+                ReportStageTypeModel.key != SYSTEM_REPORT_STAGE_TYPE
+            )
         )
-        return int(last or 0) + 1
+        place = int(last or 0) + 1
+        other = await self.session.scalar(
+            select(ReportStageTypeModel).where(
+                ReportStageTypeModel.key == SYSTEM_REPORT_STAGE_TYPE
+            )
+        )
+        if other is not None:
+            other.sort_order = place + 1
+        return place
 
     async def pre_filled_by(self) -> dict[int, list[str]]:
         """``stage type id -> interview type keys`` that pre-fill it, every

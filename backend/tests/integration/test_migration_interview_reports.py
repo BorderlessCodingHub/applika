@@ -963,10 +963,16 @@ def test_app_maps_the_key_and_never_an_old_object_or_the_trigger() -> None:
         assert legacy_check.search(source) is None, (str(path), LEGACY_CHECK)
 
 
-def _mapped_catalog(url: str) -> dict[str, set[tuple[str, str]]]:
-    """The constraints and indexes of the mapped tables, and the key's own
-    three on ``timeline_events``, by name and definition."""
+def _mapped_catalog(url: str) -> dict[str, Any]:
+    """The columns (type, length, nullability, default), constraints and
+    indexes of the mapped tables, and ``timeline_events.interview_type_key``
+    with its own three, by name and definition."""
     keyed = {KEY_CHECK, KEY_FK, KEY_UNIQUE}
+    columns = {
+        (table, column): definition
+        for (table, column), definition in _column_types(url).items()
+        if table in MAPPED_TABLES or (table, column) == (EVENTS, KEY)
+    }
     constraints = {
         (f'{table}.{name}', definition)
         for (table, name), definition in _constraints(url).items()
@@ -978,15 +984,16 @@ def _mapped_catalog(url: str) -> dict[str, set[tuple[str, str]]]:
         for name, definition in _index_defs(url).items()
         if tables[name] in MAPPED_TABLES or name in keyed
     }
-    return {'constraints': constraints, 'indexes': indexes}
+    return {'columns': columns, 'constraints': constraints, 'indexes': indexes}
 
 
 def test_create_all_builds_the_mapped_objects_as_the_revision_does(
     migration_db: str,
 ) -> None:
-    """Names, FK targets and ``ON DELETE``, UNIQUE, CHECK, PKs and indexes
-    of what release B maps: the ORM's ``create_all`` (the test schema) and
-    this revision build them identically."""
+    """Column types, lengths, nullability and defaults, names, FK targets
+    and ``ON DELETE``, UNIQUE, CHECK, PKs and indexes of what release B
+    maps: the ORM's ``create_all`` (the test schema) and this revision build
+    them identically."""
     from app.domain.models import Base
 
     _upgraded(migration_db)
@@ -1012,6 +1019,11 @@ def test_create_all_builds_the_mapped_objects_as_the_revision_does(
     created = _mapped_catalog(migration_db)
 
     assert created == migrated
+    assert migrated['columns'][(EVENTS, KEY)] == KEY_COLUMN_TYPE
+    assert {table for table, _ in migrated['columns']} == {
+        *MAPPED_TABLES,
+        EVENTS,
+    }
     names = {name for name, _ in migrated['constraints']}
     assert f'{EVENTS}.{KEY_CHECK}' in names
     assert f'{EVENTS}.{KEY_FK}' in names
