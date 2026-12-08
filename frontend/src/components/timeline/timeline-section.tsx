@@ -216,7 +216,9 @@ export function TimelineSection({
         )}
       />
 
-      {readOnly ? null : (
+      {/* Stays mounted while open: a save that closes the application
+          turns it read-only, and the outcome's own report comes after. */}
+      {readOnly && !formOpen ? null : (
         <LogUpdateFlow
           applicationId={applicationId}
           open={formOpen}
