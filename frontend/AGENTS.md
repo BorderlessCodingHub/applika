@@ -1743,7 +1743,8 @@ the web only asks first.
   (a created event the API answers `pending`; after a close with an
   outcome, the timeline is read again and the newest offer or denial is
   reported). Dismissing step 1 cancels the update; each report saves on
-  its own button.
+  its own button. It renders nothing until the features answer, so the
+  plain form never opens and then gives way to the flow.
 - **`TimelineEventForm`** takes `reportStep` (set by the flow only) to ask
   "Has it happened?" on an interview (`occurred`, required when adding via
   `occurred_required` in the zod values, never sent without the feature)
@@ -1751,10 +1752,16 @@ the web only asks first.
 - **`ReportSheet`** is one body at both widths: `PhoneSheetFrame` below md,
   a 600px `Dialog` without a close button at md and up. It looks required
   (marks, `aria-disabled` share button, a `role="status"` hint naming what
-  is missing) and the "Skip this report" box after the notes turns the
-  button into "Continue". Its controls are Tailwind on the app's tokens
-  (`report-ui.ts`), 44px tall below md. `onAnswered` given, the caller moves
-  on; absent, the sheet closes.
+  is missing, outcomes included) and the "Skip this report" box after the
+  notes turns the button into "Continue". `RequiredMark announce` adds an
+  sr-only "(required)" to the label of a group of buttons (a native control
+  carries `aria-required` instead). Until the user picks a stage, the stage
+  follows the pre-fill (`initialStage`), so a catalog that lands late still
+  pre-fills it; a report filed under an archived stage shows that stage as
+  a chip before Other, named from the report (`stageRows`). Its controls
+  are Tailwind on the app's tokens (`report-ui.ts`), 44px tall below md.
+  `onAnswered` given, the caller moves on; absent, the sheet closes. Esc or
+  the scrim answer nothing; no sheet in the app follows a swipe.
 - **Statuses** (`ReportStageActions`, `ReportStatusPill`) ride on the
   timeline card's `report` slot (`TimelinePanel renderReport`, kept on a
   closed or archived application) and on the phone history rows; "Add

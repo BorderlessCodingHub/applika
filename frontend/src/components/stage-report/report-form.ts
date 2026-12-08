@@ -59,19 +59,56 @@ export function reportKind(event: TimelineEventView): ReportKind {
 }
 
 /**
- * A fresh form for `event`: the stage pre-filled from its interview type
- * (`prefill`, Other when it names no active stage), nothing else chosen;
- * a shared report re-opened shows its own answers. A skipped one opens
- * empty: "Report it after all".
+ * The stage a sheet opens on: a shared report's own, else the one the
+ * interview type pre-fills (`prefill`, Other when it names no active stage).
+ */
+export function initialStage(
+  prefill: string,
+  stages: readonly ReportStageTypeRow[],
+  report?: OwnReport | null,
+): string {
+  if (report && !report.skipped && report.stage_type) return report.stage_type;
+  const active = stages.some((stage) => stage.key === prefill);
+  return active || stages.length === 0 ? prefill : OTHER_STAGE;
+}
+
+/**
+ * The stage chips: the active stages, plus the stage the user's own report
+ * holds when it is archived (named from the report, R-012, PRD 0024 edge
+ * case), just before Other.
+ */
+export function stageRows(
+  stages: readonly ReportStageTypeRow[],
+  report?: OwnReport | null,
+): ReportStageTypeRow[] {
+  const held = report && !report.skipped ? report.stage_type : null;
+  if (!held || stages.length === 0 || stages.some((s) => s.key === held)) {
+    return [...stages];
+  }
+  const archived: ReportStageTypeRow = {
+    key: held,
+    name_en: report?.stage_type_name_en ?? held,
+    name_pt_br: report?.stage_type_name_pt_br ?? held,
+    is_system: false,
+    topics: [],
+  };
+  const other = stages.findIndex((stage) => stage.key === OTHER_STAGE);
+  const at = other === -1 ? stages.length : other;
+  return [...stages.slice(0, at), archived, ...stages.slice(at)];
+}
+
+/**
+ * A fresh form for `event`: the stage pre-filled (`initialStage`), nothing
+ * else chosen; a shared report re-opened shows its own answers. A skipped
+ * one opens empty: "Report it after all".
  */
 export function initialReportForm(
   prefill: string,
   stages: readonly ReportStageTypeRow[],
   report?: OwnReport | null,
 ): ReportFormState {
-  const active = stages.some((stage) => stage.key === prefill);
   const base: ReportFormState = {
-    stageType: active || stages.length === 0 ? prefill : OTHER_STAGE,
+    stageType: initialStage(prefill, stages, report),
     stageName: "",
     topics: [],
     extraTopics: [],
@@ -85,7 +122,6 @@ export function initialReportForm(
   if (!report || report.skipped) return base;
   return {
     ...base,
-    stageType: report.stage_type ?? base.stageType,
     stageName: report.stage_name ?? "",
     topics: [...report.topics],
     extraTopics: [...report.topics],
@@ -97,7 +133,15 @@ export function initialReportForm(
   };
 }
 
-export type MissingField = "stageName" | "topic" | "difficulty" | "note";
+export type MissingField =
+  | "stageName"
+  | "topic"
+  | "offerHow"
+  | "deniedHow"
+  | "negotiation"
+  | "feedback"
+  | "difficulty"
+  | "note";
 
 /** The marked fields still empty, in the order the sheet shows them. */
 export function missingFields(
@@ -111,17 +155,16 @@ export function missingFields(
       missing.push("stageName");
     }
     if (form.topics.length === 0) missing.push("topic");
+  } else if (kind === "offer") {
+    if (!form.how) missing.push("offerHow");
+    if (!form.negotiation) missing.push("negotiation");
+  } else {
+    if (!form.how) missing.push("deniedHow");
+    if (!form.feedback) missing.push("feedback");
   }
   if (form.difficulty === 0) missing.push("difficulty");
   if (!form.notes.trim()) missing.push("note");
   return missing;
-}
-
-/** An offer or denial still needs its own two answers. */
-function outcomeAnswered(kind: ReportKind, form: ReportFormState): boolean {
-  if (kind === "offer") return Boolean(form.how && form.negotiation);
-  if (kind === "denied") return Boolean(form.how && form.feedback);
-  return true;
 }
 
 /** The button is on: every marked field is filled, or Skip is ticked. */
@@ -129,8 +172,7 @@ export function isReportReady(
   kind: ReportKind,
   form: ReportFormState,
 ): boolean {
-  if (form.skip) return true;
-  return missingFields(kind, form).length === 0 && outcomeAnswered(kind, form);
+  return missingFields(kind, form).length === 0;
 }
 
 /** The body of `PUT /applications/{id}/timeline/{event_id}/report`. */

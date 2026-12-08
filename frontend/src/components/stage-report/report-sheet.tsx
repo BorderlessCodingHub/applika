@@ -21,9 +21,11 @@ import {
   OFFER_HOW,
   OTHER_STAGE,
   initialReportForm,
+  initialStage,
   isReportReady,
   missingFields,
   reportKind,
+  stageRows,
   toStageReportPayload,
   type ReportFormState,
 } from "@/components/stage-report/report-form";
@@ -72,7 +74,10 @@ export type ReportSheetContext =
 
 export interface ReportSheetProps {
   open: boolean;
-  /** `false` on Esc, a tap on the scrim or a swipe: answers nothing (R-008). */
+  /**
+   * `false` on Esc or a tap on the scrim: answers nothing (R-008). No sheet
+   * in the app follows a swipe, so neither does this one.
+   */
   onOpenChange: (open: boolean) => void;
   applicationId: string;
   /** The stage asked about. */
@@ -96,7 +101,7 @@ export interface ReportSheetProps {
  * there is no close button, and "Share report" stays off, with a hint
  * naming what is missing, until every marked field is filled. One "Skip
  * this report" box right after the notes dims the fields and turns the
- * button into "Continue". Esc, the scrim or a swipe answer nothing.
+ * button into "Continue". Esc or the scrim answer nothing.
  *
  * A bottom sheet below md, a 600px dialog at md and up, one body.
  */
@@ -146,12 +151,18 @@ function ReportSheetBody({
   const kind = reportKind(event);
   const isInterview = kind === "interview";
   const stages = useReportStageTypes(isInterview);
-  const rows = stages.data ?? [];
+  const rows = stageRows(stages.data ?? [], event.report);
   const prefill =
     interviewTypeRow(event.interviewType)?.report_stage_type ?? OTHER_STAGE;
-  const [form, setForm] = useState<ReportFormState>(() =>
+  const [draft, setForm] = useState<ReportFormState>(() =>
     initialReportForm(prefill, rows, event.report),
   );
+  // Until the user picks a stage, it follows the pre-fill: the interview
+  // type catalog or the stage list may land after the sheet opens.
+  const [stagePicked, setStagePicked] = useState(false);
+  const form: ReportFormState = stagePicked
+    ? draft
+    : { ...draft, stageType: initialStage(prefill, rows, event.report) };
   const put = usePutStageReport();
   const notesId = useId();
   const skipId = useId();
@@ -200,13 +211,11 @@ function ReportSheetBody({
           ? t("skipHint.denied")
           : t("skipHint.stage");
   const hint = !ready
-    ? isInterview
-      ? missing.length === 1 && missing[0] === "stageName"
-        ? t("missing.otherName")
-        : t("missing.list", {
-            fields: missing.map((field) => t(`missing.${field}`)).join(", "),
-          })
-      : t("missing.outcome")
+    ? missing.length === 1 && missing[0] === "stageName"
+      ? t("missing.otherName")
+      : t("missing.list", {
+          fields: missing.map((field) => t(`missing.${field}`)).join(", "),
+        })
     : null;
 
   const submit = async () => {
@@ -243,7 +252,7 @@ function ReportSheetBody({
     <div>
       <span className={LABEL_CLASS} id={id}>
         {label}
-        <RequiredMark />
+        <RequiredMark announce />
       </span>
       <div
         role="group"
@@ -308,7 +317,10 @@ function ReportSheetBody({
               <StageChips
                 stages={rows}
                 value={form.stageType}
-                onChange={(stageType) => set({ stageType, topics: [] })}
+                onChange={(stageType) => {
+                  setStagePicked(true);
+                  set({ stageType, topics: [] });
+                }}
                 prefill={prefill}
                 prefillTypeName={typeName}
                 stageName={form.stageName}
