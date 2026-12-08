@@ -178,7 +178,7 @@ class QuinzenalReportRepository:
         stmt = self._events_in_scope(user_id, cycle_id).where(
             TimelineEventModel.event_type == EventType.INTERVIEW,
             TimelineEventModel.interview_type
-            == InterviewType.INITIAL_SCREENING,
+            == InterviewType.INITIAL_SCREENING.value,
             TimelineEventModel.event_date <= events_to,
         )
         if events_from is not None:
@@ -245,7 +245,7 @@ class QuinzenalReportRepository:
             ApplicationModel.application_date <= end_date,
             TimelineEventModel.event_type == EventType.INTERVIEW,
             TimelineEventModel.interview_type
-            == InterviewType.INITIAL_SCREENING,
+            == InterviewType.INITIAL_SCREENING.value,
             TimelineEventModel.event_date <= end_date,
         )
         return await self._count_distinct_apps(stmt)

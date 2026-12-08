@@ -7,7 +7,8 @@ patch): the offer-salary and interview-type invariants are cross-field on
 ``event_type``, so every write carries the whole event. ``TimelineEventDTO``
 is the read model the use cases return.
 
-Applika adds ``interview_type`` (R-002) and ``denied_reason``
+Applika adds ``interview_type`` (R-002), the managed key of an
+``interview_types`` row since ADR-0029, and ``denied_reason``
 (R-033..R-036, same pattern). The DTOs do not validate the cross-field rules
 themselves: ``normalize_event`` in ``use_cases/timeline_events/rules.py``
 does, so the web routes, the ``/steps`` compat routes and the legacy
@@ -24,7 +25,6 @@ from app.core.enums import (
     Currency,
     DeniedReason,
     EventType,
-    InterviewType,
     SalaryPeriod,
 )
 
@@ -33,7 +33,7 @@ class TimelineEventWriteDTO(BaseModel):
     """The mutable fields of an event, shared by create and update."""
 
     event_type: EventType
-    interview_type: InterviewType | None = None
+    interview_type: str | None = None
     denied_reason: DeniedReason | None = None
     event_date: date
     start_time: time | None = None
@@ -63,7 +63,7 @@ class TimelineEventDTO(BaseSchema):
     application_id: int
     user_id: int
     event_type: EventType
-    interview_type: InterviewType | None = None
+    interview_type: str | None = None
     denied_reason: DeniedReason | None = None
     event_date: date
     start_time: time | None = None

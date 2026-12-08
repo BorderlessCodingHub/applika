@@ -9,6 +9,7 @@ from app.application.use_cases.timeline_events.list import (
     APPLICATION_NOT_FOUND,
 )
 from app.application.use_cases.timeline_events.rules import (
+    ensure_interview_type,
     ensure_one_initial_screening,
     normalize_event,
 )
@@ -28,8 +29,8 @@ class CreateTimelineEventUseCase:
 
     ``user_id`` and ``application_id`` are stamped by the caller. Order:
     ownership (404), the write guards (archived 422, closed 409), the event
-    rules (422), one initial screening per application (409), then the
-    write. The write is logged as ``timeline_event.created``.
+    rules (422), an active managed interview type (422 EVT-1014), one
+    initial screening per application (409), then the write. The write is logged as ``timeline_event.created``.
     """
 
     def __init__(
@@ -51,6 +52,7 @@ class CreateTimelineEventUseCase:
 
         ensure_mutable(application)
         data = normalize_event(data)
+        await ensure_interview_type(self.timeline_event_repo, data)
         await ensure_one_initial_screening(
             self.timeline_event_repo, data.application_id, data
         )

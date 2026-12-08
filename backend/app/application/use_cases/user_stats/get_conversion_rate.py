@@ -1,5 +1,5 @@
 from app.application.dto.statistic import StageConversionDTO
-from app.application.use_cases.user_stats.stages import STAGES
+from app.application.use_cases.user_stats.stages import stages
 from app.domain.repositories.user_statistic_repository import (
     UserStatsRepository,
 )
@@ -14,7 +14,8 @@ def conversion_rate(total_applications: int, reached: int) -> float:
 
 class UserConversionRateUseCase:
     """Per stage: distinct applications with at least one event of that
-    stage, and the share of all in-scope applications they are (R-023)."""
+    stage, and the share of all in-scope applications they are (R-023), in
+    the admins' order."""
 
     def __init__(self, user_stats_repo: UserStatsRepository):
         self.user_stats_repo = user_stats_repo
@@ -28,6 +29,7 @@ class UserConversionRateUseCase:
         reached = await self.user_stats_repo.count_applications_per_stage(
             user_id, cycle_id
         )
+        interview_types = await self.user_stats_repo.interview_types()
         return [
             StageConversionDTO(
                 event_type=event_type,
@@ -37,5 +39,5 @@ class UserConversionRateUseCase:
                     total, reached.get((event_type, interview_type), 0)
                 ),
             )
-            for event_type, interview_type in STAGES
+            for event_type, interview_type in stages(interview_types, reached)
         ]

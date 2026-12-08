@@ -10,6 +10,7 @@ from app.application.use_cases.timeline_events.list import (
     EVENT_NOT_FOUND,
 )
 from app.application.use_cases.timeline_events.rules import (
+    ensure_interview_type,
     ensure_one_initial_screening,
     normalize_event,
 )
@@ -30,8 +31,10 @@ class UpdateTimelineEventUseCase:
     A PUT full replacement, not a patch: the rules are cross-field on
     ``event_type``, so the whole event is written every time. Order:
     application ownership (404), the write guards (archived 422, closed
-    409), event ownership (404), the event rules (422), one initial
-    screening per application (409, the event itself excluded). Logged as
+    409), event ownership (404), the event rules (422), the interview type
+    (422 EVT-1014 for a newly chosen key that is unknown or archived; the
+    key the event already holds is kept), one initial screening per
+    application (409, the event itself excluded). Logged as
     ``timeline_event.updated``.
     """
 
@@ -69,6 +72,9 @@ class UpdateTimelineEventUseCase:
             )
 
         dto = normalize_event(dto)
+        await ensure_interview_type(
+            self.timeline_event_repo, dto, current=event.interview_type
+        )
         await ensure_one_initial_screening(
             self.timeline_event_repo, application_id, dto, replacing_id=event_id
         )

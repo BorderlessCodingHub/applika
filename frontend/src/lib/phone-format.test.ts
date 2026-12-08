@@ -14,12 +14,16 @@ import {
   mondayOf,
   nextInterview,
   parseDayKey,
-  stagePillKey,
-  stageTitleKey,
+  stagePill,
+  stageTitle,
   timeToStart,
   upcomingAgenda,
 } from "./phone-format";
+import ptBR from "@/i18n/messages/pt-BR.json";
+import { setTranslatorLocale } from "@/i18n/translator";
+import { setInterviewTypeCatalog } from "@/lib/interview-type-label";
 import type { AgendaStep } from "@/services/types/applications";
+import { SEED_INTERVIEW_TYPE_ROWS } from "@/test/interview-types";
 
 describe("initials", () => {
   it("takes the first letters of the first and last name", () => {
@@ -253,18 +257,42 @@ describe("the next interview", () => {
 
 describe("stage words", () => {
   it("titles a stage as the boards do", () => {
-    expect(stageTitleKey("interview", "technical")).toBe("interview.technical");
-    expect(stageTitleKey("interview", null)).toBe("interview.unknown");
-    expect(stageTitleKey("offer")).toBe("offer");
+    expect(stageTitle("interview", "technical")).toBe("Technical interview");
+    expect(stageTitle("interview", null)).toBe("Interview");
+    expect(stageTitle("offer")).toBe("Offer");
   });
 
   it("puts the interview type on the Agenda pill, else the event type", () => {
-    expect(stagePillKey("interview", "initial_screening")).toBe(
-      "timeline.interviewType.initial_screening",
+    expect(stagePill("interview", "initial_screening")).toBe(
+      "Initial screening",
     );
-    expect(stagePillKey("interview", "unknown")).toBe(
-      "timeline.eventType.interview",
+    expect(stagePill("interview", "unknown")).toBe("Interview");
+    expect(stagePill("denied", null)).toBe("Denied");
+  });
+
+  it("names an admin-created type from the table (ADR-0029)", () => {
+    setInterviewTypeCatalog([
+      ...SEED_INTERVIEW_TYPE_ROWS,
+      {
+        key: "pair_programming",
+        name_en: "Pair programming",
+        name_pt_br: "Programação em par",
+        sort_order: 8,
+        is_system: false,
+        archived: false,
+        report_stage_type: "technical",
+      },
+    ]);
+    expect(stageTitle("interview", "pair_programming")).toBe(
+      "Pair programming",
     );
-    expect(stagePillKey("denied", null)).toBe("timeline.eventType.denied");
+    expect(stagePill("interview", "pair_programming")).toBe("Pair programming");
+    setTranslatorLocale("pt-BR", ptBR);
+    expect(stageTitle("interview", "pair_programming")).toBe(
+      "Programação em par",
+    );
+    expect(stageTitle("interview", "technical")).toBe("Entrevista técnica");
+    // A key with no row reads as itself.
+    expect(stageTitle("interview", "gone_type")).toBe("gone_type");
   });
 });

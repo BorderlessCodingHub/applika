@@ -21,6 +21,8 @@ export const TIMELINE_READ_ONLY_COPY: Readonly<
  * - `initialScreeningTaken`: under the interview type select while
  *   `initial_screening` is taken;
  * - `interviewTypeTaken`: suffix on a disabled interview type option;
+ * - `interviewTypeArchived`: suffix on the archived type an edited event
+ *   holds (ADR-0029), the only archived option the picker lists;
  * - `legacyHourlyOffer`: under the salary period toggle when an offer is
  *   loaded with the legacy `hourly` period (no selection; the user picks one);
  * - `deniedReasonLabel`: the denied reason select's label, and the badge's
@@ -31,6 +33,7 @@ export const TIMELINE_READ_ONLY_COPY: Readonly<
 export const TIMELINE_COPY = liveCopy("timeline.copy", [
   "initialScreeningTaken",
   "interviewTypeTaken",
+  "interviewTypeArchived",
   "legacyHourlyOffer",
   "deniedReasonLabel",
   "deniedFeedbackPrefix",

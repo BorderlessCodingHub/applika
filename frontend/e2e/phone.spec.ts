@@ -1992,7 +1992,7 @@ test.describe("the admin console below md", () => {
     ).toHaveAttribute("aria-current", "page");
   }
 
-  test("the Admin row opens the console: seven chips, the Dashboard and Jobs boards under Admin Console", async ({
+  test("the Admin row opens the console: eight chips, the Dashboard and Jobs boards under Admin Console", async ({
     page,
   }) => {
     await loginAs(page, "admin");
@@ -2011,6 +2011,7 @@ test.describe("the admin console below md", () => {
       "Jobs",
       "Features",
       "Report webhooks",
+      "Interview types",
     ]);
     await expect(chips(page).locator('[aria-current="page"]')).toHaveText(
       "Dashboard",

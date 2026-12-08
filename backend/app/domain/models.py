@@ -732,8 +732,16 @@ class TimelineEventModel(BaseMixin, Base):
 
     * ``event_type`` is one of three fixed values, interview, offer or denied
       (``ck_timeline_events_event_type``, ADR-0020); ``interview_type`` is set
-      on interview events only (``ck_timeline_events_interview_type``). The
-      revision's copy of the former type is never mapped.
+      on interview events only. The revision's copy of the former type is
+      never mapped.
+    * ``interview_type`` is the managed key (ADR-0029): the attribute maps
+      the column ``interview_type_key`` (revision ``8064c71d218a``), a FK to
+      ``interview_types.key``, under its CHECK
+      ``ck_timeline_events_interview_type_key`` and the partial unique index
+      ``uq_timeline_events_one_initial_screening_key``. The legacy enum
+      column ``interview_type``, its CHECK and its index are no longer
+      mapped: the transitional sync trigger fills them from the key until
+      Release C retires them.
     * The salary triple is set on offer events only, all three or none
       (``ck_timeline_events_offer_salary``).
     * ``denied_reason`` is set on ``denied`` events only, defaulting to
@@ -754,9 +762,9 @@ class TimelineEventModel(BaseMixin, Base):
     __table_args__ = (
         sa.PrimaryKeyConstraint('id', name='pk_timeline_events'),
         sa.CheckConstraint(
-            "(event_type = 'interview' AND interview_type IS NOT NULL) "
-            "OR (event_type <> 'interview' AND interview_type IS NULL)",
-            name='ck_timeline_events_interview_type',
+            "(event_type = 'interview' AND interview_type_key IS NOT NULL) "
+            "OR (event_type <> 'interview' AND interview_type_key IS NULL)",
+            name='ck_timeline_events_interview_type_key',
         ),
         sa.CheckConstraint(
             "(event_type = 'offer' AND salary_amount IS NOT NULL "
@@ -786,10 +794,12 @@ class TimelineEventModel(BaseMixin, Base):
             'ix_timeline_events_user_id_start_time', 'user_id', 'start_time'
         ),
         sa.Index(
-            'uq_timeline_events_one_initial_screening',
+            'uq_timeline_events_one_initial_screening_key',
             'application_id',
             unique=True,
-            postgresql_where=sa.text("interview_type = 'initial_screening'"),
+            postgresql_where=sa.text(
+                "interview_type_key = 'initial_screening'"
+            ),
         ),
     )
 
@@ -812,8 +822,15 @@ class TimelineEventModel(BaseMixin, Base):
     event_type: Mapped[EventType] = mapped_column(
         _lower_case_enum(EventType, 'event_type'), nullable=False
     )
-    interview_type: Mapped[InterviewType | None] = mapped_column(
-        _lower_case_enum(InterviewType, 'interview_type'), nullable=True
+    interview_type: Mapped[str | None] = mapped_column(
+        'interview_type_key',
+        sa.String(40),
+        sa.ForeignKey(
+            'interview_types.key',
+            ondelete='RESTRICT',
+            name='fk_timeline_events_interview_type_key',
+        ),
+        nullable=True,
     )
     denied_reason: Mapped[DeniedReason | None] = mapped_column(
         _lower_case_enum(DeniedReason, 'denied_reason'), nullable=True
@@ -842,6 +859,219 @@ class TimelineEventModel(BaseMixin, Base):
 
     application: Mapped[ApplicationModel] = relationship(
         back_populates='timeline_events'
+    )
+
+
+class ReportStageTypeModel(BaseMixin, Base):
+    """A report stage type (ADR-0029): shared, admin-managed, no owner.
+
+    ``key`` is made from the English name at creation and never changes.
+    ``other`` is the system row: always last, never archived, never
+    deleted. Up to 12 suggested topics each (the limit is the code's).
+    ``__table_args__`` mirror revision ``8064c71d218a``.
+    """
+
+    __tablename__ = 'report_stage_types'
+
+    __table_args__ = (
+        sa.PrimaryKeyConstraint('id', name='pk_report_stage_types'),
+        sa.UniqueConstraint('key', name='uq_report_stage_types_key'),
+    )
+
+    key: Mapped[str] = mapped_column(sa.String(40), nullable=False)
+    name_en: Mapped[str] = mapped_column(sa.String(60), nullable=False)
+    name_pt_br: Mapped[str] = mapped_column(sa.String(60), nullable=False)
+    sort_order: Mapped[int] = mapped_column(sa.Integer, nullable=False)
+    is_system: Mapped[bool] = mapped_column(
+        sa.Boolean, nullable=False, default=False, server_default=sa.false()
+    )
+    archived_at: Mapped[datetime | None] = mapped_column(
+        sa.DateTime(timezone=True), nullable=True
+    )
+
+    topics: Mapped[list['ReportStageTopicModel']] = relationship(
+        back_populates='report_stage_type',
+        order_by='ReportStageTopicModel.sort_order',
+        cascade='all, delete-orphan',
+        passive_deletes=True,
+    )
+
+
+class ReportStageTopicModel(BaseMixin, Base):
+    """A suggested topic of a report stage type, in English and Portuguese
+    (ADR-0029). Replaced as a whole when an admin saves the stage type.
+    ``__table_args__`` mirror revision ``8064c71d218a``."""
+
+    __tablename__ = 'report_stage_topics'
+
+    __table_args__ = (
+        sa.PrimaryKeyConstraint('id', name='pk_report_stage_topics'),
+    )
+
+    report_stage_type_id: Mapped[int] = mapped_column(
+        sa.BigInteger,
+        sa.ForeignKey(
+            'report_stage_types.id',
+            ondelete='CASCADE',
+            name='fk_report_stage_topics_report_stage_type_id',
+        ),
+        nullable=False,
+    )
+    label_en: Mapped[str] = mapped_column(sa.String(40), nullable=False)
+    label_pt_br: Mapped[str] = mapped_column(sa.String(40), nullable=False)
+    sort_order: Mapped[int] = mapped_column(sa.Integer, nullable=False)
+
+    report_stage_type: Mapped[ReportStageTypeModel] = relationship(
+        back_populates='topics'
+    )
+
+
+class InterviewTypeModel(BaseMixin, Base):
+    """An interview type (ADR-0029, amends ADR-0012 Delta 1).
+
+    Shared and admin-managed. ``key`` is made from the English name at
+    creation and never changes; it is what the API, the web and the MCP
+    server send, and what ``timeline_events.interview_type_key`` holds.
+    ``unknown`` is the system row: the default, never archived. A used type
+    is archived, never deleted. Each one pre-fills a report stage type
+    (``ON DELETE RESTRICT``). ``__table_args__`` mirror revision
+    ``8064c71d218a``.
+    """
+
+    __tablename__ = 'interview_types'
+
+    __table_args__ = (
+        sa.PrimaryKeyConstraint('id', name='pk_interview_types'),
+        sa.UniqueConstraint('key', name='uq_interview_types_key'),
+    )
+
+    key: Mapped[str] = mapped_column(sa.String(40), nullable=False)
+    name_en: Mapped[str] = mapped_column(sa.String(60), nullable=False)
+    name_pt_br: Mapped[str] = mapped_column(sa.String(60), nullable=False)
+    sort_order: Mapped[int] = mapped_column(sa.Integer, nullable=False)
+    is_system: Mapped[bool] = mapped_column(
+        sa.Boolean, nullable=False, default=False, server_default=sa.false()
+    )
+    archived_at: Mapped[datetime | None] = mapped_column(
+        sa.DateTime(timezone=True), nullable=True
+    )
+    report_stage_type_id: Mapped[int] = mapped_column(
+        sa.BigInteger,
+        sa.ForeignKey(
+            'report_stage_types.id',
+            ondelete='RESTRICT',
+            name='fk_interview_types_report_stage_type_id',
+        ),
+        nullable=False,
+    )
+
+    report_stage_type: Mapped[ReportStageTypeModel] = relationship()
+
+
+class StageReportModel(BaseMixin, Base):
+    """A stage report on one timeline event (ADR-0029), owned by the event's
+    user. Mapped column for column, CHECK for CHECK, as revision
+    ``8064c71d218a`` creates it; the admin screens count the reports filed
+    under each report stage type. ``public_id`` is the opaque id a company
+    page shows. A skipped report carries no content.
+    """
+
+    __tablename__ = 'stage_reports'
+
+    __table_args__ = (
+        sa.PrimaryKeyConstraint('id', name='pk_stage_reports'),
+        sa.UniqueConstraint(
+            'timeline_event_id', name='uq_stage_reports_timeline_event_id'
+        ),
+        sa.UniqueConstraint('public_id', name='uq_stage_reports_public_id'),
+        sa.CheckConstraint(
+            "kind IN ('interview', 'offer', 'denied')",
+            name='ck_stage_reports_kind',
+        ),
+        sa.CheckConstraint(
+            '(skipped AND report_stage_type_id IS NULL '
+            'AND stage_name IS NULL AND difficulty IS NULL '
+            'AND notes IS NULL AND how IS NULL AND feedback IS NULL '
+            'AND negotiation IS NULL) '
+            'OR (NOT skipped AND difficulty IS NOT NULL '
+            'AND notes IS NOT NULL)',
+            name='ck_stage_reports_content',
+        ),
+        sa.CheckConstraint(
+            'difficulty BETWEEN 1 AND 5',
+            name='ck_stage_reports_difficulty',
+        ),
+        sa.CheckConstraint(
+            "kind <> 'interview' OR (how IS NULL AND feedback IS NULL "
+            'AND negotiation IS NULL '
+            'AND (skipped OR report_stage_type_id IS NOT NULL))',
+            name='ck_stage_reports_interview',
+        ),
+        sa.CheckConstraint(
+            "kind <> 'offer' OR (report_stage_type_id IS NULL "
+            'AND stage_name IS NULL AND feedback IS NULL '
+            'AND (skipped OR (how IS NOT NULL AND negotiation IS NOT NULL '
+            "AND how IN ('call', 'email', 'meeting', 'platform_message') "
+            "AND negotiation IN ('yes', 'some', 'no', 'didnt_try'))))",
+            name='ck_stage_reports_offer',
+        ),
+        sa.CheckConstraint(
+            "kind <> 'denied' OR (report_stage_type_id IS NULL "
+            'AND stage_name IS NULL AND negotiation IS NULL '
+            'AND (skipped OR (how IS NOT NULL AND feedback IS NOT NULL '
+            "AND how IN ('email', 'call', 'platform_message', "
+            "'in_interview', 'no_answer') "
+            "AND feedback IN ('specific', 'generic', 'none'))))",
+            name='ck_stage_reports_denied',
+        ),
+        sa.Index('ix_stage_reports_user_id', 'user_id'),
+    )
+
+    timeline_event_id: Mapped[int] = mapped_column(
+        sa.BigInteger,
+        sa.ForeignKey(
+            'timeline_events.id',
+            ondelete='CASCADE',
+            name='fk_stage_reports_timeline_event_id',
+        ),
+        nullable=False,
+    )
+    user_id: Mapped[int] = mapped_column(
+        sa.BigInteger,
+        sa.ForeignKey(
+            'users.id', ondelete='CASCADE', name='fk_stage_reports_user_id'
+        ),
+        nullable=False,
+    )
+    public_id: Mapped[str] = mapped_column(sa.String(22), nullable=False)
+    kind: Mapped[str] = mapped_column(sa.String(10), nullable=False)
+    skipped: Mapped[bool] = mapped_column(
+        sa.Boolean, nullable=False, default=False, server_default=sa.false()
+    )
+    report_stage_type_id: Mapped[int | None] = mapped_column(
+        sa.BigInteger,
+        sa.ForeignKey(
+            'report_stage_types.id',
+            ondelete='RESTRICT',
+            name='fk_stage_reports_report_stage_type_id',
+        ),
+        nullable=True,
+    )
+    stage_name: Mapped[str | None] = mapped_column(sa.String(40), nullable=True)
+    difficulty: Mapped[int | None] = mapped_column(
+        sa.SmallInteger, nullable=True
+    )
+    notes: Mapped[str | None] = mapped_column(sa.String(1000), nullable=True)
+    how: Mapped[str | None] = mapped_column(sa.String(20), nullable=True)
+    feedback: Mapped[str | None] = mapped_column(sa.String(10), nullable=True)
+    negotiation: Mapped[str | None] = mapped_column(
+        sa.String(10), nullable=True
+    )
+    hidden_at: Mapped[datetime | None] = mapped_column(
+        sa.DateTime(timezone=True), nullable=True
+    )
+    removed_at: Mapped[datetime | None] = mapped_column(
+        sa.DateTime(timezone=True), nullable=True
     )
 
 

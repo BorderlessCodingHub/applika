@@ -3,10 +3,15 @@ import { describe, expect, it } from "vitest";
 import { buildConversionRows } from "./step-conversion-chart";
 import { buildAvgDaysRows } from "./avg-days-per-step-chart";
 import {
-  TIMELINE_STAGES,
   stageLabel,
   stageShortLabel,
+  timelineStages,
 } from "@/components/timeline/timeline-options";
+import { setInterviewTypeCatalog } from "@/lib/interview-type-label";
+import {
+  SEED_INTERVIEW_TYPE_ROWS,
+  interviewTypeRow,
+} from "@/test/interview-types";
 import type { StepAvgDays, StepConversion } from "@/services/types/statistics";
 
 /**
@@ -17,14 +22,16 @@ import type { StepAvgDays, StepConversion } from "@/services/types/statistics";
  */
 
 describe("StepConversionChart row building", () => {
-  it("always renders exactly the 9 TIMELINE_STAGES, in order", () => {
+  it("renders the 9 seeded stages, in order", () => {
     const rows = buildConversionRows(undefined);
     expect(rows).toHaveLength(9);
     expect(rows.map((r) => r.shortLabel)).toEqual(
-      TIMELINE_STAGES.map((s) => stageShortLabel(s.eventType, s.interviewType)),
+      timelineStages().map((s) =>
+        stageShortLabel(s.eventType, s.interviewType),
+      ),
     );
     expect(rows.map((r) => r.fullLabel)).toEqual(
-      TIMELINE_STAGES.map((s) => stageLabel(s.eventType, s.interviewType)),
+      timelineStages().map((s) => stageLabel(s.eventType, s.interviewType)),
     );
   });
 
@@ -53,11 +60,13 @@ describe("StepConversionChart row building", () => {
 });
 
 describe("AvgDaysPerStepChart row building", () => {
-  it("always renders exactly the 9 TIMELINE_STAGES, in order", () => {
+  it("renders the 9 seeded stages, in order", () => {
     const rows = buildAvgDaysRows(undefined);
     expect(rows).toHaveLength(9);
     expect(rows.map((r) => r.shortLabel)).toEqual(
-      TIMELINE_STAGES.map((s) => stageShortLabel(s.eventType, s.interviewType)),
+      timelineStages().map((s) =>
+        stageShortLabel(s.eventType, s.interviewType),
+      ),
     );
   });
 
@@ -73,5 +82,47 @@ describe("AvgDaysPerStepChart row building", () => {
     for (const row of untouched) {
       expect(row.average_days).toBe(0);
     }
+  });
+});
+
+describe("stage rows follow the managed interview types (ADR-0029)", () => {
+  it("puts an admin-created type where the admins put it and drops an archived one", () => {
+    setInterviewTypeCatalog([
+      interviewTypeRow({
+        key: "pair_programming",
+        name_en: "Pair programming",
+        sort_order: 0,
+      }),
+      ...SEED_INTERVIEW_TYPE_ROWS.map((row) =>
+        row.key === "cultural" ? { ...row, archived: true } : row,
+      ),
+    ]);
+
+    const rows = buildConversionRows(undefined);
+
+    expect(rows).toHaveLength(9);
+    expect(rows[0].fullLabel).toBe("Interview - Pair programming");
+    expect(rows[0].shortLabel).toBe("Pair programming");
+    expect(rows.map((r) => r.fullLabel)).not.toContain("Interview - Cultural");
+  });
+
+  it("keeps an archived type while the user has data in it", () => {
+    setInterviewTypeCatalog(
+      SEED_INTERVIEW_TYPE_ROWS.map((row) =>
+        row.key === "cultural" ? { ...row, archived: true } : row,
+      ),
+    );
+    const apiRows: StepAvgDays[] = [
+      { event_type: "interview", interview_type: "cultural", average_days: 3 },
+    ];
+
+    const rows = buildAvgDaysRows(apiRows);
+
+    expect(rows).toHaveLength(9);
+    expect(
+      rows.find((r) => r.fullLabel === "Interview - Cultural"),
+    ).toMatchObject({
+      average_days: 3,
+    });
   });
 });

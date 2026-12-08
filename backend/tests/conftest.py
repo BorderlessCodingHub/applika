@@ -40,6 +40,10 @@ from app.presentation.dependencies import (
 from tests.base_db_setup import base_data
 from tests.features_seed import enrol, seed_cvs_feature, seed_jobs_feature
 from tests.fixtures.borderless.fake_oidc import FakeBorderless, load_config
+from tests.interview_types_seed import (
+    SEED_INTERVIEW_TYPE_KEYS,
+    seed_interview_types,
+)
 
 # The fake Borderless every test drives (ADR-0026 §12): synthetic client
 # credentials from ``tests/fixtures/borderless/accounts.json``.
@@ -307,9 +311,20 @@ async def async_engine(db_container: PostgresContainer):
     async with async_engine.begin() as conn:
         await conn.run_sync(Base.metadata.drop_all)
         await conn.run_sync(Base.metadata.create_all)
+        # ADR-0029: every interview event names a row of interview_types
+        # (FK), and create_all seeds none.
+        await seed_interview_types(conn)
 
     yield async_engine
     await async_engine.dispose()
+
+
+@pytest.fixture
+def interview_types_seed(async_engine: AsyncEngine) -> tuple[str, ...]:
+    """The seven seeded interview type keys, in order. ``async_engine``
+    already inserted them (and the seven report stage types) for every
+    test; a test names this fixture to say it relies on them."""
+    return SEED_INTERVIEW_TYPE_KEYS
 
 
 @pytest_asyncio.fixture

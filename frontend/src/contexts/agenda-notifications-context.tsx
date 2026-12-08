@@ -10,6 +10,7 @@ import {
 } from "react";
 import type { ReactNode } from "react";
 import type { AgendaStep } from "@/services/types/applications";
+import { useInterviewTypes } from "@/hooks/use-interview-types";
 import { useAgenda } from "@/hooks/use-user";
 import { stageLabel } from "@/components/timeline/timeline-options";
 import { word } from "@/i18n/translator";
@@ -79,6 +80,9 @@ export function AgendaNotificationsProvider({
   children: ReactNode;
 }) {
   const { data: steps } = useAgenda();
+  // ADR-0029: every signed-in page loads the managed interview types, so the
+  // labels everywhere (and these alerts) name them from the table.
+  useInterviewTypes();
   const [enabledIds, setEnabledIds] = useState<Set<string>>(() =>
     readEnabled(),
   );

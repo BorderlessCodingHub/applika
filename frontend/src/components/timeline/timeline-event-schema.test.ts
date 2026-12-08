@@ -179,9 +179,17 @@ describe("timelineEventSchema — interview variant", () => {
     ).toBe(true);
   });
 
-  it("rejects an unknown interview_type value", () => {
+  it("takes any managed key, the API says whether it is active (ADR-0029)", () => {
+    expect(
+      timelineEventSchema.safeParse(
+        interviewValues({ interview_type: "pair_programming" }),
+      ).success,
+    ).toBe(true);
+  });
+
+  it("rejects an empty interview_type", () => {
     const result = timelineEventSchema.safeParse(
-      interviewValues({ interview_type: "not-a-type" as never }),
+      interviewValues({ interview_type: "" }),
     );
     expect(result.success).toBe(false);
   });

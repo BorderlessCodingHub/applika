@@ -15,7 +15,10 @@ The write body is validated in cross-field passes (``model_validator``, mode
   shared ``salaryperiod`` enum keeps it for the application's expected
   salary). ``annual`` from an installed CLI is accepted as ``annually``.
 * **Interview type** (applika, R-002/R-003): only on an ``interview``, where
-  it defaults to ``unknown``; on any other type it is refused.
+  it defaults to ``unknown``; on any other type it is refused. It is the
+  managed key of an ``interview_types`` row (ADR-0029), a plain string with
+  no OpenAPI enum: the use case refuses an unknown or archived key with 422
+  EVT-1014, and keeps the archived key an edited event already holds.
 * **Denied reason** (R-033..R-036, the same pattern): only on a
   ``denied`` event, where it defaults to ``unknown``; on any other type it
   is refused.
@@ -63,7 +66,7 @@ class _TimelineEventWrite(BaseSchema):
     """The full write body of a timeline event (create and replace)."""
 
     event_type: EventType
-    interview_type: InterviewType | None = None
+    interview_type: str | None = None
     denied_reason: DeniedReason | None = None
     event_date: date
     start_time: time | None = None
@@ -116,7 +119,7 @@ class _TimelineEventWrite(BaseSchema):
     def _validate_interview_type(self) -> '_TimelineEventWrite':
         if self.event_type is EventType.INTERVIEW:
             if self.interview_type is None:
-                self.interview_type = InterviewType.UNKNOWN
+                self.interview_type = InterviewType.UNKNOWN.value
         elif self.interview_type is not None:
             raise ValueError(
                 'interview_type is only allowed on interview events'
@@ -160,7 +163,7 @@ class TimelineEventOut(BaseSchema):
     application_id: SnowflakeID
     user_id: SnowflakeID
     event_type: EventType
-    interview_type: InterviewType | None = None
+    interview_type: str | None = None
     denied_reason: DeniedReason | None = None
     event_date: date
     start_time: time | None = None

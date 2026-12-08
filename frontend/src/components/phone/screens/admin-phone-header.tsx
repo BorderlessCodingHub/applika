@@ -18,6 +18,8 @@ export const ADMIN_BOARD_PATHS: ReadonlySet<string> = new Set([
   "/admin/features",
   "/admin/features/view",
   "/admin/report-webhooks",
+  "/admin/interview-types",
+  "/admin/interview-types/stages",
 ]);
 
 /** v3/AdminFeatureView draws only the bar's "System" pill: the page heads itself, no chips. */
@@ -52,6 +54,14 @@ export const SECTION_HEADS: Readonly<
     title: "admin.webhooks.page.title",
     lead: "admin.webhooks.page.description",
   },
+  "/admin/interview-types": {
+    title: "admin.interviewTypes.title",
+    lead: "admin.interviewTypes.types.lead",
+  },
+  "/admin/interview-types/stages": {
+    title: "admin.interviewTypes.title",
+    lead: "admin.interviewTypes.stages.lead",
+  },
 };
 
 export function isAdminBoardPath(pathname: string): boolean {
@@ -65,7 +75,7 @@ function isCurrent(href: string, exact: boolean | undefined, path: string) {
 
 /**
  * v2/Admin's header below md, over every `/admin/*` page as `AdminNav` is at
- * md and up: "Admin Console" (Dashboard, Jobs), its lead, the seven sections
+ * md and up: "Admin Console" (Dashboard, Jobs), its lead, the eight sections
  * as chips (links, the current one `aria-current="page"`), and the bar's
  * "System" pill. A v3 section (`SECTION_HEADS`) puts its own title (26px)
  * and lead there; a feature's page (`PILL_ONLY_PATHS`) gets the pill alone.

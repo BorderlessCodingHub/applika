@@ -7810,4 +7810,344 @@
   .ph-btn.ph-sm.ph-acv-full {
     flex: 1 0 100%;
   }
+
+  /* AdminTypes / AdminStages (+ AdminTypeEdit, AdminStageEdit): the admin
+     Interview types tab (ADR-0029), under the admin header's chips. */
+
+  .ph-it-body {
+    padding: 0 20px calc(40px + env(safe-area-inset-bottom, 0px));
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .ph-seg.ph-it-seg {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ph-it-count {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 13px;
+    color: var(--muted-foreground);
+  }
+
+  .ph-it-notice {
+    margin: 0;
+    padding: 12px 14px;
+    border-radius: 14px;
+    background: var(--primary-muted);
+    font-size: 14px;
+  }
+
+  .ph-it-notice[data-tone="alert"] {
+    background: color-mix(in oklab, var(--destructive) 14%, transparent);
+    color: var(--destructive-text);
+  }
+
+  .ph-it-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .ph-it-card {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .ph-it-card-stage {
+    gap: 8px;
+  }
+
+  .ph-it-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  .ph-it-main {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .ph-it-name {
+    display: block;
+    font-size: 16px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  .ph-it-sub {
+    display: block;
+    overflow-wrap: anywhere;
+  }
+
+  .ph-it-more {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    margin: -10px -10px 0 0;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--muted-foreground);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
+
+  .ph-it-prefill {
+    display: grid;
+    grid-template-columns: 76px minmax(0, 1fr);
+    align-items: center;
+    gap: 8px;
+  }
+
+  .ph-it-select {
+    width: 100%;
+    height: 44px;
+    padding: 0 10px;
+    border-radius: 14px;
+    border: 1px solid var(--border-strong);
+    background: var(--background);
+    color: var(--foreground);
+    font-size: 15px;
+    box-sizing: border-box;
+  }
+
+  .ph-it-select:disabled {
+    opacity: 0.6;
+  }
+
+  .ph-it-topics-line {
+    color: var(--foreground);
+  }
+
+  .ph-sheet.ph-it-sheet {
+    max-height: 92%;
+    padding: 8px 20px 0;
+  }
+
+  .ph-it-sheet-title {
+    font-size: 20px;
+  }
+
+  .ph-it-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px 0 28px;
+  }
+
+  .ph-it-actions > .ph-btn[aria-disabled="true"] {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  .ph-it-form {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .ph-it-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    padding: 4px 0 16px;
+  }
+
+  .ph-it-names {
+    display: grid;
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .ph-it-lbl {
+    display: block;
+    margin: 0 0 6px;
+    padding: 0;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--foreground);
+  }
+
+  .ph-it-req {
+    margin-left: 2px;
+    color: var(--destructive-text);
+  }
+
+  .ph-it-input {
+    width: 100%;
+    height: 48px;
+    padding: 0 14px;
+    border-radius: 14px;
+    border: 1px solid var(--border-strong);
+    background: var(--background);
+    color: var(--foreground);
+    font-size: 16px;
+    box-sizing: border-box;
+  }
+
+  .ph-it-input[aria-invalid="true"] {
+    border-color: var(--destructive);
+  }
+
+  .ph-it-key {
+    background: var(--muted);
+    color: var(--muted-foreground);
+  }
+
+  .ph-it-gap {
+    margin-top: 6px;
+  }
+
+  .ph-it-fs {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .ph-it-legend {
+    margin-bottom: 8px;
+  }
+
+  .ph-it-radios {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .ph-it-radio {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 48px;
+    padding: 0 12px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: var(--background);
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 500;
+  }
+
+  .ph-it-radio:has(input:checked) {
+    border-color: var(--primary);
+    background: var(--primary-muted);
+  }
+
+  .ph-it-radio:has(input:disabled) {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+
+  .ph-it-radio:has(input:focus-visible) {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+
+  .ph-it-dot {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    border-radius: 999px;
+    box-sizing: border-box;
+    border: 2px solid var(--border-strong);
+  }
+
+  .ph-it-radio:has(input:checked) .ph-it-dot {
+    border: 5px solid var(--primary);
+  }
+
+  .ph-it-error {
+    margin: 6px 0 0;
+    font-size: 13px;
+    color: var(--destructive-text);
+  }
+
+  .ph-it-topics {
+    list-style: none;
+    margin: 0 0 8px;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .ph-it-topic {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 44px;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .ph-it-topic > .ph-it-error {
+    grid-column: 1 / -1;
+    margin: 0;
+  }
+
+  .ph-it-topic-x {
+    width: 44px;
+    height: 44px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--muted-foreground);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
+
+  .ph-chip.ph-it-add[aria-disabled="true"] {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  .ph-it-foot {
+    flex: none;
+    margin: 0 -20px;
+    padding: 10px 20px calc(28px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .ph-it-foot-row {
+    display: flex;
+    gap: 8px;
+  }
+
+  .ph-btn.ph-it-cancel {
+    width: 120px;
+    flex: none;
+  }
+
+  .ph-btn.ph-it-save {
+    flex: 1;
+  }
+
+  .ph-btn.ph-it-save[aria-disabled="true"] {
+    opacity: 0.4;
+    box-shadow: none;
+    cursor: not-allowed;
+  }
 }

@@ -6,10 +6,12 @@ import {
   type ComponentType,
   type ReactNode,
 } from "react";
-import { afterEach, vi } from "vitest";
+import { afterEach, beforeEach, vi } from "vitest";
 
 import en from "@/i18n/messages/en.json";
 import { setTranslatorLocale } from "@/i18n/translator";
+import { setInterviewTypeCatalog } from "@/lib/interview-type-label";
+import { SEED_INTERVIEW_TYPE_ROWS } from "@/test/interview-types";
 
 /*
  * Every component reads its words through next-intl (ADR-0025), so every
@@ -60,6 +62,13 @@ vi.mock("@testing-library/react", async (importOriginal) => {
 // A test that switched the language must not leak it into the next one.
 afterEach(() => {
   setTranslatorLocale("en", en);
+});
+
+// ADR-0029: interview type names come from `GET /interview-types`. Every
+// test starts with the seven seeded rows in the catalog, as a signed-in
+// page has them once the shell's query lands.
+beforeEach(() => {
+  setInterviewTypeCatalog(SEED_INTERVIEW_TYPE_ROWS);
 });
 
 // jsdom implements neither the Pointer Events capture API nor

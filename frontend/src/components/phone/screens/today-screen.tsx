@@ -19,6 +19,7 @@ import { fromQuery, mapLoad } from "@/components/phone/phone-query-load";
 import { PhoneTimelineDialog } from "@/components/phone/phone-timeline-dialog";
 import { useAuth } from "@/contexts/auth-context";
 import { useApplications } from "@/hooks/use-applications";
+import { useInterviewTypeCatalog } from "@/hooks/use-interview-types";
 import { useMinuteClock } from "@/hooks/use-minute-clock";
 import { useGeneralStats } from "@/hooks/use-statistics";
 import { useAgenda } from "@/hooks/use-user";
@@ -31,7 +32,7 @@ import {
   greeting,
   initials as initialsOf,
   parseDayKey,
-  stageTitleKey,
+  stageTitle,
   upcomingAgenda,
   type DayPart,
   type TimeToStart,
@@ -486,7 +487,9 @@ export function agendaTimeRange(step: AgendaStep): string | undefined {
  * update and Close it open today's timeline event dialog.
  */
 export function TodayScreen() {
-  const tStage = useTranslations("phone.stageTitle");
+  // The stage titles read the language and the managed types (ADR-0029).
+  useTranslations("phone.stageTitle");
+  useInterviewTypeCatalog();
   const tAgenda = useTranslations("agenda");
   const { user } = useAuth();
   // Protected pages render after auth: `user` is there; the blank one only types it.
@@ -511,9 +514,7 @@ export function TodayScreen() {
       next: nextStep
         ? {
             applicationId: nextStep.application_id,
-            title: tStage(
-              stageTitleKey(nextStep.event_type, nextStep.interview_type),
-            ),
+            title: stageTitle(nextStep.event_type, nextStep.interview_type),
             company: nextStep.company_name,
             role: nextStep.role,
             startsIn: agendaTimeToStart(nextStep, now),
@@ -523,7 +524,7 @@ export function TodayScreen() {
       upcoming: upcoming.slice(1, 1 + TODAY_UPCOMING_COUNT).map((step) => ({
         id: step.id,
         applicationId: step.application_id,
-        title: tStage(stageTitleKey(step.event_type, step.interview_type)),
+        title: stageTitle(step.event_type, step.interview_type),
         company: step.company_name,
         date: parseDayKey(agendaDay(step)),
         time: getDisplayTime(step)?.time,

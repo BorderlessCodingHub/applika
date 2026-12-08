@@ -2,6 +2,7 @@ import { api } from "@/lib/api-client";
 import type { ITimelineService } from "@/services/interfaces/i-timeline-service";
 import type {
   CreateTimelineEventPayload,
+  InterviewTypeRow,
   TimelineEvent,
   UpdateTimelineEventPayload,
 } from "@/services/types/timeline";
@@ -45,5 +46,10 @@ export class TimelineService implements ITimelineService {
 
   async remove(applicationId: string, eventId: string): Promise<void> {
     await api.delete(`/applications/${applicationId}/timeline/${eventId}`);
+  }
+
+  async listInterviewTypes(): Promise<InterviewTypeRow[]> {
+    const { data } = await api.get<InterviewTypeRow[]>("/interview-types");
+    return data;
   }
 }

@@ -2,7 +2,6 @@ import { z } from "zod";
 
 import {
   DENIED_REASONS,
-  INTERVIEW_TYPES,
   SALARY_CURRENCIES,
   type TimelineEventView,
 } from "@/components/timeline/timeline-types";
@@ -17,7 +16,8 @@ import { word } from "@/i18n/translator";
  *
  * A zod DISCRIMINATED UNION keyed on `event_type`, with `interview_type`:
  * the `interview` branch carries `interview_type`
- * (one of the 7 hardcoded types, default `unknown`) and no salary; the `offer`
+ * (the key of a managed interview type, ADR-0029, default `unknown`; the API
+ * says whether it is active, 422 EVT-1014) and no salary; the `offer`
  * branch REQUIRES the salary trio (period restricted to `monthly | annually`,
  * a non-negative amount, and one of the 20 currencies) and no `interview_type`;
  * the `denied` branch REQUIRES `denied_reason` (one of the 10 hardcoded
@@ -112,10 +112,10 @@ function validateSchedule(
   }
 }
 
-/** Interview branch — `interview_type` is required (default `unknown`). No salary, no reason. */
+/** Interview branch — `interview_type` is required (a managed key, default `unknown`). No salary, no reason. */
 const interviewSchema = z.object({
   event_type: z.literal("interview"),
-  interview_type: z.enum(INTERVIEW_TYPES),
+  interview_type: z.string().min(1),
   denied_reason: z.string().optional(),
   ...commonShape,
   salary_period: z.string().optional(),

@@ -18,8 +18,13 @@ export const TIMELINE_EVENT_TYPES = ["interview", "offer", "denied"] as const;
 export type TimelineEventType = (typeof TIMELINE_EVENT_TYPES)[number];
 
 /**
- * Hardcoded 7-value interview type, carried only by `interview` events. Order is
- * the API's (and the dashboard's stage order). `unknown` is the default.
+ * The seven seeded interview type keys (ADR-0029). Interview types are an
+ * admin-managed table since then: the API sends any key an admin created,
+ * in the admins' order, and the names come from the table
+ * (`@/lib/interview-type-label`). These seven stay as constants only: the
+ * system default `unknown`, the one-per-application `initial_screening`,
+ * and the seeds whose short chart labels and phone titles live in the
+ * message files.
  */
 export const INTERVIEW_TYPES = [
   "unknown",
@@ -31,7 +36,17 @@ export const INTERVIEW_TYPES = [
   "final",
 ] as const;
 
-export type InterviewType = (typeof INTERVIEW_TYPES)[number];
+export type SeededInterviewType = (typeof INTERVIEW_TYPES)[number];
+
+/** A managed interview type key: any key the API sends (ADR-0029). */
+export type InterviewType = string;
+
+/** Whether `key` is one of the seven seeded keys. */
+export function isSeededInterviewType(
+  key: string | null | undefined,
+): key is SeededInterviewType {
+  return (INTERVIEW_TYPES as readonly string[]).includes(key ?? "");
+}
 
 /**
  * Hardcoded 10-value reason, carried only by `denied` events. Order

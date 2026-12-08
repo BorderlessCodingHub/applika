@@ -5,7 +5,6 @@ import {
 } from "./users";
 import type {
   DeniedReason,
-  InterviewType,
   OfferSalaryPeriod,
   SalaryCurrency,
   TimelineEventType,
@@ -28,7 +27,7 @@ export interface AgendaStep {
   id: string;
   step_date: string;
   event_type: TimelineEventType;
-  interview_type?: InterviewType | null;
+  interview_type?: string | null;
   start_time?: string;
   end_time?: string;
   timezone?: string;
@@ -100,7 +99,7 @@ export interface Application {
 export interface ApplicationLastEvent {
   id: string;
   event_type: TimelineEventType;
-  interview_type: InterviewType | null;
+  interview_type: string | null;
   denied_reason: DeniedReason | null;
   date: string;
 }

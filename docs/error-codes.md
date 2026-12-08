@@ -18,20 +18,20 @@ is written `<name>`, and `<name>` is a key of `params`.
 | AUTH | Sign-in, sessions, tokens, GitHub restore, MCP tokens (and the retired CLI sign-in and device codes) | 52 |
 | USR | The signed-in user (`/users/me*`) and user lookups | 1 |
 | APP | Applications, drafts, finalize, reopen (and the retired compatibility step routes) | 14 |
-| EVT | Application timeline events | 10 |
+| EVT | Application timeline events | 11 |
 | CAT | Companies, platforms, supports | 5 |
 | CV | Master CVs, CV copies, fit, exports | 10 |
 | JOB | Jobs, dismissals, saved searches | 4 |
 | CYC | Cycles | 2 |
 | RPT | Reports and the membership badges they need | 8 |
 | FDB | Feedback (no error of its own yet) | 0 |
-| ADM | Every `/admin/*` route | 18 |
+| ADM | Every `/admin/*` route | 23 |
 
 ## Codes
 
 | code | status | detail (English) | params | description | raised by |
 |---|---|---|---|---|---|
-| GEN-1001 | 404 | `Not Found` | — | No route matches the path, or the route belongs to a beta feature the caller cannot see. Both answers are byte-equal (ADR-0018). | router (unknown path); `require_feature` |
+| GEN-1001 | 404 | `Not Found` | — | No route matches the path, or the route belongs to a beta feature the caller cannot see. Both answers are byte-equal (ADR-0018). An interview type or report stage type key with no row on an admin route answers the same. | router (unknown path); `require_feature`; `/admin/interview-types/{key}*`, `/admin/report-stage-types/{key}*` |
 | GEN-1002 | 405 | `Method Not Allowed` | — | The path exists but not for this HTTP method. The `Allow` header is kept. | router |
 | GEN-1003 | 422 | (FastAPI list of field errors) | — | The request failed validation. `detail` is the unchanged list of field errors; `NoInputEchoRoute` routes drop `input` from it. One code for every validation error. | every route; `NoInputEchoRoute` |
 | GEN-1004 | 429 | `Too many requests. Try again in <seconds> seconds.` | `seconds` | The API rate limit for the caller is spent (ADR-0015). `Retry-After` and the `X-RateLimit-*` headers are kept; `params.seconds` equals `Retry-After`. | `RateLimitMiddleware` |
@@ -116,6 +116,7 @@ is written `<name>`, and `<name>` is a key of `params`.
 | EVT-1008 | 422 | `start_time, end_time and timezone are only allowed on interview events` | — | A schedule sent on an event that is not an interview. | timeline event create and update (`rules.py`) |
 | EVT-1009 | 422 | `offer salary_period must be monthly or annually` | — | An offer salary period other than monthly or annually. | timeline event create and update (`rules.py`) |
 | EVT-1010 | 409 | `This application already has an initial screening interview; an application can have only one` | — | A second initial screening interview on one application. | timeline event create and update |
+| EVT-1014 | 422 | `Unknown or archived interview or stage type: <key>` | `key` | The interview type (or report stage type) key names no row, or names an archived one where a new value is chosen. An edited event keeps the archived key it already holds. `params.key` is the key sent. Was GEN-1003 while the type was a fixed enum (ADR-0029). | timeline event create and update (`rules.py`); `POST /admin/interview-types`, `PATCH /admin/interview-types/{key}` (the report stage type); `PUT /admin/interview-types/order`, `PUT /admin/report-stage-types/order` |
 | CAT-1001 | 404 | `Company not found` | — | The company does not exist or is not visible to the caller. | catalog resolve, drafts, admin company routes |
 | CAT-1002 | 404 | `Platform not found` | — | The platform does not exist or is not visible to the caller. | catalog resolve, draft from a job, admin platform routes |
 | CAT-1003 | 409 | `A platform with this name already exists: <name>` | `name` | The caller already sees a platform with this name, ignoring case. `params.name` is that platform's name. | `POST /platforms` |
@@ -163,3 +164,8 @@ is written `<name>`, and `<name>` is a key of `params`.
 | ADM-1016 | 422 | `Each badge can be chosen once` | — | The same badge twice on one webhook. | `/admin/report-webhooks` (`validators/report_webhook.py`) |
 | ADM-1017 | 422 | `Label must be at most <max> characters` | `max` | The webhook label is too long. `params.max` is the limit. | `/admin/report-webhooks` (`validators/report_webhook.py`) |
 | ADM-1018 | 409 | `This webhook is already configured` | — | The webhook URL is already configured. | `/admin/report-webhooks` (`ReportWebhookRepository`) |
+| ADM-1019 | 409 | `A type with this key already exists: <key>` | `key` | The key made from the English name is taken by another interview type (or report stage type), archived ones included. `params.key` is that key. | `POST /admin/interview-types`, `POST /admin/report-stage-types` |
+| ADM-1020 | 409 | `This type is in use: archive it instead` | — | Deleting an interview type an event names (or one of the seven seeded types, which the previous release still writes), or a report stage type an interview type pre-fills or a report is filed under. | `DELETE /admin/interview-types/{key}`, `DELETE /admin/report-stage-types/{key}` |
+| ADM-1021 | 409 | `A system type cannot be archived, deleted or remapped` | — | Archiving, restoring or deleting the system rows `unknown` (interview type) and `other` (report stage type), or making `unknown` pre-fill another stage. | `/admin/interview-types/{key}*`, `/admin/report-stage-types/{key}*` |
+| ADM-1022 | 409 | `An interview type pre-fills this stage type: remap it first` | — | Archiving a report stage type that an interview type, archived or not, pre-fills. | `POST /admin/report-stage-types/{key}/archive` |
+| ADM-1023 | 422 | `A stage type holds at most <max> suggested topics` | `max` | More than 12 suggested topics on a report stage type. `params.max` is the limit. | `POST /admin/report-stage-types`, `PATCH /admin/report-stage-types/{key}` |

@@ -1,5 +1,6 @@
 import type {
   CreateTimelineEventPayload,
+  InterviewTypeRow,
   TimelineEvent,
   UpdateTimelineEventPayload,
 } from "@/services/types/timeline";
@@ -43,4 +44,9 @@ export interface ITimelineService {
    * 404 if not owned, 409 if archived or closed.
    */
   remove(applicationId: string, eventId: string): Promise<void>;
+  /**
+   * The managed interview types (`GET /interview-types`, ADR-0029): every
+   * row, archived ones too, in the admins' order.
+   */
+  listInterviewTypes(): Promise<InterviewTypeRow[]>;
 }

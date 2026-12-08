@@ -4,10 +4,9 @@
  * Hand-written snake_case types mirroring the backend contract by hand (no
  * OpenAPI codegen in this project). Ids are strings and the offer salary amount
  * is a decimal string on the wire. `event_type` is the hardcoded 3-value enum
- * (NOT a DB catalog) and `interview_type` the hardcoded 7-value enum, carried
- * only by `interview` events — both canonical unions live once in
- * `@/components/timeline/timeline-types` and are reused here so there is a
- * single definition. Salary fields are present only on `offer` events (DB
+ * (NOT a DB catalog) and `interview_type` the key of an admin-managed
+ * interview type (ADR-0029, `GET /interview-types`), carried only by
+ * `interview` events. Salary fields are present only on `offer` events (DB
  * CHECK); the create/update payloads model that with a discriminated union so
  * the three fields are omitted for every other type and required for offers.
  *
@@ -17,7 +16,6 @@
 
 import type {
   DeniedReason,
-  InterviewType,
   OfferSalaryPeriod,
   SalaryCurrency,
   SalaryPeriod,
@@ -43,8 +41,8 @@ export interface TimelineEvent {
   user_id: string;
   /** Hardcoded 3-value type (`interview | offer | denied`); note/feedback are gone (ADR 0020). */
   event_type: TimelineEventType;
-  /** Interview-only: one of the 7 hardcoded interview types. */
-  interview_type: InterviewType | null;
+  /** Interview-only: the key of a managed interview type (ADR-0029). */
+  interview_type: string | null;
   /** Denied-only: one of the 10 hardcoded reasons. */
   denied_reason: DeniedReason | null;
   /** ISO-8601 calendar date (`YYYY-MM-DD`). Required. */
@@ -90,7 +88,7 @@ interface TimelineEventBodyBase {
  */
 export interface NonOfferTimelineEventPayload extends TimelineEventBodyBase {
   event_type: Exclude<TimelineEventType, "offer">;
-  interview_type?: InterviewType;
+  interview_type?: string;
   denied_reason?: DeniedReason;
 }
 
@@ -119,3 +117,19 @@ export type CreateTimelineEventPayload =
  * replacement (not a patch), so the shape is identical to the create body.
  */
 export type UpdateTimelineEventPayload = CreateTimelineEventPayload;
+
+/**
+ * One row of `GET /interview-types` (ADR-0029): every managed interview
+ * type, archived ones too, in the admins' order. The picker offers the rows
+ * with `archived` false; an event keeps showing an archived type's name.
+ * `report_stage_type` is the key of the report stage type it pre-fills.
+ */
+export interface InterviewTypeRow {
+  key: string;
+  name_en: string;
+  name_pt_br: string;
+  sort_order: number;
+  is_system: boolean;
+  archived: boolean;
+  report_stage_type: string;
+}

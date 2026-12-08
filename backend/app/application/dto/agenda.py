@@ -2,7 +2,7 @@ from datetime import date, time
 
 from pydantic import BaseModel, ConfigDict
 
-from app.core.enums import EventType, InterviewType
+from app.core.enums import EventType
 
 
 class AgendaStepDTO(BaseModel):
@@ -17,7 +17,7 @@ class AgendaStepDTO(BaseModel):
     id: int
     step_date: date
     event_type: EventType
-    interview_type: InterviewType | None = None
+    interview_type: str | None = None
     start_time: time | None = None
     end_time: time | None = None
     timezone: str | None = None

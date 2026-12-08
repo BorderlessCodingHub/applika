@@ -892,9 +892,11 @@ note and feedback into an interview of type `unknown` and kept the original
 in `timeline_events.event_type_old`, which no model maps and no code reads;
 its switch-over trigger is dropped by `647a047921ec`. Former notes count in
 the `unknown` stage, in new reports' `interviews_completed_fortnight` and in
-the agenda. `interview_type` (`unknown`, `initial_screening`, `technical`,
-`cultural`, `hiring_manager`, `take_home`, `final`) is set on interviews only
-and defaults to `unknown`; on any other type it is a 422. An offer needs
+the agenda. `interview_type` (the key of a managed interview type,
+ADR-0029: the seven seeds `unknown`, `initial_screening`, `technical`,
+`cultural`, `hiring_manager`, `take_home`, `final`, plus any an admin adds)
+is set on interviews only and defaults to `unknown`; on any other type it is
+a 422; an unknown key, or an archived one newly chosen, is 422 EVT-1014. An offer needs
 `salary_amount` (≥ 0, 2-decimal string on the way out), `salary_currency`
 and `salary_period` (`monthly` or `annually` for an offer); every other type
 refuses all three, so turning an offer into something else drops the salary
@@ -1287,7 +1289,7 @@ Defined in `app/core/enums.py`:
 - **Currency**: the 20 supported (applika's original 9 plus 11 added) — USD, BRL, EUR, GBP, CAD, AUD, JPY, CHF, INR, CNY, SEK, NOK, DKK, PLN, SGD, HKD, NZD, MXN, ZAR, AED
 - **SalaryPeriod**: hourly, monthly, annually. `annual` (what `applika-cli` 0.1.4 sends) is accepted on every input **forever** and means annually: `SalaryPeriod._missing_` maps it, so Pydantic accepts it without OpenAPI advertising it. In the database the `salaryperiod` labels are member names (HOURLY, MONTHLY, ANNUAL, ANNUALLY); `SalaryPeriodType` (`domain/models.py`) writes ANNUALLY and reads both ANNUAL and ANNUALLY as annually, so the API never returns `annual`. The contract migration (`ad747aba90fc`, R2) remapped every row that still held the legacy `ANNUAL` label to `ANNUALLY` on `applications`, `users` and `timeline_events`; the PG enum keeps both labels (Postgres cannot drop one) so a not-yet-remapped row, should one ever appear, still reads as `annually`
 - **EventType**: interview, offer, denied (ADR-0020). The PG type `event_type` keeps all five lower-case labels (`note`, `feedback` too); `ck_timeline_events_event_type` allows the three
-- **InterviewType**: unknown, initial_screening, technical, cultural, hiring_manager, take_home, final (PG type `interview_type`); the declaration order is the statistics stage order
+- **InterviewType**: the seven seeded keys only (unknown, initial_screening, technical, cultural, hiring_manager, take_home, final; the PG type `interview_type` that `steps_definition` still uses). Interview types are the admin table `interview_types` since ADR-0029: every reader takes the key as a `str`, the order is `sort_order`, and an unknown or newly chosen archived key is 422 EVT-1014 (`timeline_events/rules.py` `ensure_interview_type`)
 - **ExperienceLevel**: intern, junior, mid_level, senior, staff, lead, principal, specialist
 - **WorkMode**: remote, hybrid, on_site
 - **Availability**: open_to_work, casually_looking, not_looking
@@ -1361,7 +1363,9 @@ Optional (with defaults):
 - Release C (revision `4d3bbb20127f`, ADR-0024 §8) renamed the GitHub-era and Discord objects: `users.github_id_old`, `users.encrypted_github_token_old`, `discord_connections_old` and `discord_report_webhooks_old` stay in the database with their data, unmapped; no code reads or writes them, and they are removed only on an explicit owner order. Its downgrade renames them back and must run before the image is rolled back past Release B
 - **Company**: Job companies (ADR-0014). `is_public` (default `True`) and `created_by` (nullable, `ON DELETE SET NULL`) decide visibility - see **Companies and Platforms** above. Uniqueness is two scoped partial indexes, not one global one: `uq_companies_public_name_url` (`lower(name), url` where public) and `uq_companies_private_owner_name_url` (`created_by, lower(name), url` where private) - two users may hold a private company with the same name and url
 - **Application**: Job applications with tracking, salary info, and country. `is_draft` (ADR-0014) marks a "new application with CV" draft, excluded from every read model by default (`NOT_DRAFT`, see **Application drafts** above)
-- **TimelineEvent**: one entry of an application's timeline (`timeline_events`), typed by `EventType`, with `interview_type` on interviews and the salary triple on offers; rows migrated from `application_steps` kept the step's id
+- **TimelineEvent**: one entry of an application's timeline (`timeline_events`), typed by `EventType`, with `interview_type` on interviews (mapped onto `interview_type_key`, a FK to `interview_types.key`; the legacy enum column is unmapped and kept filled by the transitional sync trigger until Release C) and the salary triple on offers; rows migrated from `application_steps` kept the step's id
+- **InterviewType (table `interview_types`)** and **ReportStageType (`report_stage_types`, topics in `report_stage_topics`)**: shared, admin-managed lists (ADR-0029, `/admin/interview-types`, `/admin/report-stage-types`), addressed by a key made from the English name and fixed at creation; `unknown` and `other` are system rows (never archived or deleted, `unknown` pre-fills `other`); a used row is archived, never deleted; until Release C the seven seeded interview types are never deleted (the previous image writes them through the sync trigger). Tests get the revision's seeds in every database (`tests/interview_types_seed.py`, run by `async_engine`)
+- **StageReport (`stage_reports`)**: mapped as revision `8064c71d218a` creates it; nothing writes it until the stage reports slice
 - **StepDefinition**: the frozen legacy step catalog, read only by the event → step translator (`last_step`, the agenda); `event_type`/`interview_type` are its mapping onto the timeline (`strict=True` steps were the finalize-only ones)
 - The legacy feedback catalog is `feedbacks_definition_old` since revision `11a92f3a9dc1` (ADR-0012 Delta 3, ADR-0028), with its rows and the FK from `applications.feedback_id_old`; no model maps it and no code reads it. Its downgrade renames it back and must run before the image goes back to release B
 - **Platform**: Job platforms (LinkedIn, Indeed, etc.), same private-until-published shape as Company (ADR-0014): `is_public` (default `True`) and `created_by` (nullable, `ON DELETE SET NULL`). `url` is optional - a platform may have none, whoever adds it. Only *private* platform names are scoped unique per creator (`uq_platforms_private_owner_name`, `created_by, lower(name)`) - there is deliberately no uniqueness among public platform names, since production may already hold duplicates

@@ -23,6 +23,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCycleContext } from "@/contexts/cycle-context";
 import { useDeleteTimelineEvent } from "@/hooks/use-delete-timeline-event";
+import { useInterviewTypeCatalog } from "@/hooks/use-interview-types";
 import { useTimeline } from "@/hooks/use-timeline";
 import { word } from "@/i18n/translator";
 import { getApiError } from "@/lib/api-client";
@@ -56,6 +57,8 @@ export function TimelineSection({
   className,
 }: TimelineSectionProps) {
   const t = useTranslations("timeline.section");
+  // The action names carry each type's name from the table (ADR-0029).
+  useInterviewTypeCatalog();
   const applicationId = application.id;
   const { isViewingPastCycle } = useCycleContext();
   const { data, isPending, isError, refetch, isFetching } =

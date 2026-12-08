@@ -263,7 +263,7 @@ async def test_interview_without_type_is_stored_as_unknown(
     assert response.status_code == 201
     assert response.json()['interview_type'] == 'unknown'
     row = await _row(async_engine, response.json()['id'])
-    assert row.interview_type is InterviewType.UNKNOWN
+    assert row.interview_type == InterviewType.UNKNOWN.value
 
 
 @pytest.mark.parametrize('kind', [k.value for k in InterviewType])

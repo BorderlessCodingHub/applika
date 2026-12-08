@@ -20,6 +20,9 @@ from app.presentation.api.borderless_auth import router as borderless_router
 from app.presentation.api.company import router as company_router
 from app.presentation.api.cycle import router as cycle_router
 from app.presentation.api.github_restore import router as restore_router
+from app.presentation.api.interview_types import (
+    router as interview_types_router,
+)
 from app.presentation.api.job_searches import router as job_search_router
 from app.presentation.api.jobs import router as jobs_router
 from app.presentation.api.mcp_tokens import router as mcp_tokens_router
@@ -101,6 +104,7 @@ app.include_router(platform_router)
 app.include_router(application_draft_router)
 app.include_router(application_router)
 app.include_router(timeline_router)
+app.include_router(interview_types_router)
 app.include_router(statistic_router)
 app.include_router(reports_router)
 app.include_router(feedback_router)

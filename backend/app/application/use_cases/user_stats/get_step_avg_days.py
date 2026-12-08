@@ -1,7 +1,7 @@
 from decimal import ROUND_HALF_UP, Decimal
 
 from app.application.dto.statistic import StageAverageDaysDTO
-from app.application.use_cases.user_stats.stages import STAGES
+from app.application.use_cases.user_stats.stages import stages
 from app.domain.repositories.user_statistic_repository import (
     UserStatsRepository,
 )
@@ -13,7 +13,7 @@ def format_decimal(value: Decimal) -> Decimal:
 
 class GetAvgDaysPerStepUseCase:
     """Per stage: average days from ``application_date`` to the stage's
-    events, 0 for a stage with none (R-023)."""
+    events, 0 for a stage with none (R-023), in the admins' order."""
 
     def __init__(self, user_stats_repo: UserStatsRepository):
         self.user_stats_repo = user_stats_repo
@@ -24,6 +24,7 @@ class GetAvgDaysPerStepUseCase:
         averages = await self.user_stats_repo.average_days_per_stage(
             user_id, cycle_id
         )
+        interview_types = await self.user_stats_repo.interview_types()
         return [
             StageAverageDaysDTO(
                 event_type=event_type,
@@ -32,5 +33,5 @@ class GetAvgDaysPerStepUseCase:
                     averages.get((event_type, interview_type), Decimal(0))
                 ),
             )
-            for event_type, interview_type in STAGES
+            for event_type, interview_type in stages(interview_types, averages)
         ]

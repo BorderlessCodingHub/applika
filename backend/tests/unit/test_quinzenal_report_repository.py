@@ -90,13 +90,14 @@ async def test_fortnight_metrics_count_screenings_as_initial_screening_only():
         'offers_count',
     }
     applications, screenings, interviews, active, offers = statements
-    assert "interview_type = 'initial_screening'" in screenings
+    # The managed key's column (ADR-0029), not the legacy enum column.
+    assert "interview_type_key = 'initial_screening'" in screenings
     assert "event_type = 'interview'" in screenings
     # Distinct applications, not events.
     assert 'SELECT DISTINCT' in screenings
     assert 'interview_type' not in interviews
     assert "event_type = 'interview'" in interviews
-    assert "interview_type = 'initial_screening'" in active
+    assert "interview_type_key = 'initial_screening'" in active
     assert 'finalized_at IS NULL' in active
     assert "event_type = 'offer'" in offers
     assert 'timeline_events' not in applications

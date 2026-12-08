@@ -30,7 +30,7 @@ import {
 } from "@/components/agenda/agenda-view";
 import { IconTile } from "@/components/applications/icon-tile";
 import { EmptyState } from "@/components/common/empty-state";
-import { INTERVIEW_TYPE_OPTIONS } from "@/components/timeline/timeline-options";
+import { interviewTypeFilterOptions } from "@/components/timeline/timeline-options";
 import { Badge } from "@/components/ui/badge";
 import { Button, LinkButton } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -45,6 +45,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AgendaScreen } from "@/components/phone/screens/agenda-screen";
 import { useAgendaNotifications } from "@/contexts/agenda-notifications-context";
+import { useInterviewTypeCatalog } from "@/hooks/use-interview-types";
 import { useIsPhone } from "@/hooks/use-is-phone";
 import { useAgenda } from "@/hooks/use-user";
 import { useTimeline } from "@/hooks/use-timeline";
@@ -167,6 +168,12 @@ function AgendaDesktopPage() {
   const t = useTranslations("agenda");
   const [search, setSearch] = useState("");
   const [interviewType, setInterviewType] = useState("all");
+  // The stage filter offers the managed types in the admins' order, plus an
+  // archived one still on an item (ADR-0029), named in the user's language.
+  useInterviewTypeCatalog();
+  const typeOptions = interviewTypeFilterOptions(
+    (steps ?? []).map((step) => step.interview_type),
+  );
 
   const filtered = steps ? filterAgenda(steps, { search, interviewType }) : [];
   const { upcoming, past } = splitAgenda(filtered);
@@ -257,7 +264,7 @@ function AgendaDesktopPage() {
             <SelectContent>
               <SelectGroup>
                 <SelectItem value="all">{t("page.allStages")}</SelectItem>
-                {INTERVIEW_TYPE_OPTIONS.map((option) => (
+                {typeOptions.map((option) => (
                   <SelectItem key={option.value} value={option.value}>
                     {option.label}
                   </SelectItem>

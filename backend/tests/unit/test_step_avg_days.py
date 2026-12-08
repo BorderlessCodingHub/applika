@@ -9,6 +9,8 @@ from app.application.use_cases.user_stats.get_step_avg_days import (
 )
 from app.core.enums import EventType, InterviewType
 
+SEEDED = [{'key': member.value, 'archived': False} for member in InterviewType]
+
 
 def test_format_decimal():
     assert format_decimal(Decimal('3.456')) == Decimal('3.5')
@@ -19,6 +21,7 @@ def test_format_decimal():
 
 async def test_avg_days_per_stage():
     repo = AsyncMock()
+    repo.interview_types.return_value = SEEDED
     repo.average_days_per_stage.return_value = {
         (EventType.INTERVIEW, InterviewType.CULTURAL): Decimal('5.34'),
         (EventType.OFFER, None): Decimal('12.66'),
@@ -46,6 +49,7 @@ async def test_avg_days_per_stage():
 
 async def test_avg_days_empty_lists_every_stage_at_zero():
     repo = AsyncMock()
+    repo.interview_types.return_value = SEEDED
     repo.average_days_per_stage.return_value = {}
 
     use_case = GetAvgDaysPerStepUseCase(repo)
@@ -53,3 +57,26 @@ async def test_avg_days_empty_lists_every_stage_at_zero():
 
     assert len(result) == 9
     assert {r.average_days for r in result} == {Decimal('0.0')}
+
+
+async def test_avg_days_keeps_an_archived_type_with_events_only():
+    """An archived type stays a stage while the user has events of it
+    (ADR-0029: it leaves the picker, never the events)."""
+    repo = AsyncMock()
+    repo.interview_types.return_value = [
+        {'key': 'unknown', 'archived': False},
+        {'key': 'panel', 'archived': True},
+        {'key': 'case_study', 'archived': True},
+    ]
+    repo.average_days_per_stage.return_value = {
+        (EventType.INTERVIEW, 'panel'): Decimal('4'),
+    }
+
+    result = await GetAvgDaysPerStepUseCase(repo).execute(user_id=1)
+
+    assert [(r.interview_type, r.average_days) for r in result] == [
+        ('unknown', Decimal('0.0')),
+        ('panel', Decimal('4.0')),
+        (None, Decimal('0.0')),
+        (None, Decimal('0.0')),
+    ]

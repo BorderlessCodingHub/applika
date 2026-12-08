@@ -66,6 +66,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { useCreateTimelineEvent } from "@/hooks/use-create-timeline-event";
 import { useFinalizeApplication } from "@/hooks/use-finalize-application";
+import { useInterviewTypes } from "@/hooks/use-interview-types";
 import { useUpdateTimelineEvent } from "@/hooks/use-update-timeline-event";
 import { getApiError } from "@/lib/api-client";
 
@@ -148,6 +149,9 @@ export function TimelineEventForm({
   const createEvent = useCreateTimelineEvent();
   const updateEvent = useUpdateTimelineEvent();
   const finalizeApplication = useFinalizeApplication();
+  // ADR-0029: the picker offers the managed types as the API has them now,
+  // so an admin's change reaches it at once (staleTime 0, refetch on open).
+  useInterviewTypes();
 
   const defaults = useMemo<TimelineEventFormValues>(
     () =>

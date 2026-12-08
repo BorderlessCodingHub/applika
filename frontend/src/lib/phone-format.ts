@@ -4,10 +4,12 @@ import {
   getUserTimezone,
   isStepPast,
 } from "@/components/agenda/agenda-view";
-import type {
-  InterviewType,
-  TimelineEventType,
+import {
+  isSeededInterviewType,
+  type TimelineEventType,
 } from "@/components/timeline/timeline-types";
+import { word } from "@/i18n/translator";
+import { interviewTypeName } from "@/lib/interview-type-label";
 import type { AgendaStep } from "@/services/types/applications";
 import type { User } from "@/services/types/users";
 
@@ -186,31 +188,36 @@ export function agendaTimeToStart(
 
 /**
  * The boards' stage title ("Technical interview", "Initial screening",
- * "Offer"), a key under `phone.stageTitle`. An interview with no type is
- * "Interview".
+ * "Offer") in the active language. The seven seeded types keep the boards'
+ * titles under `phone.stageTitle`; any other managed type (ADR-0029) is its
+ * name from the table. An interview with no type is "Interview". A
+ * component rendering it subscribes to the language and the catalog.
  */
-export function stageTitleKey(
+export function stageTitle(
   eventType: TimelineEventType,
-  interviewType?: InterviewType | null,
+  interviewType?: string | null,
 ): string {
-  if (eventType !== "interview") return eventType;
-  return `interview.${interviewType ?? "unknown"}`;
+  if (eventType !== "interview") return word(`phone.stageTitle.${eventType}`);
+  const key = interviewType || "unknown";
+  return isSeededInterviewType(key)
+    ? word(`phone.stageTitle.interview.${key}`)
+    : interviewTypeName(key);
 }
 
 /**
  * v2/Schedule's stage pill ("Technical", "Initial screening"): the interview
- * type's words, else the event type's ("Interview", "Offer"). A full key.
+ * type's name from the table, else the event type's ("Interview", "Offer").
  */
-export function stagePillKey(
+export function stagePill(
   eventType: TimelineEventType,
-  interviewType?: InterviewType | null,
+  interviewType?: string | null,
 ): string {
   if (
     eventType === "interview" &&
     interviewType &&
     interviewType !== "unknown"
   ) {
-    return `timeline.interviewType.${interviewType}`;
+    return interviewTypeName(interviewType);
   }
-  return `timeline.eventType.${eventType}`;
+  return word(`timeline.eventType.${eventType}`);
 }

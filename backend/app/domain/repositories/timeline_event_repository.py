@@ -7,8 +7,10 @@ another application, is invisible here and surfaces as a 404 in the use case.
 
 Two additions:
 
-* the partial unique index ``uq_timeline_events_one_initial_screening``
-  (R-030) turns a race past the use case's pre-check into a
+* the partial unique index ``uq_timeline_events_one_initial_screening_key``
+  (R-030, by key since ADR-0029; the legacy column's
+  ``uq_timeline_events_one_initial_screening`` holds the same rule until
+  Release C) turns a race past the use case's pre-check into a
   ``ResourceConflict`` (409) instead of a 500;
 * the batched ``latest_*_for_applications`` reads feed the legacy
   ``Application`` fields installed CLIs read (R-019) without an N+1.
@@ -26,9 +28,15 @@ from sqlalchemy.orm import joinedload
 from app.core.enums import EventType, InterviewType
 from app.core.error_codes import ErrorCode
 from app.core.exceptions import ResourceConflict
-from app.domain.models import ApplicationModel, TimelineEventModel
+from app.domain.models import (
+    ApplicationModel,
+    InterviewTypeModel,
+    TimelineEventModel,
+)
 from app.domain.repositories.application_filters import NOT_DRAFT
 
+# A prefix of both the key's index (``..._key``) and, until Release C, the
+# legacy column's, which the sync trigger keeps in step.
 ONE_INITIAL_SCREENING_INDEX = 'uq_timeline_events_one_initial_screening'
 ONE_INITIAL_SCREENING_MESSAGE = (
     'This application already has an initial screening interview; '
@@ -108,11 +116,22 @@ class TimelineEventRepository:
         stmt = select(TimelineEventModel.id).where(
             TimelineEventModel.application_id == application_id,
             TimelineEventModel.interview_type
-            == InterviewType.INITIAL_SCREENING,
+            == InterviewType.INITIAL_SCREENING.value,
         )
         if exclude_id is not None:
             stmt = stmt.where(TimelineEventModel.id != exclude_id)
         return await self.session.scalar(stmt.limit(1)) is not None
+
+    async def is_active_interview_type(self, key: str) -> bool:
+        """Whether ``key`` names an interview type that is not archived
+        (ADR-0029): the only keys a write may newly choose."""
+        found = await self.session.scalar(
+            select(InterviewTypeModel.id).where(
+                InterviewTypeModel.key == key,
+                InterviewTypeModel.archived_at.is_(None),
+            )
+        )
+        return found is not None
 
     async def create(self, values: dict[str, Any]) -> TimelineEventModel:
         """Persist a new event. Owns the transaction."""

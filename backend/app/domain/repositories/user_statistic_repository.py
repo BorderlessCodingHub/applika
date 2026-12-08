@@ -8,7 +8,9 @@ The pipeline aggregates were keyed on the step catalog; since the timeline
 they are keyed on a *stage*, the pair ``(event_type, interview_type)``:
 per-``event_type`` aggregates plus an
 ``interview_type`` split (owner: "with this type we can migrate current steps
-definitions and still have the statistics per steps").
+definitions and still have the statistics per steps"). The interview type is
+the managed key since ADR-0029; :meth:`UserStatsRepository.interview_types`
+gives the stages' order.
 """
 
 from datetime import date, timedelta
@@ -19,16 +21,23 @@ import sqlalchemy as sa
 from sqlalchemy import ColumnElement, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.enums import EventType, InterviewType
+from app.core.enums import EventType
 from app.domain.models import (
     ApplicationModel,
+    InterviewTypeModel,
     PlatformModel,
     TimelineEventModel,
 )
 from app.domain.repositories.application_filters import NOT_DRAFT
 
-Stage = tuple[EventType, InterviewType | None]
-"""A statistics stage: an event type, and the interview type on interviews."""
+Stage = tuple[EventType, str | None]
+"""A statistics stage: an event type, and the interview type key on
+interviews."""
+
+
+class InterviewTypeStage(TypedDict):
+    key: str
+    archived: bool
 
 
 class ApplicationsPerPlatform(TypedDict):
@@ -58,6 +67,23 @@ def _cycle_filter(cycle_id: int | None) -> ColumnElement[bool]:
 class UserStatsRepository:
     def __init__(self, session: AsyncSession):
         self.session = session
+
+    async def interview_types(self) -> list[InterviewTypeStage]:
+        """Every interview type in the admins' order (ADR-0029): the
+        order of the interview stages."""
+        result = await self.session.execute(
+            select(
+                InterviewTypeModel.key,
+                InterviewTypeModel.archived_at.is_not(None),
+            ).order_by(
+                InterviewTypeModel.sort_order.asc(),
+                InterviewTypeModel.id.asc(),
+            )
+        )
+        return [
+            InterviewTypeStage(key=key, archived=bool(archived))
+            for key, archived in result.tuples().all()
+        ]
 
     async def get_applications_count(
         self, user_id: int, cycle_id: int | None = None

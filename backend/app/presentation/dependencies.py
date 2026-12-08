@@ -157,6 +157,9 @@ from app.domain.repositories.feature_repository import FeatureRepository
 from app.domain.repositories.github_connection_repository import (
     GithubConnectionRepository,
 )
+from app.domain.repositories.interview_type_repository import (
+    InterviewTypeRepository,
+)
 from app.domain.repositories.job_dismissal_repository import (
     JobDismissalRepository,
 )
@@ -167,6 +170,9 @@ from app.domain.repositories.job_source_repository import (
 from app.domain.repositories.platform_repository import PlatformRepository
 from app.domain.repositories.quinzenal_report_repository import (
     QuinzenalReportRepository,
+)
+from app.domain.repositories.report_stage_type_repository import (
+    ReportStageTypeRepository,
 )
 from app.domain.repositories.report_webhook_repository import (
     ReportWebhookRepository,
@@ -228,6 +234,22 @@ UserRepositoryDp = Annotated[UserRepository, Depends(get_user_repository)]
 
 PlatformRepositoryDp = Annotated[
     PlatformRepository, Depends(get_platform_repository)
+]
+
+
+def get_interview_type_repository(session: DbSession):
+    return InterviewTypeRepository(session)
+
+
+def get_report_stage_type_repository(session: DbSession):
+    return ReportStageTypeRepository(session)
+
+
+InterviewTypeRepositoryDp = Annotated[
+    InterviewTypeRepository, Depends(get_interview_type_repository)
+]
+ReportStageTypeRepositoryDp = Annotated[
+    ReportStageTypeRepository, Depends(get_report_stage_type_repository)
 ]
 
 
