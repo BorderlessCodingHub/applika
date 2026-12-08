@@ -583,6 +583,10 @@ class ApplicationModel(BaseMixin, Base):
             unique=True,
             postgresql_where=sa.text('job_id IS NOT NULL'),
         ),
+        # Revision 8064c71d218a (ADR-0029): the company page reads the
+        # reports of one company, platform insights group by platform.
+        sa.Index('ix_applications_company_id', 'company_id'),
+        sa.Index('ix_applications_platform_id', 'platform_id'),
     )
 
     user_id: Mapped[int] = mapped_column(
@@ -1126,6 +1130,78 @@ class StageReportTopicModel(BaseMixin, Base):
     )
     label: Mapped[str] = mapped_column(sa.String(40), nullable=False)
     position: Mapped[int] = mapped_column(sa.SmallInteger, nullable=False)
+
+
+class StageReportFlagModel(BaseMixin, Base):
+    """One user's flag on a stage report (ADR-0029, R-018, R-019): one per
+    user per report (``uq_stage_report_flags_report_user``). Open while
+    ``resolved_at`` is NULL; an admin's restore or remove resolves every
+    open flag of the report (``resolution``, ``resolved_by``). Open flags
+    from three users hide the report; a resolved flag no longer counts,
+    but its user still never sees the report. Nobody reads who flagged:
+    no answer carries ``user_id``. ``__table_args__`` mirror revision
+    ``8064c71d218a``."""
+
+    __tablename__ = 'stage_report_flags'
+
+    __table_args__ = (
+        sa.PrimaryKeyConstraint('id', name='pk_stage_report_flags'),
+        sa.UniqueConstraint(
+            'stage_report_id',
+            'user_id',
+            name='uq_stage_report_flags_report_user',
+        ),
+        sa.CheckConstraint(
+            "reason IN ('identifies', 'abusive', 'false', "
+            "'other_company', 'other')",
+            name='ck_stage_report_flags_reason',
+        ),
+        sa.CheckConstraint(
+            '(resolved_at IS NULL AND resolution IS NULL) '
+            'OR (resolved_at IS NOT NULL AND resolution IS NOT NULL '
+            "AND resolution IN ('restore', 'remove'))",
+            name='ck_stage_report_flags_resolution',
+        ),
+        sa.Index(
+            'ix_stage_report_flags_open',
+            'stage_report_id',
+            postgresql_where=sa.text('resolved_at IS NULL'),
+        ),
+    )
+
+    stage_report_id: Mapped[int] = mapped_column(
+        sa.BigInteger,
+        sa.ForeignKey(
+            'stage_reports.id',
+            ondelete='CASCADE',
+            name='fk_stage_report_flags_stage_report_id',
+        ),
+        nullable=False,
+    )
+    user_id: Mapped[int] = mapped_column(
+        sa.BigInteger,
+        sa.ForeignKey(
+            'users.id',
+            ondelete='CASCADE',
+            name='fk_stage_report_flags_user_id',
+        ),
+        nullable=False,
+    )
+    reason: Mapped[str] = mapped_column(sa.String(20), nullable=False)
+    details: Mapped[str | None] = mapped_column(sa.String(500), nullable=True)
+    resolved_at: Mapped[datetime | None] = mapped_column(
+        sa.DateTime(timezone=True), nullable=True
+    )
+    resolution: Mapped[str | None] = mapped_column(sa.String(10), nullable=True)
+    resolved_by: Mapped[int | None] = mapped_column(
+        sa.BigInteger,
+        sa.ForeignKey(
+            'users.id',
+            ondelete='SET NULL',
+            name='fk_stage_report_flags_resolved_by',
+        ),
+        nullable=True,
+    )
 
 
 ReportDays = Literal[1, 14, 28, 42, 56, 70, 84, 98, 112, 120]

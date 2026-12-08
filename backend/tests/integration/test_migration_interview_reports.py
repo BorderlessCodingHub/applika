@@ -933,6 +933,8 @@ MAPPED_TABLES = (
     'report_stage_topics',
     'interview_types',
     'stage_reports',
+    'stage_report_topics',
+    'stage_report_flags',
 )
 
 
@@ -967,7 +969,7 @@ def _mapped_catalog(url: str) -> dict[str, Any]:
     """The columns (type, length, nullability, default), constraints and
     indexes of the mapped tables, and ``timeline_events.interview_type_key``
     with its own three, by name and definition."""
-    keyed = {KEY_CHECK, KEY_FK, KEY_UNIQUE}
+    keyed = {KEY_CHECK, KEY_FK, KEY_UNIQUE, *APPLICATION_INDEXES}
     columns = {
         (table, column): definition
         for (table, column), definition in _column_types(url).items()
@@ -1029,6 +1031,12 @@ def test_create_all_builds_the_mapped_objects_as_the_revision_does(
     assert f'{EVENTS}.{KEY_FK}' in names
     assert KEY_UNIQUE in {name for name, _ in migrated['indexes']}
     assert 'stage_reports.ck_stage_reports_offer' in names
+    assert 'stage_report_flags.ck_stage_report_flags_resolution' in names
+    assert {
+        (name, definition)
+        for name, definition in migrated['indexes']
+        if name in APPLICATION_INDEXES
+    } == set(APPLICATION_INDEXES.items())
 
 
 # --------------------------------------------------------------------------

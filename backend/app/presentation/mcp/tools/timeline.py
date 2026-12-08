@@ -139,14 +139,15 @@ class PendingReport(BaseSchema):
 # feature, whose schema loses the field, reads none of them (R-030).
 PENDING_REPORTS_DESCRIPTION = (
     "The application's stages that still have no report (an earlier one "
-    'included): ask the user for each.'
+    'included): ask the user for each. null when they could not be read: '
+    'call list_timeline.'
 )
 
 
 class TimelineEventAnswer(TimelineEvent):
     """The event as written."""
 
-    pending_reports: list[PendingReport] = Field(
+    pending_reports: list[PendingReport] | None = Field(
         default=[], description=PENDING_REPORTS_DESCRIPTION
     )
 
@@ -154,7 +155,7 @@ class TimelineEventAnswer(TimelineEvent):
 class ClosedApplication(Application):
     """The application an outcome closed."""
 
-    pending_reports: list[PendingReport] = Field(
+    pending_reports: list[PendingReport] | None = Field(
         default=[], description=PENDING_REPORTS_DESCRIPTION
     )
 
@@ -246,6 +247,15 @@ def reports_nudge(
     )
 
 
+# The reminder when the stages could not be read after a committed write.
+PENDING_UNREAD = (
+    'The stages still waiting for a report could not be read. Call '
+    'list_timeline for this application and ask the user about each stage '
+    'whose report_status is pending, in one message; never invent a '
+    'report.'
+)
+
+
 def with_reports_nudge(answer: types.CallToolResult) -> types.CallToolResult:
     """``answer`` with its reports reminder (set in ``_meta`` by the tool)
     as the last text block."""
@@ -292,8 +302,9 @@ async def with_pending_reports(
     is (the registry takes the report fields out).
 
     The write is committed by now: should reading the stages fail, the
-    answer says none is pending rather than report a stored write as
-    failed (an AI app would retry it and log the event twice)."""
+    answer carries ``pending_reports: null`` and a reminder to call
+    ``list_timeline``, rather than report a stored write as failed (an AI
+    app would retry it and log the event twice)."""
     if not ctx.caller.has_reports:
         return answer
     try:
@@ -312,7 +323,12 @@ async def with_pending_reports(
                 }
             },
         )
-        return json_result(answer.model_copy(update={'pending_reports': []}))
+        unread = json_result(
+            answer.model_copy(update={'pending_reports': None})
+        )
+        return unread.model_copy(
+            update={'meta': {REPORTS_META_KEY: PENDING_UNREAD}}
+        )
     result = json_result(answer.model_copy(update={'pending_reports': pending}))
     if not pending:
         return result
