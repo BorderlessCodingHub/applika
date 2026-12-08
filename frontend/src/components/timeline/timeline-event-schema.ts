@@ -63,6 +63,14 @@ const SALARY_AMOUNT_PATTERN = /^\d{1,10}(\.\d{1,2})?$/;
 /** Shared, non-salary, non-classifier fields present on every event branch. */
 const commonShape = {
   close_application: z.boolean(),
+  /**
+   * "Has it happened?" (ADR-0029, R-001): `yes`, `no`, or `""` (unanswered).
+   * Shown for an interview with the interview reports feature only;
+   * `occurred_required` (Add event with the feature) makes an answer
+   * required. Optional, so a form without the feature never carries them.
+   */
+  occurred: z.enum(["", "yes", "no"]).optional(),
+  occurred_required: z.boolean().optional(),
   event_date: z
     .string()
     .min(1, { error: () => word("timeline.form.errors.dateRequired") })
@@ -172,6 +180,8 @@ const offerSchema = z.object({
 const noneSchema = z.object({
   event_type: z.literal("none"),
   close_application: z.boolean(),
+  occurred: z.string().optional(),
+  occurred_required: z.boolean().optional(),
   interview_type: z.string().optional(),
   denied_reason: z.string().optional(),
   event_date: z.string(),
@@ -224,6 +234,28 @@ function validateClosingDate(
   }
 }
 
+/**
+ * R-001: with the interview reports feature, an interview added without an
+ * answer to "Has it happened?" does not save.
+ */
+function validateOccurred(
+  values: {
+    event_type: string;
+    occurred?: string;
+    occurred_required?: boolean;
+  },
+  ctx: z.RefinementCtx,
+): void {
+  if (values.event_type !== "interview" || !values.occurred_required) return;
+  if (!values.occurred) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["occurred"],
+      message: word("stageReport.occurred.required"),
+    });
+  }
+}
+
 export const timelineEventSchema = z
   .discriminatedUnion("event_type", [
     interviewSchema,
@@ -232,7 +264,8 @@ export const timelineEventSchema = z
     noneSchema,
   ])
   .superRefine(validateSchedule)
-  .superRefine(validateClosingDate);
+  .superRefine(validateClosingDate)
+  .superRefine(validateOccurred);
 
 export type TimelineEventFormValues = z.infer<typeof timelineEventSchema>;
 
@@ -307,6 +340,11 @@ export function timelineEventToFormValues(
 ): TimelineEventEventValues {
   const common = {
     close_application: false,
+    occurred: (event.occurred == null ? "" : event.occurred ? "yes" : "no") as
+      | ""
+      | "yes"
+      | "no",
+    occurred_required: false,
     event_date: event.eventDate.slice(0, 10),
     start_time: event.startTime ?? "",
     end_time: event.endTime ?? "",
@@ -410,6 +448,9 @@ export function toTimelineEventPayload(
       event_type: "interview",
       interview_type: values.interview_type,
       ...base,
+      // Sent only when answered: the control shows with the interview
+      // reports feature only (R-001); left out, an edit keeps the stored one.
+      ...(values.occurred ? { occurred: values.occurred === "yes" } : {}),
     };
   }
 

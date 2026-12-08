@@ -29,6 +29,12 @@ The write body is validated in cross-field passes (``model_validator``, mode
   absent keys are always fine. ``TimelineEventOut`` omits the three keys
   entirely (not just nulls them) when ``event_type`` is not ``interview``.
 
+* **Occurred** (ADR-0029): "Has it happened?", for a user with the
+  interview reports feature. The use case refuses it without the feature
+  (422 GEN-1003) and off an interview (422 EVT-1011). The answer carries
+  ``occurred``, ``report_status`` and the user's own ``report`` (null
+  without the feature).
+
 Create and update carry the **full** event (a PUT replaces, it does not
 patch) because every rule is cross-field on ``event_type``. The same rules
 run again in the use case (``timeline_events/rules.py``) and in the database
@@ -54,11 +60,13 @@ from app.core.enums import (
     DeniedReason,
     EventType,
     InterviewType,
+    ReportStatus,
     SalaryPeriod,
 )
 from app.lib.types import SnowflakeID
 from app.presentation.schemas import BaseSchema
 from app.presentation.schemas.interview_type import TypeKey
+from app.presentation.schemas.stage_report import OwnReport
 
 MAX_TIMEZONE = 100
 MAX_OBSERVATION = 5000
@@ -80,6 +88,8 @@ class _TimelineEventWrite(BaseSchema):
         default=None, ge=0, max_digits=12, decimal_places=2
     )
     salary_currency: Currency | None = None
+    # Each body describes ``occurred`` its own way (left out differs).
+    occurred: bool | None = None
 
     @model_validator(mode='after')
     def _validate_schedule(self) -> '_TimelineEventWrite':
@@ -155,12 +165,28 @@ class TimelineEventCreate(_TimelineEventWrite):
     """Create body. ``user_id`` and ``application_id`` are server-stamped
     from the acting user and the route."""
 
+    occurred: bool | None = Field(
+        default=None,
+        description='Interview events, with the interview reports feature: '
+        'has it happened? Left out: not yet.',
+    )
+
 
 class TimelineEventUpdate(_TimelineEventWrite):
     """Replace body: the full event."""
 
+    occurred: bool | None = Field(
+        default=None,
+        description='Interview events, with the interview reports feature: '
+        'has it happened? Left out: the stored answer is kept.',
+    )
 
-class TimelineEventOut(BaseSchema):
+
+class TimelineEventFields(BaseSchema):
+    """The answer's fields and its interview-only schedule rule, shared by
+    the REST body (:class:`TimelineEventOut`) and the MCP answer, which
+    differ only in how ``salary_amount`` is written."""
+
     id: SnowflakeID
     application_id: SnowflakeID
     user_id: SnowflakeID
@@ -177,13 +203,10 @@ class TimelineEventOut(BaseSchema):
     salary_currency: Currency | None = None
     created_at: datetime
     updated_at: datetime | None = None
-
-    @field_serializer('salary_amount')
-    def _serialize_salary(self, value: Decimal | None) -> str | None:
-        # NUMERIC(12, 2) as a fixed 2-decimal string, never a float.
-        if value is None:
-            return None
-        return f'{Decimal(value):.2f}'
+    # ADR-0029: null for a user without the interview reports feature.
+    occurred: bool | None = None
+    report_status: ReportStatus | None = None
+    report: OwnReport | None = None
 
     @model_serializer(mode='wrap')
     def _omit_schedule_on_non_interview(
@@ -231,3 +254,12 @@ class TimelineEventOut(BaseSchema):
             for key, value in core_schema_.items()
             if key not in ('serialization', 'metadata')
         })
+
+
+class TimelineEventOut(TimelineEventFields):
+    @field_serializer('salary_amount')
+    def _serialize_salary(self, value: Decimal | None) -> str | None:
+        # NUMERIC(12, 2) as a fixed 2-decimal string, never a float.
+        if value is None:
+            return None
+        return f'{Decimal(value):.2f}'

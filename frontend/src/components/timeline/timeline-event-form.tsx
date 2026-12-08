@@ -64,6 +64,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { RequiredMark } from "@/components/stage-report/required-mark";
+import { SEG_CLASS, segItemClass } from "@/components/stage-report/report-ui";
+import type { TimelineEvent } from "@/services/types/timeline";
 import { useCreateTimelineEvent } from "@/hooks/use-create-timeline-event";
 import { useFinalizeApplication } from "@/hooks/use-finalize-application";
 import { useInterviewTypes } from "@/hooks/use-interview-types";
@@ -106,7 +109,30 @@ export interface TimelineEventFormProps {
   otherEvents: TimelineEventView[];
   /** See `TimelineEventDialog`'s `onCloseAutoFocus` (the phone screens use it). */
   onCloseAutoFocus?: (event: Event) => void;
+  /**
+   * Set by the log-update flow for a user with the interview reports
+   * feature (ADR-0029): asks "Has it happened?" on an interview (required
+   * when adding), says what the report step does next, and shows where
+   * this step sits. Absent: the form is exactly as before.
+   */
+  reportStep?: ReportStep;
+  /** A save landed (before the dialog closes): the flow's next step. */
+  onSaved?: (saved: TimelineEventSaved) => void;
 }
+
+/** Where the event step sits in the log-update flow. */
+export interface ReportStep {
+  /** A due stage was asked about first (step 1). */
+  hasDue: boolean;
+  /** The application has no event yet. */
+  first: boolean;
+}
+
+/** What a save did, for the log-update flow. */
+export type TimelineEventSaved =
+  | { kind: "created"; event: TimelineEvent }
+  | { kind: "updated"; event: TimelineEvent; previous: TimelineEventView }
+  | { kind: "closed"; outcome: boolean };
 
 /**
  * The one timeline-event dialog (PRD 0008, ADR 0012, PRD 0016): Add event,
@@ -142,10 +168,14 @@ export function TimelineEventForm({
   event,
   otherEvents,
   onCloseAutoFocus,
+  reportStep,
+  onSaved,
 }: TimelineEventFormProps) {
   const mode: TimelineEventFormMode =
     purpose === "close" ? "close" : event ? "edit" : "create";
   const t = useTranslations("timeline.form");
+  const tr = useTranslations("stageReport");
+  const reports = reportStep !== undefined;
   const createEvent = useCreateTimelineEvent();
   const updateEvent = useUpdateTimelineEvent();
   const finalizeApplication = useFinalizeApplication();
@@ -153,15 +183,21 @@ export function TimelineEventForm({
   // so an admin's change reaches it at once (staleTime 0, refetch on open).
   useInterviewTypes();
 
-  const defaults = useMemo<TimelineEventFormValues>(
-    () =>
+  const defaults = useMemo<TimelineEventFormValues>(() => {
+    const values =
       mode === "close"
         ? emptyCloseValues()
         : event
           ? timelineEventToFormValues(event)
-          : emptyTimelineEventValues(),
-    [mode, event],
-  );
+          : emptyTimelineEventValues();
+    // "Has it happened?" exists with the reports feature only: without it
+    // nothing is asked and nothing is sent (R-001, ADR-0018).
+    return {
+      ...values,
+      occurred: reports ? (values.occurred ?? "") : "",
+      occurred_required: reports && mode === "create",
+    } as TimelineEventFormValues;
+  }, [mode, event, reports]);
 
   const form = useForm<TimelineEventFormValues>({
     resolver: zodResolver(timelineEventSchema),
@@ -174,7 +210,15 @@ export function TimelineEventForm({
   // always opens on None.
   useEffect(() => {
     if (!open) return;
-    form.reset(mode === "close" ? emptyCloseValues() : defaults);
+    form.reset(
+      mode === "close"
+        ? ({
+            ...emptyCloseValues(),
+            occurred: "",
+            occurred_required: false,
+          } as TimelineEventFormValues)
+        : defaults,
+    );
   }, [open, mode, defaults, form]);
 
   const isSaving =
@@ -186,6 +230,7 @@ export function TimelineEventForm({
     control: form.control,
     name: "close_application",
   });
+  const occurred = useWatch({ control: form.control, name: "occurred" });
   const isNone = eventType === "none";
   const isInterview = eventType === "interview";
   const isOffer = eventType === "offer";
@@ -198,6 +243,23 @@ export function TimelineEventForm({
     (isOffer || isDenied) &&
     (mode === "close" || (mode === "create" && closeApplication));
   const isClosing = mode === "close" || closesWithEvent;
+
+  // Where this step sits in the log-update flow (boards Main, NotYet,
+  // ClosePending): the earlier stage's report was step 1; a report on this
+  // event follows when it happened (an offer or denial always has).
+  // Unanswered counts as "a report may follow", as the board counts it;
+  // only Not yet takes the last step away.
+  const reportFollows = isInterview ? occurred !== "no" : isOffer || isDenied;
+  const stepIndex = reportStep?.hasDue ? 2 : 1;
+  const eyebrow =
+    !reportStep || mode === "edit"
+      ? undefined
+      : mode === "create" && reportStep.first && !reportStep.hasDue
+        ? tr("eyebrow.firstUpdate")
+        : tr(mode === "close" ? "eyebrow.close" : "eyebrow.newUpdate", {
+            index: stepIndex,
+            total: stepIndex + (reportFollows ? 1 : 0),
+          });
 
   // The interview type select shows "Unknown" the moment event_type becomes
   // "interview" (the display falls back to DEFAULT_INTERVIEW_TYPE when the
@@ -255,6 +317,7 @@ export function TimelineEventForm({
       {
         onSuccess: () => {
           toast.success(word("timeline.toasts.closed"));
+          onSaved?.({ kind: "closed", outcome: values.event_type !== "none" });
           onOpenChange(false);
         },
         onError: (error) => {
@@ -287,8 +350,9 @@ export function TimelineEventForm({
       createEvent.mutate(
         { applicationId, payload },
         {
-          onSuccess: () => {
+          onSuccess: (created) => {
             toast.success(word("timeline.toasts.added"));
+            onSaved?.({ kind: "created", event: created });
             onOpenChange(false);
           },
           onError: (error) => {
@@ -306,8 +370,9 @@ export function TimelineEventForm({
     updateEvent.mutate(
       { applicationId, eventId: event!.id, payload },
       {
-        onSuccess: () => {
+        onSuccess: (updated) => {
           toast.success(word("timeline.toasts.updated"));
+          onSaved?.({ kind: "updated", event: updated, previous: event! });
           onOpenChange(false);
         },
         onError: (error) => {
@@ -329,6 +394,7 @@ export function TimelineEventForm({
         open={open}
         onOpenChange={onOpenChange}
         mode={mode}
+        eyebrow={eyebrow}
         onCloseAutoFocus={onCloseAutoFocus}
         footer={
           <>
@@ -396,6 +462,66 @@ export function TimelineEventForm({
             isInterview={isInterview}
             isOffer={isOffer}
             isDenied={isDenied}
+            occurredField={
+              reports && mode !== "close" ? (
+                <FormField
+                  control={form.control}
+                  name="occurred"
+                  render={({ field }) => (
+                    <FormItem>
+                      <span
+                        id="timeline-occurred"
+                        className="text-sm leading-none font-medium"
+                      >
+                        {tr("occurred.label")}
+                        {mode === "create" ? <RequiredMark announce /> : null}
+                      </span>
+                      <div
+                        role="group"
+                        aria-labelledby="timeline-occurred"
+                        aria-describedby="timeline-occurred-hint"
+                        className={`${SEG_CLASS} grid-cols-2`}
+                      >
+                        {(["yes", "no"] as const).map((answer) => (
+                          <button
+                            key={answer}
+                            type="button"
+                            className={segItemClass(field.value === answer)}
+                            aria-pressed={field.value === answer}
+                            disabled={isSaving}
+                            onClick={() => field.onChange(answer)}
+                          >
+                            {tr(`occurred.${answer}`)}
+                          </button>
+                        ))}
+                      </div>
+                      <p
+                        id="timeline-occurred-hint"
+                        className="text-[13px] text-muted-foreground"
+                      >
+                        {field.value === "yes"
+                          ? tr("occurred.hintYes")
+                          : field.value === "no"
+                            ? tr("occurred.hintNo")
+                            : tr("occurred.hintNone")}
+                      </p>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              ) : null
+            }
+            reportHint={
+              !reports || isInterview ? null : mode === "close" ? (
+                <p className="rounded-[14px] bg-muted px-3.5 py-3 text-[13px] text-muted-foreground">
+                  {tr("closeHint")}
+                </p>
+              ) : mode === "create" && (isOffer || isDenied) ? (
+                <p className="rounded-[14px] bg-muted px-3.5 py-3 text-[13px] text-muted-foreground">
+                  {tr("outcomeHint")}
+                </p>
+              ) : null
+            }
             typeField={
               <FormField
                 control={form.control}

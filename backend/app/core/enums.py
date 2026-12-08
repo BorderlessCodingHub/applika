@@ -176,3 +176,62 @@ class DeniedReason(StrEnum):
     GHOSTED = 'ghosted'
     SALARY_MISMATCH = 'salary_mismatch'
     OTHER = 'other'
+
+
+class ReportStatus(StrEnum):
+    """Where a timeline event stands on its stage report (ADR-0029).
+
+    ``reported`` and ``skipped`` are answers; ``not_yet`` is an interview
+    logged as not happened with nothing after it; ``pending`` is a stage
+    that happened (or was overtaken by a later event) with no answer. An
+    event whose ``occurred`` is NULL was never asked and has no status.
+    """
+
+    REPORTED = 'reported'
+    SKIPPED = 'skipped'
+    NOT_YET = 'not_yet'
+    PENDING = 'pending'
+
+
+class ReportKind(StrEnum):
+    """A stage report's shape: the event type it reports on."""
+
+    INTERVIEW = 'interview'
+    OFFER = 'offer'
+    DENIED = 'denied'
+
+
+class OfferHow(StrEnum):
+    """How an offer came (an offer report, R-011)."""
+
+    CALL = 'call'
+    EMAIL = 'email'
+    MEETING = 'meeting'
+    PLATFORM_MESSAGE = 'platform_message'
+
+
+class Negotiation(StrEnum):
+    """The room to negotiate an offer (an offer report, R-011)."""
+
+    YES = 'yes'
+    SOME = 'some'
+    NO = 'no'
+    DIDNT_TRY = 'didnt_try'
+
+
+class DeniedHow(StrEnum):
+    """How a denial was told (a denied report, R-010)."""
+
+    EMAIL = 'email'
+    CALL = 'call'
+    PLATFORM_MESSAGE = 'platform_message'
+    IN_INTERVIEW = 'in_interview'
+    NO_ANSWER = 'no_answer'
+
+
+class DeniedFeedback(StrEnum):
+    """Whether a denial came with feedback (a denied report, R-010)."""
+
+    SPECIFIC = 'specific'
+    GENERIC = 'generic'
+    NONE = 'none'

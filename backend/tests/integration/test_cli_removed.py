@@ -17,6 +17,7 @@ web keeps.
 Real Postgres and Redis; ``real_client`` runs the real ``get_current_user``.
 """
 
+import copy
 from typing import Any
 
 import pytest
@@ -379,7 +380,15 @@ def test_no_mcp_tool_output_carries_a_cli_only_field():
     for tool in registry.tools:
         if tool.output_schema is None:
             continue
-        properties = _keys(tool.output_schema)
+        # A denied stage report's own ``feedback`` (ADR-0029: specific,
+        # generic, none) lives inside ``report``; it is not the retired
+        # application ``feedback`` the CLI read. Only that one key is let
+        # through: every other key of ``OwnReport`` is still checked.
+        schema = copy.deepcopy(tool.output_schema)
+        own = schema.get('$defs', {}).get('OwnReport')
+        if own is not None:
+            del own['properties']['feedback']
+        properties = _keys(schema)
         assert not CLI_ONLY_FIELDS & properties, tool.name
 
 

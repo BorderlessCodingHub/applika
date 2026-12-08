@@ -14,7 +14,9 @@ import {
   TIMELINE_PANEL_COPY,
   TIMELINE_READ_ONLY_COPY,
 } from "@/components/timeline/timeline-copy";
-import { TimelineEventForm } from "@/components/timeline/timeline-event-form";
+import { LogUpdateFlow } from "@/components/stage-report/log-update-flow";
+import { ReportSheet } from "@/components/stage-report/report-sheet";
+import { ReportStageActions } from "@/components/stage-report/report-stage-actions";
 import { formatEventDate } from "@/components/timeline/timeline-format";
 import { stageLabel } from "@/components/timeline/timeline-options";
 import { TimelinePanel } from "@/components/timeline/timeline-panel";
@@ -24,6 +26,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useCycleContext } from "@/contexts/cycle-context";
 import { useDeleteTimelineEvent } from "@/hooks/use-delete-timeline-event";
 import { useInterviewTypeCatalog } from "@/hooks/use-interview-types";
+import { useHasFeature } from "@/hooks/use-features";
 import { useTimeline } from "@/hooks/use-timeline";
 import { word } from "@/i18n/translator";
 import { getApiError } from "@/lib/api-client";
@@ -64,12 +67,17 @@ export function TimelineSection({
   const { data, isPending, isError, refetch, isFetching } =
     useTimeline(applicationId);
   const deleteEvent = useDeleteTimelineEvent();
+  const { has: hasReports } = useHasFeature("interview_reports");
 
   const [formOpen, setFormOpen] = useState(false);
   const [editingEvent, setEditingEvent] = useState<TimelineEventView | null>(
     null,
   );
   const [deleteTarget, setDeleteTarget] = useState<TimelineEventView | null>(
+    null,
+  );
+  // A stage reported later (R-013): shared, changed or skipped on its own.
+  const [reportTarget, setReportTarget] = useState<TimelineEventView | null>(
     null,
   );
 
@@ -189,6 +197,13 @@ export function TimelineSection({
         readOnlyReason={readOnlyReason}
         action={addButton}
         emptyAction={addButton}
+        renderReport={(event) => (
+          <ReportStageActions
+            status={event.reportStatus}
+            canReport={hasReports}
+            onReport={() => setReportTarget(event)}
+          />
+        )}
         renderActions={(event) => (
           <TimelineEventActionsMenu
             label={t("eventActions", {
@@ -201,15 +216,31 @@ export function TimelineSection({
         )}
       />
 
-      {readOnly ? null : (
-        <TimelineEventForm
+      {/* Stays mounted while open: a save that closes the application
+          turns it read-only, and the outcome's own report comes after. */}
+      {readOnly && !formOpen ? null : (
+        <LogUpdateFlow
           applicationId={applicationId}
           open={formOpen}
           onOpenChange={setFormOpen}
           event={editingEvent}
           otherEvents={events.filter((e) => e.id !== editingEvent?.id)}
+          companyName={application.company_name}
         />
       )}
+
+      {reportTarget ? (
+        <ReportSheet
+          open
+          onOpenChange={(open) => {
+            if (!open) setReportTarget(null);
+          }}
+          applicationId={applicationId}
+          event={reportTarget}
+          context="later"
+          companyName={application.company_name}
+        />
+      ) : null}
 
       <ConfirmDialog
         trigger={<span className="hidden" aria-hidden />}

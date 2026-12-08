@@ -23,6 +23,9 @@ class FeatureKey(StrEnum):
     # Master CVs, CV copies on applications and drafts (ADR-0021: gated
     # after it shipped; its Release A migration listed the CV owners).
     CVS = 'cvs'
+    # Stage reports: the report prompts, the report route and the company
+    # page (ADR-0029; seeded by revision ``8064c71d218a``).
+    INTERVIEW_REPORTS = 'interview_reports'
 
 
 class FeatureStage(StrEnum):

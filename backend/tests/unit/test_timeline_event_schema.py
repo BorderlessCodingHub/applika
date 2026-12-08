@@ -495,6 +495,10 @@ def test_out_serialization_schema_still_lists_every_field():
         'salary_currency',
         'created_at',
         'updated_at',
+        # ADR-0029: null without the interview reports feature.
+        'occurred',
+        'report_status',
+        'report',
     }
     assert set(schema['required']) == {
         'id',
@@ -545,3 +549,14 @@ def test_write_schema_advertises_exactly_three_event_types(schema):
     json_schema = schema.model_json_schema()
     ref = json_schema['properties']['event_type']['$ref'].rsplit('/', 1)[-1]
     assert json_schema['$defs'][ref]['enum'] == ['interview', 'offer', 'denied']
+
+
+def test_occurred_left_out_reads_differently_on_create_and_replace():
+    """ADR-0029: a new interview left unanswered is not yet; a replace
+    keeps the stored answer. Each body documents its own."""
+    created = TimelineEventCreate.model_json_schema()['properties']
+    replaced = TimelineEventUpdate.model_json_schema()['properties']
+    assert created['occurred']['description'].endswith('Left out: not yet.')
+    assert replaced['occurred']['description'].endswith(
+        'Left out: the stored answer is kept.'
+    )

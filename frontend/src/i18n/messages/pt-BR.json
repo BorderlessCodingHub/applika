@@ -173,7 +173,13 @@
     "EVT-1008": "start_time, end_time e timezone só são permitidos em eventos de entrevista",
     "EVT-1009": "O salary_period da oferta deve ser mensal ou anual",
     "EVT-1010": "Esta candidatura já tem uma entrevista de triagem inicial; uma candidatura só pode ter uma",
+    "EVT-1011": "occurred só é permitido em eventos de entrevista",
+    "EVT-1012": "Um relato precisa de uma entrevista que já aconteceu: envie occurred true, ou pule o relato",
+    "EVT-1013": "stage_name é obrigatório quando stage_type é other",
     "EVT-1014": "Tipo de entrevista ou de etapa desconhecido ou arquivado: {key}",
+    "EVT-1015": "pending_report.event_id não indica uma etapa desta candidatura à espera de relato",
+    "EVT-1016": "Relato incompleto ou inválido: {field}",
+    "EVT-1017": "A última etapa, {stage} ({date}), ainda não tem relato. Relate essa etapa ou pule o relato antes de continuar.",
     "CAT-1001": "Empresa não encontrada",
     "CAT-1002": "Plataforma não encontrada",
     "CAT-1003": "Já existe uma plataforma com este nome: {name}",
@@ -2873,5 +2879,129 @@
       "showMore": "Mostrar mais",
       "showLess": "Mostrar menos"
     }
+  },
+  "stageReport": {
+    "eyebrow": {
+      "beforeUpdate": "Etapa {index} de {total} · Antes da sua atualização",
+      "newUpdate": "Etapa {index} de {total} · Nova atualização",
+      "thisUpdate": "Etapa {index} de {total} · Esta atualização",
+      "outcome": "Etapa {index} de {total} · Sobre o desfecho",
+      "beforeClose": "Etapa {index} de {total} · Antes de encerrar",
+      "close": "Etapa {index} de {total} · Encerrar",
+      "firstUpdate": "Primeira atualização · nada a relatar ainda",
+      "later": "Seu relato"
+    },
+    "title": {
+      "interview": "Como foi a entrevista {stage}?",
+      "interviewUnknown": "Como foi a entrevista?",
+      "outcome": "Como o processo terminou?"
+    },
+    "sub": {
+      "shared": "{context} · {date} · compartilhado sem o seu nome",
+      "stillDue": "{context} · {date} · ainda sem relato",
+      "offer": "{context} · {date} · compartilhado sem o seu nome; o salário nunca é"
+    },
+    "kind": {
+      "interview": "Entrevista",
+      "offer": "Oferta",
+      "denied": "Recusa"
+    },
+    "stage": "Etapa",
+    "stagePrefilled": "Preenchida pela entrevista {type}",
+    "stageChanged": "Alterada por você · era {stage}",
+    "stageName": "Nome da etapa",
+    "stageNamePlaceholder": "ex.: Dinâmica em grupo",
+    "topics": "Temas",
+    "otherTopic": "+ Outro tema",
+    "otherTopicLabel": "Outro tema, tecle Enter para adicionar",
+    "difficulty": "Dificuldade",
+    "processDifficulty": "Processo todo, dificuldade",
+    "difficultyLevel": {
+      "1": "Muito fácil",
+      "2": "Fácil",
+      "3": "Média",
+      "4": "Difícil",
+      "5": "Muito difícil"
+    },
+    "difficultyOption": "{level}, {label}",
+    "notes": "O que o próximo candidato precisa saber?",
+    "notesPlaceholder": {
+      "interview": "Perguntas que fizeram, como conduziram, o que você prepararia.",
+      "offer": "Quanto tempo levou, como negociaram, o que valorizaram em você.",
+      "denied": "Quanto tempo levou, o que disse o retorno, o que você faria diferente."
+    },
+    "offerHow": "Como a oferta chegou?",
+    "deniedHow": "Como avisaram você?",
+    "negotiation": "Espaço para negociar?",
+    "feedback": "Deram retorno?",
+    "how": {
+      "call": "Ligação",
+      "email": "E-mail",
+      "meeting": "Reunião",
+      "platform_message": "Mensagem na plataforma",
+      "in_interview": "Na entrevista",
+      "no_answer": "Sem resposta"
+    },
+    "negotiationOption": {
+      "yes": "Sim",
+      "some": "Algum",
+      "no": "Não",
+      "didnt_try": "Não tentei"
+    },
+    "feedbackOption": {
+      "specific": "Específico",
+      "generic": "Genérico",
+      "none": "Nenhum"
+    },
+    "skip": "Pular este relato",
+    "skipHint": {
+      "stage": "Prefiro não compartilhar esta etapa. Não vamos perguntar de novo.",
+      "offer": "Prefiro não contar como terminou. A oferta já está salva.",
+      "denied": "Prefiro não contar como terminou. A recusa já está salva.",
+      "close": "Prefiro não compartilhar esta etapa, ou ela não aconteceu."
+    },
+    "share": "Compartilhar relato",
+    "continue": "Continuar",
+    "saving": "Salvando…",
+    "missing": {
+      "list": "Adicione {fields} — ou marque Pular.",
+      "stageName": "o nome da etapa",
+      "topic": "um tema",
+      "offerHow": "como a oferta chegou",
+      "deniedHow": "como avisaram você",
+      "negotiation": "o espaço para negociar",
+      "feedback": "se deram retorno",
+      "difficulty": "a dificuldade",
+      "note": "uma observação",
+      "otherName": "Outra precisa do nome da etapa — adicione ou marque Pular."
+    },
+    "required": "(obrigatório)",
+    "toasts": {
+      "shared": "Relato compartilhado",
+      "skipped": "Relato pulado",
+      "failed": "Não foi possível salvar o relato"
+    },
+    "occurred": {
+      "label": "Já aconteceu?",
+      "yes": "Sim, já foi",
+      "no": "Ainda não",
+      "hintYes": "A seguir: um relato curto, compartilhado sem o seu nome.",
+      "hintNo": "Salvo sem relato. Vamos perguntar na sua próxima atualização.",
+      "hintNone": "Escolha uma opção para salvar.",
+      "required": "Diga se já aconteceu."
+    },
+    "outcomeHint": "Ofertas e recusas sempre já aconteceram, então o relato vem logo depois desta etapa.",
+    "closeHint": "Oferta ou Recusa adiciona esse evento e pede o relato dele em seguida, como em Registrar atualização.",
+    "status": {
+      "not_yet": "Agendada",
+      "pending": "Relato pendente",
+      "skipped": "Pulado",
+      "reported": "Relatado"
+    },
+    "statusLabel": "Relato: {status}",
+    "notYetHint": "Ainda não aconteceu · vamos perguntar na sua próxima atualização",
+    "addReport": "Adicionar relato",
+    "reportAfterAll": "Relatar mesmo assim",
+    "viewReport": "Ver ou editar seu relato"
   }
 }

@@ -27,6 +27,7 @@ from tests.features_seed import (
     enrol,
     opt_out,
     seed_cvs_feature,
+    seed_interview_reports_feature,
     seed_jobs_feature,
 )
 from tests.integration.conftest import as_user
@@ -758,13 +759,14 @@ async def test_e2e_seed_reset_against_postgres(
     monkeypatch,
 ):
     """Whatever a crashed spec left - released, the Discord user listed,
-    the admin opted out - one reset gives the same state, for ``jobs`` and
-    ``cvs`` alike."""
+    the admin opted out - one reset gives the same state, for ``jobs``,
+    ``cvs`` and ``interview_reports`` alike."""
     from app.scripts import seed_e2e
 
     cvs = await seed_cvs_feature(db_session)
+    reports = await seed_interview_reports_feature(db_session)
     discord_id = (await add_users(db_session, ['e2e-discord']))[0]
-    for feature_id in (jobs, cvs):
+    for feature_id in (jobs, cvs, reports):
         await enrol(db_session, discord_id, feature_id)
         await opt_out(db_session, ADMIN_ID, feature_id)
     await db_session.execute(
@@ -789,6 +791,7 @@ async def test_e2e_seed_reset_against_postgres(
     ).all()
     assert [(f.key, f.stage, f.released_at) for f in features] == [
         ('cvs', 'beta', None),
+        ('interview_reports', 'beta', None),
         ('jobs', 'beta', None),
     ]
     listed = (
@@ -800,7 +803,11 @@ async def test_e2e_seed_reset_against_postgres(
         )
     ).all()
     assert sorted((r.feature_id, r.user_id, r.added_by) for r in listed) == (
-        sorted([(jobs, USER_ID, ADMIN_ID), (cvs, USER_ID, ADMIN_ID)])
+        sorted([
+            (jobs, USER_ID, ADMIN_ID),
+            (cvs, USER_ID, ADMIN_ID),
+            (reports, USER_ID, ADMIN_ID),
+        ])
     )
     assert await list_rows(db_session, 'feature_admin_opt_outs') == 0
 

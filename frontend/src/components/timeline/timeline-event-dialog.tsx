@@ -30,6 +30,8 @@ interface TimelineEventDialogProps {
   mode: "create" | "edit" | "close";
   /** Overrides the default title. */
   title?: ReactNode;
+  /** A line above the title: where this step sits in the log-update flow. */
+  eyebrow?: ReactNode;
   /** Overrides the default description. */
   description?: ReactNode;
   /**
@@ -103,6 +105,7 @@ export function TimelineEventDialog({
   onOpenChange,
   mode,
   title,
+  eyebrow,
   description,
   children,
   footer,
@@ -117,6 +120,11 @@ export function TimelineEventDialog({
         onCloseAutoFocus={onCloseAutoFocus}
       >
         <DialogHeader className="px-6 pt-6 pb-4">
+          {eyebrow ? (
+            <p className="text-xs font-semibold tracking-[0.06em] text-accent-foreground uppercase">
+              {eyebrow}
+            </p>
+          ) : null}
           <DialogTitle>{title ?? defaults.title}</DialogTitle>
           <DialogDescription>
             {description ?? defaults.description}

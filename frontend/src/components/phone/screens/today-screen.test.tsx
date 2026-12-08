@@ -14,6 +14,8 @@ const mocks = vi.hoisted(() => ({
   getAgenda: vi.fn(),
   ics: vi.fn(),
   toastSuccess: vi.fn(),
+  getMine: vi.fn(),
+  timelineList: vi.fn(),
 }));
 
 let currentUser: User = SAM;
@@ -34,8 +36,20 @@ vi.mock("@/services/services", () => ({
     statistics: { getGeneralStats: mocks.getGeneralStats },
     users: { getAgenda: mocks.getAgenda },
     cycles: { getCycles: () => Promise.resolve([]) },
-    features: { getMine: () => Promise.resolve([]) },
-    timeline: { list: () => Promise.resolve([]) },
+    features: { getMine: mocks.getMine },
+    timeline: {
+      list: mocks.timelineList,
+      listReportStageTypes: () =>
+        Promise.resolve([
+          {
+            key: "technical",
+            name_en: "Technical",
+            name_pt_br: "Técnica",
+            is_system: false,
+            topics: [],
+          },
+        ]),
+    },
   },
 }));
 
@@ -98,6 +112,8 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(NOW);
   currentUser = SAM;
+  mocks.getMine.mockReset().mockResolvedValue([]);
+  mocks.timelineList.mockReset().mockResolvedValue([]);
   mocks.getApplications.mockReset().mockResolvedValue([
     app({
       id: "fresh",
@@ -338,6 +354,42 @@ describe("TodayScreen", () => {
     expect(
       screen.getByRole("dialog", { name: "Close application" }),
     ).toHaveAttribute("data-application-id", "quiet40");
+  });
+
+  it("names the company under a stage report's title (ADR-0029)", async () => {
+    mocks.getMine.mockResolvedValue([
+      { key: "interview_reports", stage: "beta" },
+    ]);
+    mocks.timelineList.mockResolvedValue([
+      {
+        id: "e1",
+        application_id: "quiet40",
+        user_id: "1",
+        event_type: "interview",
+        interview_type: "technical",
+        denied_reason: null,
+        event_date: "2026-10-01",
+        observation: null,
+        salary_period: null,
+        salary_amount: null,
+        salary_currency: null,
+        created_at: "2026-10-01T10:00:00Z",
+        updated_at: null,
+        occurred: true,
+        report_status: "pending",
+        report: null,
+      },
+    ]);
+    const user = userEvent.setup();
+    await renderToday();
+    const card = await screen.findByText("Kite Payments");
+    const item = card.closest("li");
+    expect(item).not.toBeNull();
+    await user.click(within(item!).getByRole("button", { name: "Log update" }));
+    const sheet = await screen.findByRole("dialog", {
+      name: "How was the technical interview?",
+    });
+    expect(sheet).toHaveTextContent(/Kite Payments · .* · shared without/);
   });
 
   it("hands focus back to Log update when its dialog closes", async () => {

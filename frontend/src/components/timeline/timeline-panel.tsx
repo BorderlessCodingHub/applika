@@ -24,6 +24,11 @@ interface TimelinePanelProps {
   /** Per-event action slot forwarded to each card. Omit when read-only. */
   renderActions?: (event: TimelineEventView) => ReactNode;
   /**
+   * Each stage's report status and action (ADR-0029, R-013). Kept on a
+   * closed or archived application: a report is not an edit of it.
+   */
+  renderReport?: (event: TimelineEventView) => ReactNode;
+  /**
    * Blocks editing affordances and shows a notice. Set when the application is
    * CLOSED (finalized) or in an ARCHIVED cycle.
    */
@@ -51,6 +56,7 @@ export function TimelinePanel({
   events,
   action,
   renderActions,
+  renderReport,
   readOnly = false,
   readOnlyReason,
   emptyAction,
@@ -92,6 +98,7 @@ export function TimelinePanel({
         <TimelineEventList
           events={events}
           renderActions={readOnly ? undefined : renderActions}
+          renderReport={renderReport}
         />
       ) : (
         <EmptyState

@@ -29,6 +29,7 @@ from app.presentation.api.mcp_tokens import router as mcp_tokens_router
 from app.presentation.api.oauth import router as auth_router
 from app.presentation.api.platform import router as platform_router
 from app.presentation.api.reports import router as reports_router
+from app.presentation.api.stage_reports import router as stage_reports_router
 from app.presentation.api.statistic import router as statistic_router
 from app.presentation.api.support import router as support_router
 from app.presentation.api.tailored_cv import router as tailored_cv_router
@@ -105,6 +106,7 @@ app.include_router(application_draft_router)
 app.include_router(application_router)
 app.include_router(timeline_router)
 app.include_router(interview_types_router)
+app.include_router(stage_reports_router)
 app.include_router(statistic_router)
 app.include_router(reports_router)
 app.include_router(feedback_router)

@@ -1727,6 +1727,49 @@ ${role} at ${company}` ``, WCAG 2.5.3) live in `src/components/applications/`.
   assert on `/reason:\s*<label>/i`, never an exact string, the same convention
   `InterviewTypeBadge` already set.
 
+### Stage reports (`src/components/stage-report/`, ADR-0029, PRD 0024)
+
+Behind `interview_reports` (`useHasFeature`); the API is the rule (it
+refuses an update with 409 EVT-1017 while the last stage has no answer),
+the web only asks first.
+
+- **`LogUpdateFlow`** wraps `TimelineEventForm` wherever an update is logged
+  or an application closed: `TimelineSection` (desktop), the list's close
+  (`applications-page.tsx`) and `PhoneTimelineDialog` (Application and
+  Today). Without the feature it renders the form exactly as before. With
+  it, `useLogUpdateFlow` runs: the last stage's report when it is due
+  (`dueStage`: the timeline's last event in the API's order, status
+  `pending` or `not_yet`), then the form, then the new event's own report
+  (a created event the API answers `pending`; after a close with an
+  outcome, the timeline is read again and the newest offer or denial is
+  reported). Dismissing step 1 cancels the update; each report saves on
+  its own button. It renders nothing until the features answer, so the
+  plain form never opens and then gives way to the flow.
+- **`TimelineEventForm`** takes `reportStep` (set by the flow only) to ask
+  "Has it happened?" on an interview (`occurred`, required when adding via
+  `occurred_required` in the zod values, never sent without the feature)
+  and to show the step eyebrow; `onSaved` tells the flow what a save did.
+- **`ReportSheet`** is one body at both widths: `PhoneSheetFrame` below md,
+  a 600px `Dialog` without a close button at md and up. It looks required
+  (marks, `aria-disabled` share button, a `role="status"` hint naming what
+  is missing, outcomes included) and the "Skip this report" box after the
+  notes turns the button into "Continue". `RequiredMark announce` adds an
+  sr-only "(required)" to the label of a group of buttons (a native control
+  carries `aria-required` instead). Until the user picks a stage, the stage
+  follows the pre-fill (`initialStage`), so a catalog that lands late still
+  pre-fills it; a report filed under an archived stage shows that stage as
+  a chip before Other, named from the report (`stageRows`). Its controls
+  are Tailwind on the app's tokens (`report-ui.ts`), 44px tall below md.
+  `onAnswered` given, the caller moves on; absent, the sheet closes. Esc or
+  the scrim answer nothing; no sheet in the app follows a swipe.
+- **Statuses** (`ReportStageActions`, `ReportStatusPill`) ride on the
+  timeline card's `report` slot (`TimelinePanel renderReport`, kept on a
+  closed or archived application) and on the phone history rows; "Add
+  report", "Report it after all" and "View or edit your report" open the
+  sheet in its `later` context.
+- **E2E**: the seed enrols `e2e-user`; `e2e/support/reports.ts` has
+  `answerHappened` and `skipReport` for specs about something else.
+
 ### Agenda (`src/components/agenda/`, `app/(protected)/agenda/agenda-page.tsx`)
 
 Rewritten after `docs/refs/agenda-rework.png`: Upcoming | Past tabs (Upcoming
