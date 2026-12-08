@@ -2740,13 +2740,7 @@
     },
     "stageTitle": {
       "interview": {
-        "unknown": "Interview",
-        "initial_screening": "Initial screening",
-        "technical": "Technical interview",
-        "cultural": "Cultural interview",
-        "hiring_manager": "Hiring manager interview",
-        "take_home": "Take-home",
-        "final": "Final interview"
+        "unknown": "Interview"
       },
       "interviewNamed": "{name} interview",
       "offer": "Offer",

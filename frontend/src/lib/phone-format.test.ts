@@ -282,17 +282,32 @@ describe("stage words", () => {
     );
   });
 
-  it("keeps a seed's title from the message files until the first answer lands", () => {
-    setInterviewTypeCatalog([]);
+  it("titles a seed the same before and after the first answer lands", () => {
+    const seeds = ["technical", "initial_screening", "hiring_manager"];
+    const titles = () => seeds.map((key) => stageTitle("interview", key));
+    const english = [
+      "Technical interview",
+      "Initial screening interview",
+      "Hiring manager interview",
+    ];
+    const portuguese = [
+      "Entrevista: Técnica",
+      "Entrevista: Triagem inicial",
+      "Entrevista: Gestor da vaga",
+    ];
 
-    expect(stageTitle("interview", "technical")).toBe("Technical interview");
-    expect(stageTitle("interview", "initial_screening")).toBe(
-      "Initial screening",
-    );
+    setInterviewTypeCatalog([]);
+    expect(titles()).toEqual(english);
+    expect(stageTitle("interview", "unknown")).toBe("Interview");
+    setInterviewTypeCatalog(SEED_INTERVIEW_TYPE_ROWS);
+    expect(titles()).toEqual(english);
+
     setTranslatorLocale("pt-BR", ptBR);
-    expect(stageTitle("interview", "hiring_manager")).toBe(
-      "Entrevista com o gestor",
-    );
+    setInterviewTypeCatalog([]);
+    expect(titles()).toEqual(portuguese);
+    expect(stageTitle("interview", "unknown")).toBe("Entrevista");
+    setInterviewTypeCatalog(SEED_INTERVIEW_TYPE_ROWS);
+    expect(titles()).toEqual(portuguese);
   });
 
   it("puts the interview type on the Agenda pill, else the event type", () => {
