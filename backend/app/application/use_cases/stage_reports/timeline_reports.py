@@ -28,6 +28,7 @@ from app.application.use_cases.stage_reports.answer_stage import (
     StageAnswerer,
     load_catalog,
     own_report,
+    report_kind,
 )
 from app.application.use_cases.stage_reports.guard_last_stage import (
     due_event,
@@ -117,6 +118,17 @@ def ensure_report_on_happened(
         )
 
 
+def stale_report(
+    report: StageReportModel | None, event_type: EventType
+) -> StageReportModel | None:
+    """``report`` when its kind no longer matches its event (an edit turned
+    an interview into an offer or a denial, or back): it describes a stage
+    that is not there any more."""
+    if report is None or report.kind == report_kind(event_type).value:
+        return None
+    return report
+
+
 @dataclass
 class TimelineReports:
     """One application's timeline and its reports, for one write."""
@@ -201,6 +213,15 @@ class TimelineReports:
         self.reports[event.id] = await self.answerer.write(
             event, content, self.reports.get(event.id)
         )
+
+    async def drop_stale(self, event: TimelineEventModel) -> None:
+        """Delete ``event``'s report when an edit changed its kind and sent
+        no new one: the stage reads pending again and is asked anew."""
+        report = stale_report(self.reports.get(event.id), event.event_type)
+        if report is None:
+            return
+        await self.report_repo.delete(report)
+        del self.reports[event.id]
 
     async def commit(self) -> None:
         await self.report_repo.commit()

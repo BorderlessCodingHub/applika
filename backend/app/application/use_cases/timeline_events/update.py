@@ -11,6 +11,7 @@ from app.application.use_cases.stage_reports.timeline_reports import (
     edited_occurred,
     ensure_occurred_on_interview,
     ensure_reports_allowed,
+    stale_report,
 )
 from app.application.use_cases.timeline_events.list import (
     APPLICATION_NOT_FOUND,
@@ -24,6 +25,7 @@ from app.application.use_cases.timeline_events.rules import (
 from app.config.logging import logger
 from app.core.error_codes import ErrorCode
 from app.core.exceptions import ResourceNotFound
+from app.domain.models import StageReportModel, TimelineEventModel
 from app.domain.repositories.application_repository import (
     ApplicationRepository,
 )
@@ -49,8 +51,12 @@ class UpdateTimelineEventUseCase:
     event's own report (EVT-1012, its content). An edit is never refused
     for a stage still due: only adding an event or closing is (R-028).
     ``occurred`` left out keeps the stored answer (and without the feature
-    it is never written). The event and its report are written in one
-    transaction. Logged as ``timeline_event.updated``.
+    it is never written, nor answered: ``null``). A type change that
+    changes the report's kind (an interview becoming an offer or a denial,
+    or back) with no new report deletes the old one, with or without the
+    feature: the stage reads pending again and is asked anew. The event and
+    its report are written in one transaction. Logged as
+    ``timeline_event.updated``.
     """
 
     def __init__(
@@ -102,12 +108,14 @@ class UpdateTimelineEventUseCase:
 
         if not reports.enabled or self.report_repo is None:
             # The stored answer is kept as it is: a user who lost the
-            # feature never clears it.
-            event = await self.timeline_event_repo.update(
-                event, dto.model_dump(exclude={'occurred'})
+            # feature never clears it, and is never shown it.
+            event = await self._update_without_reports(
+                event, dto.model_dump(exclude={'occurred'}), user_id
             )
             self._log(event.id, application_id, user_id, event.event_type)
-            return TimelineEventDTO.model_validate(event)
+            return TimelineEventDTO.model_validate(event).model_copy(
+                update={'occurred': None}
+            )
 
         dto = dto.model_copy(
             update={
@@ -131,13 +139,39 @@ class UpdateTimelineEventUseCase:
             event = await self.timeline_event_repo.update(
                 event, dto.model_dump(), commit=False
             )
-            await timeline.write_own(event, own)
+            if own is None:
+                await timeline.drop_stale(event)
+            else:
+                await timeline.write_own(event, own)
             await timeline.commit()
         except Exception:
             await self.report_repo.rollback()
             raise
         self._log(event.id, application_id, user_id, event.event_type)
         return await timeline.view(event)
+
+    async def _update_without_reports(
+        self, event: TimelineEventModel, changes: dict, user_id: int
+    ) -> TimelineEventModel:
+        """The edit alone, or with the report its new type makes stale,
+        in one transaction."""
+        stale: StageReportModel | None = None
+        event_type = changes['event_type']
+        if self.report_repo is not None and event_type != event.event_type:
+            reports = await self.report_repo.for_events([event.id], user_id)
+            stale = stale_report(reports.get(event.id), event_type)
+        if stale is None or self.report_repo is None:
+            return await self.timeline_event_repo.update(event, changes)
+        try:
+            event = await self.timeline_event_repo.update(
+                event, changes, commit=False
+            )
+            await self.report_repo.delete(stale)
+            await self.report_repo.commit()
+        except Exception:
+            await self.report_repo.rollback()
+            raise
+        return event
 
     @staticmethod
     def _log(event_id, application_id, user_id, event_type) -> None:

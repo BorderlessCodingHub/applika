@@ -16,11 +16,13 @@ so AI apps ask the user first. Results carry the REST JSON body as text and
 as ``structuredContent`` (a list is wrapped as ``{"result": [...]}``: the
 spec wants an object).
 
-Schemas are built per caller (ADR-0029, :func:`for_caller`): an input's
-``interview_type`` and ``stage_type`` list the active managed keys, and a
-caller without ``interview_reports`` sees no report field (``occurred``,
+Tools are shown per caller (ADR-0029, :func:`for_caller`): an input's
+``interview_type`` and ``stage_type`` list the active managed keys. A
+caller without ``interview_reports`` sees none of the feature: the tools
+that carry it (``report_fields``) lose the report fields (``occurred``,
 ``report``, ``pending_report``, ``report_status``, ``pending_reports``)
-in any schema or answer.
+from their schemas and answers, and no description carries its
+``reports_note``.
 """
 
 import base64
@@ -78,19 +80,47 @@ class McpTool:
     prepare: Callable[[dict[str, Any]], dict[str, Any]] | None = None
     # Applied to the published input schema (e.g. ids made optional).
     input_schema_hook: Callable[[dict[str, Any]], dict[str, Any]] | None = None
+    # ADR-0029: the tool's schemas and answers carry the report fields,
+    # taken out for a caller without ``interview_reports``.
+    report_fields: bool = False
+    # ADR-0029: the description's interview reports sentences, appended for
+    # a caller with ``interview_reports`` only.
+    reports_note: str | None = None
+
+    def description_for(self, caller: McpCaller | None = None) -> str:
+        if self.reports_note is None or caller is None:
+            return self.description
+        if not caller.has_reports:
+            return self.description
+        return f'{self.description} {self.reports_note}'
+
+    def strips_reports(self, caller: McpCaller | None) -> bool:
+        """Whether this caller gets the tool without the report fields."""
+        return (
+            self.report_fields
+            and caller is not None
+            and (not caller.has_reports)
+        )
 
     def input_schema(self, caller: McpCaller | None = None) -> dict[str, Any]:
         schema = self.input_model.model_json_schema()
         if self.input_schema_hook is not None:
             schema = self.input_schema_hook(schema)
-        return for_caller(schema, caller, enums=True)
+        return for_caller(
+            schema, caller, enums=True, strip=self.strips_reports(caller)
+        )
 
     def output_schema_for(
         self, caller: McpCaller | None = None
     ) -> dict[str, Any] | None:
         if self.output_schema is None:
             return None
-        return for_caller(self.output_schema, caller, enums=False)
+        return for_caller(
+            self.output_schema,
+            caller,
+            enums=False,
+            strip=self.strips_reports(caller),
+        )
 
     def annotations(self) -> types.ToolAnnotations:
         if self.scope is McpScope.READ:
@@ -108,7 +138,7 @@ class McpTool:
         return types.Tool(
             name=self.name,
             title=self.title,
-            description=self.description,
+            description=self.description_for(caller),
             inputSchema=self.input_schema(caller),
             outputSchema=self.output_schema_for(caller),
             annotations=self.annotations(),
@@ -167,12 +197,16 @@ def _drop_unused_defs(schema: dict[str, Any]) -> None:
 
 
 def for_caller(
-    schema: dict[str, Any], caller: McpCaller | None, enums: bool
+    schema: dict[str, Any],
+    caller: McpCaller | None,
+    enums: bool,
+    strip: bool = False,
 ) -> dict[str, Any]:
     """``schema`` as this caller sees it: without the report fields when
-    the user lacks ``interview_reports``; on an input (``enums``), the
-    active interview types (and, with reports, stage types) as the enums
-    of ``interview_type`` and ``stage_type``. No caller: as built."""
+    ``strip`` (a report tool, a user without ``interview_reports``); on an
+    input (``enums``), the active interview types (and, with reports, stage
+    types) as the enums of ``interview_type`` and ``stage_type``. No
+    caller: as built."""
     if caller is None:
         return schema
     schema = copy.deepcopy(schema)
@@ -187,7 +221,7 @@ def for_caller(
             return
         props = node.get('properties')
         if isinstance(props, dict):
-            if not caller.has_reports:
+            if strip:
                 for name in REPORT_FIELDS & props.keys():
                     del props[name]
                 required = node.get('required')
@@ -396,4 +430,6 @@ class ToolRegistry:
                 return exception_error(exc, tool.name)
         if isinstance(output, types.CallToolResult):
             return output
-        return json_result(output, drop_report_fields=not caller.has_reports)
+        return json_result(
+            output, drop_report_fields=tool.strips_reports(caller)
+        )

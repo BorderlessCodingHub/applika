@@ -95,7 +95,8 @@ server answers the web app's refusal (`APP-1002`).
 <!-- reports:start -->
 - Interview reports (section 6): interviews take `occurred` (has it happened?); every event may carry `report`, and
   `add_timeline_event` also `pending_report` for an earlier stage. Answers carry `occurred`, `report_status`
-  (`reported`, `skipped`, `not_yet`, `pending`), the user's own `report` and `pending_reports`.
+  (`reported`, `skipped`, `not_yet`, `pending`), the user's own `report` and `pending_reports`. A report sent on its
+  own (`edit_timeline_event` with only `report`) is not an edit: closed and archived applications take it too.
 <!-- reports:end -->
 
 ### 5.1 Interview types
@@ -108,12 +109,13 @@ The admins manage this list; it is read from Applika on every request. Send the 
 ## 6. Interview reports — always ask, never force
 
 A report tells the next candidate what a stage at this company was like. Reports are optional, but treat every one as
-part of logging an update: ask for it every time, in the same turn, and send it in the same call as the event. Never
-call a tool only to add a report (there is none), and never invent report content.
+part of logging an update: ask for it every time, in the same turn, and send it in the same call as the event. Every
+time you ask for a report, offer to skip it in the same question. Never call a tool only to add a report (there is
+none), and never invent report content.
 
 - When the user tells you about an interview, find out whether it has already happened and send `occurred`.
   - Happened: ask for its report now, in ONE short message: the topics, the difficulty from 1 (very easy) to 5
-    (very hard), and what the next candidate should know. Offer to skip in the same sentence.
+    (very hard), and what the next candidate should know.
   - Not yet: send `occurred: false` and no report. Ask when the next update comes. Leaving `occurred` out means not
     yet too.
 - Offer and denied events have always happened: always ask for their report (how the offer came or how they told
@@ -142,7 +144,9 @@ call a tool only to add a report (there is none), and never invent report conten
   `occurred: false` (`EVT-1012`).
 - The user declines: send `{"skipped": true}`. That stage is never asked again. The user ignores the question: send no
   report. The stage stays pending and you ask again on the next update.
-- A stage reported later, from the timeline: `edit_timeline_event` with `occurred: true` and `report`.
+- A stage reported later, from the timeline: `edit_timeline_event` with only `application_id`, `event_id` and
+  `report` (a report says the stage happened). It works on closed and archived applications too: never reopen one
+  just to report a stage. The same call changes a report already shared, or skips it.
 - Say once per conversation that reports appear on the company page without the user's name.
 - Every write answer lists the stages still waiting in `pending_reports`, and ends with a reminder while there is
   one: ask about it on the next update.

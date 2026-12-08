@@ -179,7 +179,7 @@
     "EVT-1014": "Unknown or archived interview or stage type: {key}",
     "EVT-1015": "pending_report.event_id names no stage of this application that is waiting for its report",
     "EVT-1016": "Incomplete or invalid report: {field}",
-    "EVT-1017": "The last stage, {stage} ({date}), has no report yet. Ask the user how it went and send it as pending_report in this call, or send pending_report with \"skipped\": true if they would rather not share it.",
+    "EVT-1017": "The last stage, {stage} ({date}), has no report yet. Report it or skip it before you continue.",
     "CAT-1001": "Company not found",
     "CAT-1002": "Platform not found",
     "CAT-1003": "A platform with this name already exists: {name}",

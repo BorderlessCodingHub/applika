@@ -43,10 +43,11 @@ class CreateTimelineEventUseCase:
     rules (422), ``occurred`` (422 GEN-1003 without the reports feature,
     422 EVT-1011 off an interview), an active managed interview type (422
     EVT-1014), one initial screening per application (409), then, with the
-    reports feature, the stage reports (:mod:`timeline_reports`): the last
-    stage answered (409 EVT-1017), the earlier stage's answer (EVT-1015,
-    its content), the event's own report (EVT-1012, its content). Only then
-    the writes, in one transaction. Logged as ``timeline_event.created``.
+    reports feature, the stage reports (:mod:`timeline_reports`): the
+    earlier stage's answer (422 EVT-1015 for a stage not due, then its
+    content), the last stage answered (409 EVT-1017, unless that answer is
+    its own), the event's own report (EVT-1012, its content). Only then the
+    writes, in one transaction. Logged as ``timeline_event.created``.
     """
 
     def __init__(
