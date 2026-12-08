@@ -24,7 +24,11 @@ from app.core.enums import (
     InterviewType,
     SalaryPeriod,
 )
-from app.domain.models import CycleModel, TimelineEventModel
+from app.domain.models import (
+    CycleModel,
+    StageReportModel,
+    TimelineEventModel,
+)
 from app.main import app as main_app
 from app.presentation.dependencies import get_current_user
 from tests.integration import timeline_seed as ts
@@ -1073,9 +1077,7 @@ async def test_the_next_update_is_refused_while_the_last_stage_is_due(
     assert refused.json() == {
         'detail': (
             'The last stage, Technical interview (2025-12-03), has no report '
-            'yet. Ask the user how it went and send it as pending_report in '
-            'this call, or send pending_report with "skipped": true if they '
-            'would rather not share it.'
+            'yet. Report it or skip it before you continue.'
         ),
         'code': 'EVT-1017',
         'params': {'stage': 'Technical interview', 'date': '2025-12-03'},
@@ -1150,8 +1152,160 @@ async def test_an_edit_without_the_feature_never_clears_occurred(
         ts.application(),
         ts.event(10, occurred=False),
     )
-    await async_client.put(f'{BASE}/10', json=_interview('technical'))
+    edited = await async_client.put(f'{BASE}/10', json=_interview('technical'))
+    assert edited.status_code == 200, edited.text
+    # The stored answer is kept, and never shown without the feature.
+    assert edited.json()['occurred'] is None
     db_session.expire_all()
     stored = await db_session.get(TimelineEventModel, 10)
     assert stored is not None
     assert stored.occurred is False
+
+
+# --- an edit that changes the report's kind (D1) --------------------------------
+
+INTERVIEW_REPORT = {
+    'stage_type': 'technical',
+    'topics': ['SQL'],
+    'difficulty': 3,
+    'notes': 'Joins and indexes.',
+}
+OFFER_REPORT = {
+    'how': 'call',
+    'negotiation': 'some',
+    'difficulty': 3,
+    'notes': 'Two weeks from final to offer.',
+}
+
+
+async def _stored_reports(db_session: AsyncSession) -> list[StageReportModel]:
+    db_session.expire_all()
+    return list((await db_session.scalars(select(StageReportModel))).all())
+
+
+async def test_an_interview_turned_denied_drops_its_report_and_asks_again(
+    async_client: AsyncClient, db_session: AsyncSession, interview_reports_beta
+):
+    await ts.seed(
+        db_session,
+        *ts.catalog(),
+        ts.application(),
+        ts.event(10, interview_type='technical', occurred=True),
+    )
+    shared = await async_client.put(_report_url(10), json=INTERVIEW_REPORT)
+    assert shared.status_code == 200, shared.text
+
+    edited = await async_client.put(
+        f'{BASE}/10', json=_denied(event_date='2025-12-05')
+    )
+    assert edited.status_code == 200, edited.text
+    assert edited.json()['report_status'] == 'pending'
+    assert edited.json()['report'] is None
+    assert await _stored_reports(db_session) == []
+    listed = (await async_client.get(BASE)).json()
+    assert listed[0]['report_status'] == 'pending'
+    # R-004: the Denied report is asked now, and takes a denial's fields.
+    denied = await async_client.put(
+        _report_url(10),
+        json={
+            'how': 'email',
+            'feedback': 'none',
+            'difficulty': 2,
+            'notes': 'A form email.',
+        },
+    )
+    assert denied.status_code == 200, denied.text
+    assert denied.json()['kind'] == 'denied'
+
+
+async def test_an_offer_turned_interview_drops_its_report(
+    async_client: AsyncClient, db_session: AsyncSession, interview_reports_beta
+):
+    await ts.seed(
+        db_session,
+        *ts.catalog(),
+        ts.application(),
+        ts.event(
+            10,
+            event_type=EventType.OFFER,
+            occurred=True,
+            **ts.offer_salary('1000'),
+        ),
+    )
+    await async_client.put(_report_url(10), json=OFFER_REPORT)
+    edited = await async_client.put(
+        f'{BASE}/10', json=_interview('final', event_date='2025-12-05')
+    )
+    assert edited.status_code == 200, edited.text
+    assert edited.json()['occurred'] is True
+    assert edited.json()['report_status'] == 'pending'
+    assert await _stored_reports(db_session) == []
+
+
+async def test_a_skip_of_another_kind_is_dropped_too(
+    async_client: AsyncClient, db_session: AsyncSession, interview_reports_beta
+):
+    await ts.seed(
+        db_session,
+        *ts.catalog(),
+        ts.application(),
+        ts.event(10, interview_type='technical', occurred=True),
+    )
+    await async_client.put(_report_url(10), json={'skipped': True})
+    edited = await async_client.put(f'{BASE}/10', json=_offer())
+    assert edited.status_code == 200, edited.text
+    assert edited.json()['report_status'] == 'pending'
+    assert await _stored_reports(db_session) == []
+
+
+async def test_another_interview_type_keeps_the_report_and_its_stage(
+    async_client: AsyncClient, db_session: AsyncSession, interview_reports_beta
+):
+    await ts.seed(
+        db_session,
+        *ts.catalog(),
+        ts.application(),
+        ts.event(10, interview_type='technical', occurred=True),
+    )
+    shared = await async_client.put(_report_url(10), json=INTERVIEW_REPORT)
+    edited = await async_client.put(
+        f'{BASE}/10', json=_interview('final', event_date='2025-12-05')
+    )
+    assert edited.status_code == 200, edited.text
+    assert edited.json()['report_status'] == 'reported'
+    assert edited.json()['report']['public_id'] == shared.json()['public_id']
+    assert edited.json()['report']['stage_type'] == 'technical'
+    assert len(await _stored_reports(db_session)) == 1
+
+
+async def test_without_the_feature_a_kind_change_drops_the_report_too(
+    async_client: AsyncClient, db_session: AsyncSession
+):
+    """A user who lost the feature: the report no longer describes the
+    event, so it never reaches a company page as the wrong kind."""
+    await ts.seed(
+        db_session,
+        *ts.catalog(),
+        ts.application(),
+        ts.event(10, interview_type='technical', occurred=True),
+        StageReportModel(
+            timeline_event_id=10,
+            user_id=ts.USER_ID,
+            public_id='p' * 22,
+            kind='interview',
+            skipped=True,
+        ),
+    )
+    kept = await async_client.put(
+        f'{BASE}/10', json=_interview('final', event_date='2025-12-05')
+    )
+    assert kept.status_code == 200, kept.text
+    assert len(await _stored_reports(db_session)) == 1
+    edited = await async_client.put(f'{BASE}/10', json=_denied())
+    assert edited.status_code == 200, edited.text
+    assert edited.json()['occurred'] is None
+    assert await _stored_reports(db_session) == []
+    db_session.expire_all()
+    stored = await db_session.get(TimelineEventModel, 10)
+    assert stored is not None
+    assert stored.event_type is EventType.DENIED

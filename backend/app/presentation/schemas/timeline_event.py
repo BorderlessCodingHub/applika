@@ -88,11 +88,8 @@ class _TimelineEventWrite(BaseSchema):
         default=None, ge=0, max_digits=12, decimal_places=2
     )
     salary_currency: Currency | None = None
-    occurred: bool | None = Field(
-        default=None,
-        description='Interview events, with the interview reports feature: '
-        'has it happened? Left out: not yet.',
-    )
+    # Each body describes ``occurred`` its own way (left out differs).
+    occurred: bool | None = None
 
     @model_validator(mode='after')
     def _validate_schedule(self) -> '_TimelineEventWrite':
@@ -168,9 +165,21 @@ class TimelineEventCreate(_TimelineEventWrite):
     """Create body. ``user_id`` and ``application_id`` are server-stamped
     from the acting user and the route."""
 
+    occurred: bool | None = Field(
+        default=None,
+        description='Interview events, with the interview reports feature: '
+        'has it happened? Left out: not yet.',
+    )
+
 
 class TimelineEventUpdate(_TimelineEventWrite):
     """Replace body: the full event."""
+
+    occurred: bool | None = Field(
+        default=None,
+        description='Interview events, with the interview reports feature: '
+        'has it happened? Left out: the stored answer is kept.',
+    )
 
 
 class TimelineEventFields(BaseSchema):

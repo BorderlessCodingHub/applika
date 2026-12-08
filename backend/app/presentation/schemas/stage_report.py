@@ -70,12 +70,17 @@ class PendingReportIn(StageReportIn):
 
 
 class OwnReport(BaseSchema):
-    """The author's own report. Never shown to anyone else as is."""
+    """The author's own report. Never shown to anyone else as is.
+    ``stage_type_name_en`` and ``stage_type_name_pt_br`` name its stage
+    type, an archived one too (``GET /report-stage-types`` lists the active
+    ones only); ``stage_name`` is the name an Other stage was given."""
 
     public_id: str
     kind: ReportKind
     skipped: bool
     stage_type: str | None = None
+    stage_type_name_en: str | None = None
+    stage_type_name_pt_br: str | None = None
     stage_name: str | None = None
     topics: list[str] = []
     difficulty: int | None = None

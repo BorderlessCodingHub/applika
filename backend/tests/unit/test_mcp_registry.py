@@ -8,6 +8,7 @@ from datetime import UTC, datetime
 import pytest
 from jsonschema import Draft202012Validator
 from mcp import types
+from pydantic import BaseModel
 
 from app.application.dto.user import UserDTO
 from app.application.use_cases.mcp_tokens.authenticate import McpPrincipal
@@ -295,9 +296,9 @@ def test_duplicate_tool_names_are_refused():
 def test_instructions_show_the_cv_part_only_to_cvs_users():
     with_cvs = build_instructions(caller(FULL, True))
     without = build_instructions(caller(FULL, False))
-    assert '## 9. CVs' in with_cvs
+    assert '## 8. CVs' in with_cvs
     assert 'create_cv' in with_cvs
-    assert '## 9. CVs' not in without
+    assert '## 8. CVs' not in without
     assert 'create_cv' not in without
     assert 'cvs:start' not in with_cvs + without
     assert 'whoami' in without
@@ -438,3 +439,61 @@ def test_answers_drop_the_report_fields_key_for_key():
         'id': '1',
         'nested': [{'kept': 1}],
     }
+
+
+# The reports guidance a description may carry (R-030).
+_GUIDANCE = ('occurred', 'pending_report', 'evt-1017', 'report')
+
+
+def test_report_guidance_is_in_descriptions_for_reports_users_only():
+    without = _reports_caller(False)
+    for tool in registry.tools:
+        text = (tool.as_mcp(without).description or '').lower()
+        assert not any(word in text for word in _GUIDANCE), tool.name
+    with_reports = _reports_caller(True)
+    noted = {
+        tool.name
+        for tool in registry.tools
+        if 'interview reports' in (tool.as_mcp(with_reports).description or '')
+    }
+    assert noted == {
+        'add_timeline_event',
+        'edit_timeline_event',
+        'finalize_application',
+    }
+    add = registry.get('add_timeline_event')
+    assert add is not None
+    assert 'EVT-1017' in (add.as_mcp(with_reports).description or '')
+
+
+class _ReportNamed(BaseModel):
+    report: str | None = None
+    occurred: bool | None = None
+
+
+def test_only_report_tools_lose_fields_named_like_the_reports_ones():
+    """A field of another tool that happens to be called ``report`` or
+    ``occurred`` stays: only the timeline and close tools carry the
+    feature."""
+    other = McpTool(
+        name='other',
+        title='Other',
+        description='Not a reports tool.',
+        scope=McpScope.READ,
+        input_model=_ReportNamed,
+        handler=_noop,
+        output_schema=_ReportNamed.model_json_schema(),
+    )
+    without = _reports_caller(False)
+    assert not other.strips_reports(without)
+    assert {'report', 'occurred'} <= set(
+        other.input_schema(without)['properties']
+    )
+    output = other.output_schema_for(without)
+    assert output is not None
+    assert 'report' in output['properties']
+    tagged = replace(other, report_fields=True)
+    assert tagged.strips_reports(without)
+    assert not tagged.strips_reports(_reports_caller(True))
+    assert not tagged.strips_reports(None)
+    assert 'report' not in tagged.input_schema(without)['properties']

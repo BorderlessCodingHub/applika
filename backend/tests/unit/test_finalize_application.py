@@ -23,6 +23,11 @@ from unittest.mock import AsyncMock
 import pytest
 
 from app.application.dto.application import FinalizeOutcomeDTO
+from app.application.dto.stage_report import (
+    PendingAnswerDTO,
+    ReportInputDTO,
+    ReportRequestDTO,
+)
 from app.application.use_cases.applications.finalize_application import (
     FinalizeApplicationUseCase,
     FinalizeApplicationWithOutcomeUseCase,
@@ -476,3 +481,41 @@ async def test_outcome_finalize_emits_finalized_audit_event(caplog):
         await use_case.execute(10, 1, _offer_dto())
 
     assert 'application.finalized' in _events(caplog)
+
+
+# --------------------------------------------------------------------------
+# Stage reports (ADR-0029): the last stage's answer and the close are one
+# unit
+# --------------------------------------------------------------------------
+
+
+async def test_a_failed_stage_answer_rolls_the_close_back():
+    application = make_application(user_id=1)
+    stage = make_event(occurred=True)
+    app_repo = AsyncMock()
+    app_repo.get_by_id_and_user_id.return_value = application
+    timeline_repo = AsyncMock()
+    timeline_repo.list_by_application.return_value = [stage]
+    report_repo = AsyncMock()
+    report_repo.for_events.return_value = {}
+    report_repo.load_catalog.return_value = ([], [])
+    report_repo.save.side_effect = RuntimeError('write failed')
+    use_case = FinalizeApplicationUseCase(
+        app_repo, make_read_model(), timeline_repo, report_repo
+    )
+
+    with pytest.raises(RuntimeError, match='write failed'):
+        await use_case.execute(
+            application.id,
+            1,
+            ReportRequestDTO(
+                enabled=True,
+                pending=PendingAnswerDTO(
+                    event_id=stage.id, report=ReportInputDTO(skipped=True)
+                ),
+            ),
+        )
+
+    report_repo.rollback.assert_awaited_once()
+    app_repo.update.assert_not_awaited()
+    assert application.finalized_at is None

@@ -107,11 +107,13 @@ class FinalizeApplicationUseCase:
 
         if timeline is not None:
             timeline.guard(timeline.check_pending(reports.pending))
-            await timeline.write_pending()
 
         finalized_at = datetime.now(UTC)
-        application.finalized_at = finalized_at
         try:
+            if timeline is not None:
+                await timeline.write_pending()
+            application.finalized_at = finalized_at
+            # Commits the whole unit: the answer and the close.
             application = await self.application_repo.update(application)
         except Exception:
             if self.report_repo is not None:

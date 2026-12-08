@@ -400,15 +400,18 @@ TOOLS = (
             '(denied_reason optional) it also records that event, on '
             "event_date (not in the future; absent, today's UTC date, so "
             "send the user's local date). Reopen it with "
-            'reopen_application. With interview reports: pending_report '
-            'answers the last stage when it has no report (else the close '
-            "is refused, EVT-1017) and report is the outcome's own "
-            'report, in this same call.'
+            'reopen_application.'
         ),
         scope=McpScope.WRITE,
         input_model=FinalizeApplicationIn,
         handler=finalize_application,
         output_schema=object_output(ClosedApplication),
+        report_fields=True,
+        reports_note=(
+            'With interview reports: pending_report answers the last stage '
+            'when it has no report (else the close is refused, EVT-1017) '
+            "and report is the outcome's own report, in this same call."
+        ),
     ),
     McpTool(
         name='reopen_application',

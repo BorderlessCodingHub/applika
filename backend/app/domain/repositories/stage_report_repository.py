@@ -7,7 +7,10 @@ case ends the unit with :meth:`StageReportRepository.commit`, which rolls
 everything back on failure. Every read is scoped to the owner (ADR-0004).
 
 A report keeps its ``public_id`` for life: replacing its content rewrites
-the row in place, never a new row.
+the row in place, never a new row. Two first answers to one stage at the
+same moment write one row: the later one replaces the earlier in place, as
+two answers one after the other would (``uq_stage_reports_timeline_event_id``
+is never a 500).
 """
 
 import secrets
@@ -15,6 +18,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from sqlalchemy import case, select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -25,6 +29,7 @@ from app.domain.models import (
     StageReportModel,
     StageReportTopicModel,
 )
+from app.lib.types import generate_snowflake_id
 
 # ``secrets.token_urlsafe(16)`` is 22 characters: the column's width.
 PUBLIC_ID_BYTES = 16
@@ -120,15 +125,8 @@ class StageReportRepository:
         (its ``public_id`` kept). Flushes only: the caller commits."""
         report = existing
         if report is None:
-            report = StageReportModel(
-                timeline_event_id=timeline_event_id,
-                user_id=user_id,
-                public_id=new_public_id(),
-                kind=content.kind,
-            )
-            self.session.add(report)
-        else:
-            report.topics.clear()
+            report = await self._claim(timeline_event_id, user_id, content)
+        report.topics.clear()
         report.kind = content.kind
         report.skipped = content.skipped
         report.report_stage_type_id = content.report_stage_type_id
@@ -148,6 +146,41 @@ class StageReportRepository:
         )
         await self.session.flush()
         return report
+
+    async def _claim(
+        self, timeline_event_id: int, user_id: int, content: ReportContent
+    ) -> StageReportModel:
+        """The event's report row, made now as an empty skip, or the one a
+        concurrent first answer made a moment ago (``ON CONFLICT DO
+        NOTHING`` waits for it): :meth:`save` then writes into it."""
+        await self.session.execute(
+            insert(StageReportModel)
+            .values(
+                id=generate_snowflake_id(),
+                timeline_event_id=timeline_event_id,
+                user_id=user_id,
+                public_id=new_public_id(),
+                kind=content.kind,
+                skipped=True,
+            )
+            .on_conflict_do_nothing(
+                constraint='uq_stage_reports_timeline_event_id'
+            )
+        )
+        report = await self.session.scalar(
+            self._select().where(
+                StageReportModel.timeline_event_id == timeline_event_id,
+                StageReportModel.user_id == user_id,
+            )
+        )
+        assert report is not None
+        return report
+
+    async def delete(self, report: StageReportModel) -> None:
+        """Delete ``report`` and its topics. Flushes only: the caller
+        commits."""
+        await self.session.delete(report)
+        await self.session.flush()
 
     async def reload(self, report: StageReportModel) -> StageReportModel:
         """``report`` read back with its topics and stage."""

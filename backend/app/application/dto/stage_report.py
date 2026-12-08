@@ -52,6 +52,9 @@ class OwnReportDTO(BaseModel):
     kind: ReportKind
     skipped: bool
     stage_type: str | None = None
+    # The stage type's names, so an archived one still shows by its name.
+    stage_type_name_en: str | None = None
+    stage_type_name_pt_br: str | None = None
     stage_name: str | None = None
     topics: list[str] = []
     difficulty: int | None = None
