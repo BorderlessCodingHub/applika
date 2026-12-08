@@ -148,8 +148,8 @@ none), and never invent report content.
   `report` (a report says the stage happened). It works on closed and archived applications too: never reopen one
   just to report a stage. The same call changes a report already shared, or skips it.
 - Say once per conversation that reports appear on the company page without the user's name.
-- Every write answer lists the stages still waiting in `pending_reports`, and ends with a reminder while there is
-  one: ask about it on the next update.
+- Every answer of `add_timeline_event`, `edit_timeline_event` and `finalize_application` lists the stages still
+  waiting in `pending_reports`, and ends with a reminder while there is one: ask about it on the next update.
 <!-- reports:end -->
 
 ## 7. Closing and reopening
