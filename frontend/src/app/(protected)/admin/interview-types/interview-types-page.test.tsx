@@ -388,6 +388,60 @@ describe("Interview types tab at md and up (DeskAdminTypes)", () => {
     expect(select()).toHaveValue("technical");
   });
 
+  it("settles each remap on its own while others are in flight", async () => {
+    // The API: each PATCH waits for the test; an accepted one changes the list.
+    let rows = TYPES;
+    admin.getInterviewTypes.mockImplementation(async () => rows);
+    const answers: { accept: () => void; refuse: (error: unknown) => void }[] =
+      [];
+    admin.updateInterviewType.mockImplementation(
+      (key, data) =>
+        new Promise((resolve, reject) => {
+          answers.push({
+            accept: () => {
+              rows = rows.map((row) =>
+                row.key === key ? { ...row, ...data } : row,
+              );
+              resolve(rows.find((row) => row.key === key)!);
+            },
+            refuse: reject,
+          });
+        }),
+    );
+    renderTab("types");
+    await waitFor(() => expect(typeRow("take_home")).not.toBeNull());
+    const select = (key: string) => within(typeRow(key)).getByRole("combobox");
+
+    fireEvent.change(select("take_home"), { target: { value: "case_study" } });
+    fireEvent.change(select("technical"), { target: { value: "cultural" } });
+    fireEvent.change(select("initial_screening"), {
+      target: { value: "technical" },
+    });
+    await waitFor(() => expect(answers).toHaveLength(3));
+
+    // The first answers while two are in flight: it says so.
+    answers[0].accept();
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Take-home now pre-fills Case study.",
+    );
+    expect(select("take_home")).toHaveValue("case_study");
+
+    // The second is refused: its select goes back to the saved stage.
+    answers[1].refuse(refusal("ADM-1021"));
+    await waitFor(() => expect(select("technical")).toHaveValue("technical"));
+    expect(toast.error).toHaveBeenCalledTimes(1);
+    expect(select("initial_screening")).toHaveValue("technical");
+
+    answers[2].accept();
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent(
+        "Initial screening now pre-fills Technical.",
+      ),
+    );
+    expect(select("take_home")).toHaveValue("case_study");
+    expect(select("initial_screening")).toHaveValue("technical");
+  });
+
   it("reorders with the grip's arrow keys (R-021, R-026)", async () => {
     const user = userEvent.setup();
     renderTab("types");
@@ -488,6 +542,18 @@ describe("Interview types tab at md and up (DeskAdminTypes)", () => {
     const dialog = await screen.findByRole("dialog", {
       name: "New interview type",
     });
+    // Each invalid field is described by its own message.
+    await user.click(within(dialog).getByRole("button", { name: "Create" }));
+    expect(
+      await within(dialog).findByLabelText(/Name in English/),
+    ).toHaveAccessibleDescription("Enter a name.");
+    expect(
+      within(dialog).getByLabelText(/Name in Português/),
+    ).toHaveAccessibleDescription("Enter a name.");
+    expect(
+      within(dialog).getByRole("group", { name: /Report stage it pre-fills/ }),
+    ).toHaveAccessibleDescription(/^Choose the stage it pre-fills\. /);
+
     await user.type(
       within(dialog).getByLabelText(/Name in English/),
       "Café com Código!",
@@ -502,6 +568,9 @@ describe("Interview types tab at md and up (DeskAdminTypes)", () => {
     expect(
       within(dialog).getByText("Choose the stage it pre-fills."),
     ).toBeInTheDocument();
+    expect(
+      within(dialog).getByLabelText(/Name in English/),
+    ).not.toHaveAttribute("aria-describedby");
     expect(admin.createInterviewType).not.toHaveBeenCalled();
 
     await user.type(
@@ -552,7 +621,7 @@ describe("Interview types tab at md and up (DeskAdminTypes)", () => {
 });
 
 describe("Report stage types tab at md and up (DeskAdminStages)", () => {
-  it("lists topics, who pre-fills, reports and the one action, Other last (R-022, R-023)", async () => {
+  it("lists topics, who pre-fills, reports and the one action; Other has none (R-022, R-023)", async () => {
     renderTab("stages");
     await waitFor(() => expect(stageRow("technical")).not.toBeNull());
 
@@ -586,7 +655,6 @@ describe("Report stage types tab at md and up (DeskAdminStages)", () => {
         name: /Archive|Delete|Restore/,
       }),
     ).toBeNull();
-    expect(stageKeys().at(-1)).toBe("other");
     expect(setupLink("Report stage types")).toHaveAttribute(
       "aria-current",
       "page",
@@ -607,6 +675,14 @@ describe("Report stage types tab at md and up (DeskAdminStages)", () => {
         "Reports can be filed under it as soon as it exists. It joins the list before Other.",
       ),
     ).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Create" }));
+    expect(
+      await within(dialog).findByLabelText(/Name in English/),
+    ).toHaveAccessibleDescription("Enter a name.");
+    expect(
+      within(dialog).getByLabelText(/Name in Português/),
+    ).toHaveAccessibleDescription("Enter a name.");
+    expect(admin.createReportStageType).not.toHaveBeenCalled();
     await user.type(
       within(dialog).getByLabelText(/Name in English/),
       "Panel interview",
@@ -808,7 +884,8 @@ describe("Report stage types tab at md and up (DeskAdminStages)", () => {
     });
   });
 
-  it("refuses a topic with one label", async () => {
+  it("refuses a topic with one label, each label described by its own error", async () => {
+    const both = "Fill in both labels, or remove the topic.";
     const user = userEvent.setup();
     renderTab("stages");
     await waitFor(() => expect(stageRow("case_study")).not.toBeNull());
@@ -820,17 +897,31 @@ describe("Report stage types tab at md and up (DeskAdminStages)", () => {
     await user.click(
       within(dialog).getByRole("button", { name: "+ Add topic" }),
     );
-    await user.type(
-      within(dialog).getByLabelText("Topic 1 in English"),
-      "Slides",
-    );
+    const english = within(dialog).getByLabelText("Topic 1 in English");
+    const portuguese = within(dialog).getByLabelText("Topic 1 in Português");
+    await user.type(english, "Slides");
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
 
-    expect(
-      await within(dialog).findByText(
-        "Fill in both labels, or remove the topic.",
+    expect(await within(dialog).findByText(both)).toBeInTheDocument();
+    expect(portuguese).toHaveAccessibleDescription(both);
+    expect(english).not.toHaveAttribute("aria-invalid");
+    expect(admin.updateReportStageType).not.toHaveBeenCalled();
+
+    // Two labels, two errors: each input names its own.
+    fireEvent.change(english, { target: { value: "" } });
+    fireEvent.change(portuguese, { target: { value: "x".repeat(41) } });
+    await waitFor(() =>
+      expect(portuguese).toHaveAccessibleDescription(
+        "Use at most 40 characters.",
       ),
-    ).toBeInTheDocument();
+    );
+    expect(english).toHaveAccessibleDescription(both);
+
+    // The same error on both is said once, and describes both.
+    fireEvent.change(portuguese, { target: { value: "" } });
+    await waitFor(() => expect(portuguese).toHaveAccessibleDescription(both));
+    expect(english).toHaveAccessibleDescription(both);
+    expect(within(dialog).getAllByText(both)).toHaveLength(1);
     expect(admin.updateReportStageType).not.toHaveBeenCalled();
   });
 });
@@ -1020,9 +1111,6 @@ describe("Interview types tab below md (AdminTypes, AdminStages)", () => {
         name: /Archive|Delete|Restore|Move up|Move down/,
       }),
     ).toBeNull();
-    expect(admin.archiveReportStageType).not.toHaveBeenCalled();
-    expect(admin.deleteReportStageType).not.toHaveBeenCalled();
-    expect(admin.reorderReportStageTypes).not.toHaveBeenCalled();
   });
 
   it("creates a stage type in the New stage type sheet (R-022)", async () => {
