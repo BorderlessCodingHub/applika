@@ -10,7 +10,9 @@ A report keeps its ``public_id`` for life: replacing its content rewrites
 the row in place, never a new row. Two first answers to one stage at the
 same moment write one row: the later one replaces the earlier in place, as
 two answers one after the other would (``uq_stage_reports_timeline_event_id``
-is never a 500).
+is never a 500). Every writer takes the event's row before the report's:
+an edit of the event and a report that sets ``occurred`` queue on it, never
+deadlock.
 """
 
 import secrets
@@ -28,6 +30,7 @@ from app.domain.models import (
     ReportStageTypeModel,
     StageReportModel,
     StageReportTopicModel,
+    TimelineEventModel,
 )
 from app.lib.types import generate_snowflake_id
 
@@ -152,7 +155,17 @@ class StageReportRepository:
     ) -> StageReportModel:
         """The event's report row, made now as an empty skip, or the one a
         concurrent first answer made a moment ago (``ON CONFLICT DO
-        NOTHING`` waits for it): :meth:`save` then writes into it."""
+        NOTHING`` waits for it): :meth:`save` then writes into it.
+
+        The event's row is locked first (``FOR NO KEY UPDATE``, what an
+        UPDATE of it takes), so every writer locks the event, then claims
+        the report: an edit that wrote the event and a report that will set
+        its ``occurred`` wait for each other in that one order."""
+        await self.session.execute(
+            select(TimelineEventModel.id)
+            .where(TimelineEventModel.id == timeline_event_id)
+            .with_for_update(key_share=True)
+        )
         await self.session.execute(
             insert(StageReportModel)
             .values(
