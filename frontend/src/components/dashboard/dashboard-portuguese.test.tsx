@@ -112,6 +112,8 @@ describe("dashboard in Portuguese", () => {
     await renderInPortuguese(<span />);
     const rows = buildConversionRows([]);
     expect(rows[0].fullLabel).toBe("Entrevista - Desconhecida");
-    expect(rows.map((r) => r.shortLabel)).toContain("Triagem");
+    // The axis names each type from its row (ADR-0029), in Portuguese.
+    expect(rows.map((r) => r.shortLabel)).toContain("Triagem inicial");
+    expect(rows.map((r) => r.shortLabel)).toContain("Gestor da vaga");
   });
 });

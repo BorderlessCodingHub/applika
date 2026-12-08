@@ -223,7 +223,7 @@ describe("TodayScreen", () => {
 
     const upcoming = await screen.findByRole("region", { name: "Coming up" });
     const rows = await within(upcoming).findAllByRole("link", {
-      name: "Initial screening",
+      name: "Initial screening interview",
     });
     expect(rows).toHaveLength(1);
     expect(rows[0]).toHaveAttribute("href", "/applications?focus=a2");

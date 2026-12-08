@@ -10,9 +10,11 @@
  * a name also subscribes (`useInterviewTypeCatalog`) so a change re-renders
  * it.
  *
- * Fallbacks: a key with no row yet (the first answer has not landed) reads
- * its seed's short label (`timeline.interviewTypeShort.*`) when it is one of
- * the seven seeds, else the key itself.
+ * A row always names its type, short labels included, so an admin's rename
+ * reaches every surface. The message files are only the fallback for a key
+ * with no row yet (the first answer has not landed): a seed's full name
+ * (`timeline.interviewType.*`) or chart label
+ * (`timeline.interviewTypeShort.*`); any other key reads as itself.
  */
 
 import {
@@ -73,7 +75,8 @@ export function rowName(row: InterviewTypeRow, locale: Locale): string {
 
 /**
  * The type's name in the user's language, from the table; `unknown` when
- * absent. A key with no row: its seed's short label, else the key.
+ * absent. A key with no row: its seed's full name from the message files,
+ * else the key.
  */
 export function interviewTypeName(
   key: string | null | undefined,
@@ -82,22 +85,28 @@ export function interviewTypeName(
   const resolved = key || "unknown";
   const row = byKey.get(resolved);
   if (row) return rowName(row, locale);
-  return isSeededInterviewType(resolved) ? seedShortLabel(resolved) : resolved;
+  return isSeededInterviewType(resolved) ? seedLabel(resolved) : resolved;
 }
 
 /**
- * A compact name for a chart axis: a seed keeps its short label from the
- * message files ("Screening"); any other type is its name.
+ * A compact name for a chart axis: the type's name from the table, so a
+ * rename reaches the charts. A seed with no row yet keeps its short label
+ * from the message files ("Screening").
  */
 export function interviewTypeShortName(
   key: string | null | undefined,
   locale: Locale = getTranslatorLocale(),
 ): string {
   const resolved = key || "unknown";
-  if (isSeededInterviewType(resolved)) return seedShortLabel(resolved);
+  if (!byKey.has(resolved) && isSeededInterviewType(resolved)) {
+    return seedLabel(resolved, "interviewTypeShort");
+  }
   return interviewTypeName(resolved, locale);
 }
 
-function seedShortLabel(key: SeededInterviewType): string {
-  return word(`timeline.interviewTypeShort.${key}`);
+function seedLabel(
+  key: SeededInterviewType,
+  set: "interviewType" | "interviewTypeShort" = "interviewType",
+): string {
+  return word(`timeline.${set}.${key}`);
 }

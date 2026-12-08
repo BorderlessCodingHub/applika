@@ -442,6 +442,11 @@ export function TimelineEventForm({
                           (field.value as InterviewType) ||
                           DEFAULT_INTERVIEW_TYPE
                         }
+                        current={
+                          event?.type === "interview"
+                            ? event.interviewType
+                            : null
+                        }
                         onValueChange={field.onChange}
                         disabledValues={interviewTypeDisabledValues}
                         disabled={isSaving}

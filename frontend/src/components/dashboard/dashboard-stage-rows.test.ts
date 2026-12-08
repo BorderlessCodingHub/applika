@@ -87,15 +87,16 @@ describe("AvgDaysPerStepChart row building", () => {
 
 describe("stage rows follow the managed interview types (ADR-0029)", () => {
   it("puts an admin-created type where the admins put it and drops an archived one", () => {
+    // Sent after the seeds, sort_order 0 still leads: the admins' order.
     setInterviewTypeCatalog([
+      ...SEED_INTERVIEW_TYPE_ROWS.map((row) =>
+        row.key === "cultural" ? { ...row, archived: true } : row,
+      ),
       interviewTypeRow({
         key: "pair_programming",
         name_en: "Pair programming",
         sort_order: 0,
       }),
-      ...SEED_INTERVIEW_TYPE_ROWS.map((row) =>
-        row.key === "cultural" ? { ...row, archived: true } : row,
-      ),
     ]);
 
     const rows = buildConversionRows(undefined);
@@ -104,6 +105,22 @@ describe("stage rows follow the managed interview types (ADR-0029)", () => {
     expect(rows[0].fullLabel).toBe("Interview - Pair programming");
     expect(rows[0].shortLabel).toBe("Pair programming");
     expect(rows.map((r) => r.fullLabel)).not.toContain("Interview - Cultural");
+  });
+
+  it("names a renamed seed on the axis and in the tooltip (R-026)", () => {
+    setInterviewTypeCatalog(
+      SEED_INTERVIEW_TYPE_ROWS.map((row) =>
+        row.key === "initial_screening"
+          ? { ...row, name_en: "Recruiter call" }
+          : row,
+      ),
+    );
+
+    const rows = buildAvgDaysRows(undefined);
+
+    expect(rows[1].shortLabel).toBe("Recruiter call");
+    expect(rows[1].fullLabel).toBe("Interview - Recruiter call");
+    expect(rows.map((r) => r.shortLabel)).not.toContain("Screening");
   });
 
   it("keeps an archived type while the user has data in it", () => {
