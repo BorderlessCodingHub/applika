@@ -4,6 +4,7 @@ hints AI apps read; and the instructions built per caller."""
 
 from dataclasses import replace
 from datetime import UTC, datetime
+from typing import Any
 
 import pytest
 from jsonschema import Draft202012Validator
@@ -464,6 +465,52 @@ def test_report_guidance_is_in_descriptions_for_reports_users_only():
     add = registry.get('add_timeline_event')
     assert add is not None
     assert 'EVT-1017' in (add.as_mcp(with_reports).description or '')
+
+
+# What a schema's own descriptions may not say to a user without reports.
+_SCHEMA_GUIDANCE = (*_GUIDANCE, 'pending', 'stage', 'happened')
+
+
+def _descriptions(node: Any) -> list[str]:
+    """Every ``description`` a JSON schema carries, nested ones too."""
+    if isinstance(node, list):
+        return [text for item in node for text in _descriptions(item)]
+    if not isinstance(node, dict):
+        return []
+    own = node.get('description')
+    found = [own] if isinstance(own, str) else []
+    return found + [
+        text
+        for key, value in node.items()
+        if key != 'description'
+        for text in _descriptions(value)
+    ]
+
+
+def test_schema_descriptions_speak_of_reports_to_reports_users_only():
+    """The models' docstrings and field descriptions become the schemas'
+    ``description``: the output schema too reads nothing of reports
+    without the feature (R-030)."""
+    without = _reports_caller(False)
+    for tool in registry.tools:
+        published = tool.as_mcp(without)
+        for schema in (published.inputSchema, published.outputSchema):
+            for text in _descriptions(schema):
+                lowered = text.lower()
+                assert not any(word in lowered for word in _SCHEMA_GUIDANCE), (
+                    tool.name,
+                    text,
+                )
+    with_reports = _reports_caller(True)
+    for name in (
+        'add_timeline_event',
+        'edit_timeline_event',
+        'finalize_application',
+    ):
+        tool = registry.get(name)
+        assert tool is not None
+        output = tool.as_mcp(with_reports).outputSchema
+        assert any('no report' in text for text in _descriptions(output)), name
 
 
 class _ReportNamed(BaseModel):
