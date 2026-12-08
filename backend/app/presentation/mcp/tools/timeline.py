@@ -14,9 +14,10 @@ reports in one call (``occurred``, ``report``, ``pending_report``), one
 transaction; there is no tool only for reports. Adding an event while the
 last stage has no answer is refused (409 EVT-1017). ``edit_timeline_event``
 sent only a ``report`` answers that stage as ``PUT …/report`` does, so it
-works on a closed or archived application too. Every write answer lists
-the application's stages still ``pending`` (``pending_reports``) and, when
-there is one, ends with a reminder to ask for it
+works on a closed or archived application too. Every answer of the event
+tools and of ``finalize_application`` lists the application's stages still
+``pending`` (``pending_reports``) and, when there is one, ends with a
+reminder to ask for it
 (:func:`with_reports_nudge`, ``_meta['applika.dev/reports']``).
 """
 
