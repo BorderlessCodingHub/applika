@@ -37,6 +37,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { useInterviewTypeCatalog } from "@/hooks/use-interview-types";
 import { cn } from "@/lib/utils";
 import type { AgendaStep } from "@/services/types/applications";
 
@@ -119,6 +120,8 @@ export function AgendaItemCard({
 }: AgendaItemCardProps) {
   const t = useTranslations("agenda");
   const locale = useLocale();
+  // The stage label names the managed type (ADR-0029).
+  useInterviewTypeCatalog();
   const companyId = useId();
   const roleId = useId();
   const names = agendaItemNames(step.role, step.company_name);

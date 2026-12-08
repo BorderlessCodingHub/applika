@@ -2,9 +2,10 @@ import {
   DEFAULT_INTERVIEW_TYPE,
   stageLabel,
 } from "@/components/timeline/timeline-options";
-import type {
-  InterviewType,
-  TimelineEventType,
+import {
+  isSeededInterviewType,
+  type SeededInterviewType,
+  type TimelineEventType,
 } from "@/components/timeline/timeline-types";
 import { word } from "@/i18n/translator";
 
@@ -23,7 +24,7 @@ const LEGACY_EVENT_TYPE_LABELS: Record<TimelineEventType, string> = {
   denied: "Denied",
 };
 
-const LEGACY_INTERVIEW_TYPE_LABELS: Record<InterviewType, string> = {
+const LEGACY_INTERVIEW_TYPE_LABELS: Record<SeededInterviewType, string> = {
   unknown: "Unknown",
   initial_screening: "Initial screening",
   technical: "Technical",
@@ -36,16 +37,22 @@ const LEGACY_INTERVIEW_TYPE_LABELS: Record<InterviewType, string> = {
 /**
  * The event's OLD stage text, joined with "·" (never the hyphen of
  * `stageLabel`), in English in every language. Used ONLY in the UID line.
+ * A managed type an admin added (ADR-0029) has no old text: its key, which
+ * never changes, keeps the UID stable however the type is renamed.
  * The SUMMARY line and the downloaded file's name follow `stageLabel` (the
  * hyphen, the active language) like every other stage-label surface.
  */
 function legacyStageLabel(
   eventType: TimelineEventType,
-  interviewType?: InterviewType | null,
+  interviewType?: string | null,
 ): string {
   const base = LEGACY_EVENT_TYPE_LABELS[eventType];
   if (eventType !== "interview") return base;
-  return `${base} · ${LEGACY_INTERVIEW_TYPE_LABELS[interviewType ?? DEFAULT_INTERVIEW_TYPE]}`;
+  const key = interviewType || DEFAULT_INTERVIEW_TYPE;
+  const words = isSeededInterviewType(key)
+    ? LEGACY_INTERVIEW_TYPE_LABELS[key]
+    : key;
+  return `${base} · ${words}`;
 }
 
 /** Converts "HH:MM" or "HH:MM:SS" to ICS "HHMMSS" format */
@@ -64,7 +71,7 @@ function toIcsTime(t: string): string {
 export function genAgendaStepIcsFile(step: {
   step_date: string;
   event_type: TimelineEventType;
-  interview_type?: InterviewType | null;
+  interview_type?: string | null;
   company_name: string;
   role: string;
   start_time?: string;

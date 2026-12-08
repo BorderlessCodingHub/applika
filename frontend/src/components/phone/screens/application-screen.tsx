@@ -40,6 +40,7 @@ import {
   useApplications,
 } from "@/hooks/use-applications";
 import { useHasFeature } from "@/hooks/use-features";
+import { useInterviewTypeCatalog } from "@/hooks/use-interview-types";
 import { useMinuteClock } from "@/hooks/use-minute-clock";
 import { usePlatforms } from "@/hooks/use-platforms";
 import { useReopenApplication } from "@/hooks/use-reopen-application";
@@ -47,11 +48,7 @@ import { useTimeline } from "@/hooks/use-timeline";
 import { getApiError } from "@/lib/api-client";
 import { applicationHistory } from "@/lib/application-history";
 import { genAgendaStepIcsFile } from "@/lib/calendar";
-import {
-  companyInitials,
-  parseDayKey,
-  stageTitleKey,
-} from "@/lib/phone-format";
+import { companyInitials, parseDayKey, stageTitle } from "@/lib/phone-format";
 import { pipelineOutcome, reachedStage } from "@/lib/pipeline";
 import { cn } from "@/lib/utils";
 import type { Application } from "@/services/types/applications";
@@ -728,6 +725,8 @@ export function ApplicationScreen({
   onBack,
 }: ApplicationScreenProps) {
   const t = useTranslations();
+  // Stage titles name the managed types (ADR-0029).
+  useInterviewTypeCatalog();
   const now = useMinuteClock();
   const { selectedCycleId, isViewingPastCycle } = useCycleContext();
   const apps = useApplications(selectedCycleId);
@@ -768,8 +767,9 @@ export function ApplicationScreen({
         story?.next && app
           ? {
               eventId: story.next.event.id,
-              title: t(
-                `phone.stageTitle.${stageTitleKey(story.next.event.event_type, story.next.event.interview_type)}`,
+              title: stageTitle(
+                story.next.event.event_type,
+                story.next.event.interview_type,
               ),
               date: parseDayKey(story.next.day),
               daysAway: story.next.daysAway,
@@ -778,9 +778,7 @@ export function ApplicationScreen({
           : null,
       history: (story?.history ?? []).map((entry) => ({
         eventId: entry.event.id,
-        title: t(
-          `phone.stageTitle.${stageTitleKey(entry.event.event_type, entry.event.interview_type)}`,
-        ),
+        title: stageTitle(entry.event.event_type, entry.event.interview_type),
         date: parseDayKey(entry.day),
         status: entry.status,
       })),

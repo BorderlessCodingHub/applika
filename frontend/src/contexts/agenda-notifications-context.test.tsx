@@ -4,11 +4,21 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AgendaNotificationsProvider } from "@/contexts/agenda-notifications-context";
 import { loadMessages } from "@/i18n/load-messages";
 import { setTranslatorLocale } from "@/i18n/translator";
+import { setInterviewTypeCatalog } from "@/lib/interview-type-label";
 import type { AgendaStep } from "@/services/types/applications";
+import {
+  SEED_INTERVIEW_TYPE_ROWS,
+  interviewTypeRow,
+} from "@/test/interview-types";
 
 const useAgendaMock = vi.fn();
 vi.mock("@/hooks/use-user", () => ({
   useAgenda: (...args: unknown[]) => useAgendaMock(...args),
+}));
+
+const useInterviewTypesMock = vi.fn();
+vi.mock("@/hooks/use-interview-types", () => ({
+  useInterviewTypes: (...args: unknown[]) => useInterviewTypesMock(...args),
 }));
 
 const notificationMock = vi.fn();
@@ -67,6 +77,30 @@ describe("AgendaNotificationsProvider", () => {
     vi.advanceTimersByTime(60_000);
     expect(notificationMock).toHaveBeenCalledWith(
       "Acme — Entrevista - Técnica",
+      { body: "Começa em 30 minutos" },
+    );
+  });
+
+  it("loads the managed interview types and names one an admin added (ADR-0029)", async () => {
+    setInterviewTypeCatalog([
+      ...SEED_INTERVIEW_TYPE_ROWS,
+      interviewTypeRow({
+        key: "pair_programming",
+        name_en: "Pair programming",
+        name_pt_br: "Programação em par",
+      }),
+    ]);
+    useAgendaMock.mockReturnValue({
+      data: [{ ...step(), interview_type: "pair_programming" }],
+    });
+    setTranslatorLocale("pt-BR", await loadMessages("pt-BR"));
+
+    render(<AgendaNotificationsProvider>{null}</AgendaNotificationsProvider>);
+    vi.advanceTimersByTime(60_000);
+
+    expect(useInterviewTypesMock).toHaveBeenCalled();
+    expect(notificationMock).toHaveBeenCalledWith(
+      "Acme — Entrevista - Programação em par",
       { body: "Começa em 30 minutos" },
     );
   });

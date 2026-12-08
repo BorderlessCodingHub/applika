@@ -134,7 +134,7 @@ beforeEach(() => {
 });
 
 describe("Admin section nav in Portuguese", () => {
-  it("names the seven tabs and the landmark in Portuguese, within the 62-character budget", async () => {
+  it("names the eight tabs and the landmark in Portuguese, no longer than the English row", async () => {
     await renderInPortuguese(<AdminNav />);
 
     const nav = screen.getByRole("navigation", {
@@ -151,8 +151,12 @@ describe("Admin section nav in Portuguese", () => {
       "Vagas",
       "Recursos",
       "Webhooks",
+      "Tipos de entrevista",
     ]);
-    expect(labels.join("").length).toBeLessThanOrEqual(62);
+    // Seven tabs held 62 characters; the eighth (ADR-0029) needs more, and
+    // the row scrolls sideways. Portuguese must still not run longer than
+    // the English row (74 characters).
+    expect(labels.join("").length).toBeLessThanOrEqual(74);
     expect(within(nav).getByRole("link", { name: "Empresas" })).toHaveAttribute(
       "aria-current",
       "page",
@@ -174,6 +178,7 @@ describe("Admin section nav in Portuguese", () => {
       "Jobs",
       "Features",
       "Report webhooks",
+      "Interview types",
     ]);
   });
 });

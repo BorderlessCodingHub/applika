@@ -3,11 +3,13 @@ import type {
   ActivityHeatmapPoint,
   AdminCompaniesParams,
   AdminCompanyRow,
+  AdminInterviewType,
   AdminJobRunQueued,
   AdminJobSource,
   AdminPlatform,
   AdminPlatformsParams,
   AdminPlatformStats,
+  AdminReportStageType,
   AdminReportWebhook,
   AdminUpdateUser,
   AdminUserDetail,
@@ -15,8 +17,12 @@ import type {
   AdminUsersParams,
   CreateCompany,
   CreateReportWebhook,
+  InterviewTypeCreate,
+  InterviewTypeUpdate,
   PaginatedPlatforms,
   PaginatedResponse,
+  ReportStageTypeCreate,
+  ReportStageTypeUpdate,
   SeniorityBreakdown,
   TopCompanyStat,
   TopPlatformStat,
@@ -262,6 +268,127 @@ export class AdminService {
   optInFeature(key: string): Promise<void> {
     return api
       .delete(`/admin/features/${encodeURIComponent(key)}/opt-out`)
+      .then(() => undefined);
+  }
+  // ── Interview types and report stage types (ADR-0029) ───────────────
+
+  /** `GET /admin/interview-types`: every row, archived ones too, in order. */
+  getInterviewTypes(): Promise<AdminInterviewType[]> {
+    return api
+      .get<AdminInterviewType[]>("/admin/interview-types")
+      .then((r) => r.data);
+  }
+
+  /** `POST /admin/interview-types` (201); 409 ADM-1019 when the key is taken. */
+  createInterviewType(data: InterviewTypeCreate): Promise<AdminInterviewType> {
+    return api
+      .post<AdminInterviewType>("/admin/interview-types", data)
+      .then((r) => r.data);
+  }
+
+  /** `PATCH /admin/interview-types/{key}`: rename, or remap the stage it pre-fills. */
+  updateInterviewType(
+    key: string,
+    data: InterviewTypeUpdate,
+  ): Promise<AdminInterviewType> {
+    return api
+      .patch<AdminInterviewType>(
+        `/admin/interview-types/${encodeURIComponent(key)}`,
+        data,
+      )
+      .then((r) => r.data);
+  }
+
+  /** `POST …/{key}/archive`; 409 ADM-1021 on `unknown`. */
+  archiveInterviewType(key: string): Promise<AdminInterviewType> {
+    return api
+      .post<AdminInterviewType>(
+        `/admin/interview-types/${encodeURIComponent(key)}/archive`,
+      )
+      .then((r) => r.data);
+  }
+
+  /** `POST …/{key}/restore`. */
+  restoreInterviewType(key: string): Promise<AdminInterviewType> {
+    return api
+      .post<AdminInterviewType>(
+        `/admin/interview-types/${encodeURIComponent(key)}/restore`,
+      )
+      .then((r) => r.data);
+  }
+
+  /** `DELETE …/{key}` (204); 409 ADM-1020 once used, ADM-1021 on `unknown`. */
+  deleteInterviewType(key: string): Promise<void> {
+    return api
+      .delete(`/admin/interview-types/${encodeURIComponent(key)}`)
+      .then(() => undefined);
+  }
+
+  /** `PUT /admin/interview-types/order` `{keys}` (204). */
+  reorderInterviewTypes(keys: string[]): Promise<void> {
+    return api
+      .put("/admin/interview-types/order", { keys })
+      .then(() => undefined);
+  }
+
+  /** `GET /admin/report-stage-types`: every row, `other` last. */
+  getReportStageTypes(): Promise<AdminReportStageType[]> {
+    return api
+      .get<AdminReportStageType[]>("/admin/report-stage-types")
+      .then((r) => r.data);
+  }
+
+  /** `POST /admin/report-stage-types` (201); 422 ADM-1023 past 12 topics. */
+  createReportStageType(
+    data: ReportStageTypeCreate,
+  ): Promise<AdminReportStageType> {
+    return api
+      .post<AdminReportStageType>("/admin/report-stage-types", data)
+      .then((r) => r.data);
+  }
+
+  /** `PATCH /admin/report-stage-types/{key}`: names, and topics as a whole. */
+  updateReportStageType(
+    key: string,
+    data: ReportStageTypeUpdate,
+  ): Promise<AdminReportStageType> {
+    return api
+      .patch<AdminReportStageType>(
+        `/admin/report-stage-types/${encodeURIComponent(key)}`,
+        data,
+      )
+      .then((r) => r.data);
+  }
+
+  /** `POST …/{key}/archive`; 409 ADM-1022 while an interview type pre-fills it. */
+  archiveReportStageType(key: string): Promise<AdminReportStageType> {
+    return api
+      .post<AdminReportStageType>(
+        `/admin/report-stage-types/${encodeURIComponent(key)}/archive`,
+      )
+      .then((r) => r.data);
+  }
+
+  /** `POST …/{key}/restore`. */
+  restoreReportStageType(key: string): Promise<AdminReportStageType> {
+    return api
+      .post<AdminReportStageType>(
+        `/admin/report-stage-types/${encodeURIComponent(key)}/restore`,
+      )
+      .then((r) => r.data);
+  }
+
+  /** `DELETE …/{key}` (204); 409 ADM-1020 once used. */
+  deleteReportStageType(key: string): Promise<void> {
+    return api
+      .delete(`/admin/report-stage-types/${encodeURIComponent(key)}`)
+      .then(() => undefined);
+  }
+
+  /** `PUT /admin/report-stage-types/order` `{keys}` (204); `other` stays last. */
+  reorderReportStageTypes(keys: string[]): Promise<void> {
+    return api
+      .put("/admin/report-stage-types/order", { keys })
       .then(() => undefined);
   }
 }
