@@ -123,6 +123,18 @@ describe("stage rows follow the managed interview types (ADR-0029)", () => {
     expect(rows.map((r) => r.shortLabel)).not.toContain("Screening");
   });
 
+  it("names a seed's axis the same before and after the first answer lands", () => {
+    const axis = () =>
+      ["initial_screening", "hiring_manager"].map((key) =>
+        stageShortLabel("interview", key),
+      );
+
+    setInterviewTypeCatalog([]);
+    expect(axis()).toEqual(["Initial screening", "Hiring manager"]);
+    setInterviewTypeCatalog(SEED_INTERVIEW_TYPE_ROWS);
+    expect(axis()).toEqual(["Initial screening", "Hiring manager"]);
+  });
+
   it("keeps an archived type while the user has data in it", () => {
     setInterviewTypeCatalog(
       SEED_INTERVIEW_TYPE_ROWS.map((row) =>

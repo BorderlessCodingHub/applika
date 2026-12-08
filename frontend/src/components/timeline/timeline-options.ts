@@ -41,7 +41,6 @@ import {
   getInterviewTypeCatalog,
   interviewTypeName,
   interviewTypeRow,
-  interviewTypeShortName,
 } from "@/lib/interview-type-label";
 
 export interface SelectOption {
@@ -202,8 +201,6 @@ export interface InterviewTypeConfig {
   value: string;
   /** The type's name in the user's language, from the table (ADR-0029). */
   label: string;
-  /** Compact label for a chart axis. */
-  shortLabel: string;
   /** Archived: listed only because the event being edited holds it. */
   archived: boolean;
 }
@@ -216,9 +213,6 @@ function interviewTypeConfig(
     value,
     get label() {
       return interviewTypeName(value);
-    },
-    get shortLabel() {
-      return interviewTypeShortName(value);
     },
     archived,
   };
@@ -445,14 +439,15 @@ export function stageLabel(
 }
 
 /**
- * Compact stage label for a chart axis, e.g. "Screening", "Offer". Interview
- * stages drop the "Interview - " prefix; pair the axis with `stageLabel` in
- * the tooltip.
+ * Compact stage label for a chart axis, e.g. "Initial screening", "Offer".
+ * Interview stages drop the "Interview - " prefix and read the type's name
+ * as every surface does (`interviewTypeName`); pair the axis with
+ * `stageLabel` in the tooltip.
  */
 export function stageShortLabel(
   eventType: TimelineEventType,
   interviewType?: string | null,
 ): string {
   if (eventType !== "interview") return EVENT_TYPE_CONFIG[eventType].label;
-  return interviewTypeShortName(interviewType ?? DEFAULT_INTERVIEW_TYPE);
+  return interviewTypeName(interviewType ?? DEFAULT_INTERVIEW_TYPE);
 }

@@ -2740,13 +2740,7 @@
     },
     "stageTitle": {
       "interview": {
-        "unknown": "Entrevista",
-        "initial_screening": "Triagem inicial",
-        "technical": "Entrevista técnica",
-        "cultural": "Entrevista cultural",
-        "hiring_manager": "Entrevista com o gestor",
-        "take_home": "Desafio para casa",
-        "final": "Entrevista final"
+        "unknown": "Entrevista"
       },
       "interviewNamed": "Entrevista: {name}",
       "offer": "Oferta",

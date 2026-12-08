@@ -1489,19 +1489,19 @@ annually`; `hourly` survives only on a legacy offer migrated from a step or
   `stageLabel()` / `stageShortLabel()`.
 - **Managed interview types (ADR-0029).** Names come from
   `GET /interview-types` wherever a type is named, the seven seeds included:
-  the picker, the timeline, the agenda, the chart axes
-  (`interviewTypeShortName`) and the phone titles (`stageTitle` wraps the
-  row's name in `phone.stageTitle.interviewNamed`: "{name} interview" /
+  the picker, the timeline, the agenda, the chart axes (`stageShortLabel`)
+  and the phone titles (`stageTitle` wraps the name in
+  `phone.stageTitle.interviewNamed`: "{name} interview" /
   "Entrevista: {name}"; `unknown` is "Interview"), so an admin's rename
-  reaches every surface. The message files (`timeline.interviewType.*`,
-  `timeline.interviewTypeShort.*`, `phone.stageTitle.interview.*`) are only
-  the fallback for a seed key with no row yet. `useInterviewTypes()`
+  reaches every surface. `timeline.interviewType.*` is only the fallback
+  for a seed key with no row yet, the name the row is seeded with, so no
+  text changes when the catalog lands. `useInterviewTypes()`
   (`hooks/use-interview-types.ts`, `staleTime: 0`) is mounted by
   `AgendaNotificationsProvider` on every signed-in page and by
   `TimelineEventForm` (so an admin's change reaches the picker at once); each
   answer fills the catalog in `lib/interview-type-label.ts`, which
   module-level code reads like `word()` (`interviewTypeName`,
-  `interviewTypeShortName`, `stageLabel`, `stageTitle`, `stagePill`). A
+  `stageLabel`, `stageShortLabel`, `stageTitle`, `stagePill`). A
   component that shows a name calls `useInterviewTypeCatalog()` (no query
   client needed) so it re-renders when the catalog changes. The picker offers
   the active types only, plus the type the edited event holds as saved
