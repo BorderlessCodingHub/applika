@@ -15,7 +15,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CompaniesPage } from "@/app/(protected)/admin/companies/companies-page";
 import { PlatformsPage } from "@/app/(protected)/admin/platforms/platforms-page";
 import { UsersPage } from "@/app/(protected)/admin/users/users-page";
-import { AdminNav } from "@/components/admin/admin-nav";
+import { ADMIN_TABS, AdminNav } from "@/components/admin/admin-nav";
 import { AdminStatCards } from "@/components/admin/admin-stat-cards";
 import { SeniorityDonut } from "@/components/admin/seniority-donut";
 import { growthMonthLabel } from "@/components/admin/user-growth-chart";
@@ -31,6 +31,7 @@ import {
   useUpdateAdminUser,
   useUpdateReportWebhook,
 } from "@/hooks/use-admin";
+import en from "@/i18n/messages/en.json";
 import { services } from "@/services/services";
 import { renderInPortuguese } from "@/test/portuguese";
 
@@ -153,10 +154,10 @@ describe("Admin section nav in Portuguese", () => {
       "Webhooks",
       "Tipos de entrevista",
     ]);
-    // Seven tabs held 62 characters; the eighth (ADR-0029) needs more, and
-    // the row scrolls sideways. Portuguese must still not run longer than
-    // the English row (74 characters).
-    expect(labels.join("").length).toBeLessThanOrEqual(74);
+    // The eighth tab (ADR-0029) makes the row scroll sideways; Portuguese
+    // must still not run longer than the English row.
+    const english = ADMIN_TABS.map((tab) => en.admin.nav[tab.label]).join("");
+    expect(labels.join("").length).toBeLessThanOrEqual(english.length);
     expect(within(nav).getByRole("link", { name: "Empresas" })).toHaveAttribute(
       "aria-current",
       "page",

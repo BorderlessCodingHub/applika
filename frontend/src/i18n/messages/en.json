@@ -239,6 +239,15 @@
       "offer": "An offer was extended — record the salary.",
       "denied": "The application was rejected or withdrawn."
     },
+    "interviewType": {
+      "unknown": "Unknown",
+      "initial_screening": "Initial screening",
+      "technical": "Technical",
+      "cultural": "Cultural",
+      "hiring_manager": "Hiring manager",
+      "take_home": "Take-home",
+      "final": "Final"
+    },
     "interviewTypeShort": {
       "unknown": "Unknown",
       "initial_screening": "Screening",
@@ -2384,7 +2393,6 @@
         "delete": "Delete",
         "moveUp": "Move up",
         "moveDown": "Move down",
-        "more": "Edit {name}",
         "sheetLabel": "Actions for {name}",
         "close": "Close"
       },
@@ -2740,6 +2748,7 @@
         "take_home": "Take-home",
         "final": "Final interview"
       },
+      "interviewNamed": "{name} interview",
       "offer": "Offer",
       "denied": "Denied"
     },

@@ -6,6 +6,7 @@ import { useForm, useWatch } from "react-hook-form";
 import { useLocale, useTranslations } from "next-intl";
 import { z } from "zod";
 
+import { FormFootButtons } from "@/components/admin/interview-types/form-foot-buttons";
 import { typeKeyOf } from "@/components/admin/interview-types/type-key";
 import { cn } from "@/lib/utils";
 import type {
@@ -199,7 +200,11 @@ export function InterviewTypeForm({
         </div>
         <fieldset
           className={phone ? "ph-it-fs" : "m-0 min-w-0 border-0 p-0"}
-          aria-describedby={`${ids}-stage-h`}
+          aria-describedby={
+            errors.report_stage_type
+              ? `${ids}-stage-e ${ids}-stage-h`
+              : `${ids}-stage-h`
+          }
           aria-invalid={errors.report_stage_type ? true : undefined}
         >
           <legend className={cn(label, phone ? "ph-it-legend" : "mb-2")}>
@@ -254,7 +259,9 @@ export function InterviewTypeForm({
             })}
           </div>
           {errors.report_stage_type ? (
-            <p className={error}>{errors.report_stage_type.message}</p>
+            <p id={`${ids}-stage-e`} className={error}>
+              {errors.report_stage_type.message}
+            </p>
           ) : null}
           <p
             id={`${ids}-stage-h`}
@@ -279,35 +286,20 @@ export function InterviewTypeForm({
         <p className={cn(hint, phone ? undefined : "flex-1")}>
           {t("typeEdit.foot")}
         </p>
-        <div className={phone ? "ph-it-foot-row" : "ml-auto flex gap-2"}>
-          <button
-            type="button"
-            onClick={onCancel}
-            className={
-              phone
-                ? "ph-btn ph-sec ph-it-cancel"
-                : "h-[52px] w-[120px] rounded-2xl bg-muted px-5 text-[15px] font-semibold text-foreground"
-            }
-          >
-            {t("typeEdit.cancel")}
-          </button>
-          <button
-            type="submit"
-            aria-disabled={pending || undefined}
-            data-action="save-interview-type"
-            className={
-              phone
-                ? "ph-btn ph-pri ph-it-save"
-                : "h-[52px] min-w-40 rounded-2xl bg-primary px-5 text-[15px] font-semibold text-primary-foreground"
-            }
-          >
-            {pending
+        <FormFootButtons
+          phone={phone}
+          pending={pending}
+          action="save-interview-type"
+          onCancel={onCancel}
+          cancel={t("typeEdit.cancel")}
+          save={
+            pending
               ? t("typeEdit.saving")
               : row
                 ? t("typeEdit.save")
-                : t("typeEdit.create")}
-          </button>
-        </div>
+                : t("typeEdit.create")
+          }
+        />
       </div>
     </form>
   );

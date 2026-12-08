@@ -85,11 +85,17 @@ export function useAdminReportStageTypes() {
   });
 }
 
-/** Both admin lists and every user's catalog move together. */
+/**
+ * Both admin lists and every user's catalog move together. Returned to
+ * `onSettled`, so a write stays pending until the lists it changed are
+ * back: the caller's own `onSettled` (a remap's select) runs on fresh data.
+ */
 function refreshAll(qc: QueryClient) {
-  void qc.invalidateQueries({ queryKey: ADMIN_INTERVIEW_TYPES_KEY });
-  void qc.invalidateQueries({ queryKey: ADMIN_STAGE_TYPES_KEY });
-  void qc.invalidateQueries({ queryKey: INTERVIEW_TYPES_QUERY_KEY });
+  return Promise.all([
+    qc.invalidateQueries({ queryKey: ADMIN_INTERVIEW_TYPES_KEY }),
+    qc.invalidateQueries({ queryKey: ADMIN_STAGE_TYPES_KEY }),
+    qc.invalidateQueries({ queryKey: INTERVIEW_TYPES_QUERY_KEY }),
+  ]);
 }
 
 /**
