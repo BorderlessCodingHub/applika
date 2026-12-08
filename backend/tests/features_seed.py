@@ -35,6 +35,12 @@ INTERVIEW_REPORTS_DESCRIPTION = (
     'page.'
 )
 
+PLATFORM_INSIGHTS_FEATURE_ID = 8200000000000000004
+PLATFORM_INSIGHTS_NAME = 'Job platform insights'
+PLATFORM_INSIGHTS_DESCRIPTION = (
+    "Each job platform's reply rate across Applika, next to the user's own."
+)
+
 
 async def seed_jobs_feature(session: AsyncSession) -> int:
     session.add(
@@ -81,6 +87,23 @@ async def seed_interview_reports_feature(session: AsyncSession) -> int:
     )
     await session.commit()
     return INTERVIEW_REPORTS_FEATURE_ID
+
+
+async def seed_platform_insights_feature(session: AsyncSession) -> int:
+    """The ``platform_insights`` row as revision ``8064c71d218a`` seeds it
+    (ADR-0029): ``beta``, no list row."""
+    session.add(
+        FeatureModel(
+            id=PLATFORM_INSIGHTS_FEATURE_ID,
+            key='platform_insights',
+            name=PLATFORM_INSIGHTS_NAME,
+            description=PLATFORM_INSIGHTS_DESCRIPTION,
+            stage='beta',
+            released_at=None,
+        )
+    )
+    await session.commit()
+    return PLATFORM_INSIGHTS_FEATURE_ID
 
 
 async def enrol(
