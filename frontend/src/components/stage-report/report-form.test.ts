@@ -3,9 +3,11 @@ import { describe, expect, it } from "vitest";
 import {
   dueStage,
   initialReportForm,
+  initialStage,
   isReportReady,
   lastStage,
   missingFields,
+  stageRows,
   toStageReportPayload,
 } from "@/components/stage-report/report-form";
 import type { TimelineEventView } from "@/components/timeline/timeline-types";
@@ -135,6 +137,76 @@ describe("report-form (ADR-0029, R-006, R-009)", () => {
         feedback: "none",
       }),
     ).toEqual({ how: "email", feedback: "none", difficulty: 2, notes: "ok" });
+    // An offer: how and negotiation, never a stage, a topic or a salary.
+    expect(
+      toStageReportPayload("offer", {
+        ...form,
+        how: "call",
+        negotiation: "some",
+      }),
+    ).toEqual({ how: "call", negotiation: "some", difficulty: 2, notes: "ok" });
+  });
+
+  it("names an offer's and a denial's own missing answers (R-006)", () => {
+    const empty = initialReportForm("other", STAGES);
+    expect(missingFields("offer", empty)).toEqual([
+      "offerHow",
+      "negotiation",
+      "difficulty",
+      "note",
+    ]);
+    expect(missingFields("denied", { ...empty, how: "email" })).toEqual([
+      "feedback",
+      "difficulty",
+      "note",
+    ]);
+    const denied = {
+      ...empty,
+      how: "email",
+      feedback: "none",
+      difficulty: 1,
+      notes: "x",
+    };
+    expect(missingFields("denied", denied)).toEqual([]);
+    expect(isReportReady("denied", denied)).toBe(true);
+    expect(missingFields("offer", { ...empty, skip: true })).toEqual([]);
+  });
+
+  it("keeps an archived stage on the report that holds it, before Other (edge case 24)", () => {
+    const report = {
+      public_id: "p",
+      kind: "interview" as const,
+      skipped: false,
+      stage_type: "cultural",
+      stage_type_name_en: "Culture fit",
+      stage_type_name_pt_br: "Fit cultural",
+      stage_name: null,
+      topics: ["SQL"],
+      difficulty: 4,
+      notes: "n",
+      how: null,
+      feedback: null,
+      negotiation: null,
+    };
+    const rows = stageRows(STAGES, report);
+    expect(rows.map((row) => row.key)).toEqual([
+      "technical",
+      "cultural",
+      "other",
+    ]);
+    expect(rows[1]).toMatchObject({
+      name_en: "Culture fit",
+      name_pt_br: "Fit cultural",
+    });
+    expect(initialStage("technical", rows, report)).toBe("cultural");
+    // A new report, or an active stage: the list as it is.
+    expect(stageRows(STAGES).map((row) => row.key)).toEqual([
+      "technical",
+      "other",
+    ]);
+    expect(stageRows(STAGES, { ...report, stage_type: "technical" })).toEqual(
+      STAGES,
+    );
   });
 
   it("asks only about the last stage, and only while it has no answer", () => {

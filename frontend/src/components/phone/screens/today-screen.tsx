@@ -501,7 +501,17 @@ export function TodayScreen() {
   const [dialog, setDialog] = useState<{
     applicationId: string;
     purpose: "event" | "close";
+    /** For the line under a stage report's title (ADR-0029). */
+    companyName: string | null;
   } | null>(null);
+  const openDialog = (applicationId: string, purpose: "event" | "close") =>
+    setDialog({
+      applicationId,
+      purpose,
+      companyName:
+        apps.applications?.find((app) => app.id === applicationId)
+          ?.company_name ?? null,
+    });
 
   const upcoming = agendaQuery.data
     ? upcomingAgenda(agendaQuery.data, now)
@@ -567,11 +577,9 @@ export function TodayScreen() {
         agenda={agenda}
         stats={stats}
         attention={attention}
-        onLogUpdate={(applicationId) =>
-          setDialog({ applicationId, purpose: "event" })
-        }
+        onLogUpdate={(applicationId) => openDialog(applicationId, "event")}
         onCloseApplication={(applicationId) =>
-          setDialog({ applicationId, purpose: "close" })
+          openDialog(applicationId, "close")
         }
         onAddToCalendar={() => {
           if (!nextStep) return;
@@ -584,6 +592,7 @@ export function TodayScreen() {
           key={`${dialog.purpose}-${dialog.applicationId}`}
           applicationId={dialog.applicationId}
           purpose={dialog.purpose}
+          companyName={dialog.companyName}
           onOpenChange={(open) => {
             if (!open) setDialog(null);
           }}

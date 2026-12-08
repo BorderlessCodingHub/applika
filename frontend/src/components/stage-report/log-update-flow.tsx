@@ -28,9 +28,13 @@ export interface LogUpdateFlowProps extends TimelineEventFormProps {
  *    outcome event's.
  *
  * Each report saves on its own button; the event saves with its form.
+ * Nothing shows until the features answer (the shell has them cached): the
+ * plain form must not open and then give way to the flow, losing what was
+ * typed and saving without "Has it happened?".
  */
 export function LogUpdateFlow(props: LogUpdateFlowProps) {
-  const { has } = useHasFeature("interview_reports");
+  const { has, isLoading } = useHasFeature("interview_reports");
+  if (isLoading) return null;
   if (!has) return <TimelineEventForm {...props} />;
   if (!props.open) return null;
   return <ReportFlowSession {...props} />;

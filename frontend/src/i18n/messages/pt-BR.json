@@ -2967,11 +2967,15 @@
       "list": "Adicione {fields} — ou marque Pular.",
       "stageName": "o nome da etapa",
       "topic": "um tema",
+      "offerHow": "como a oferta chegou",
+      "deniedHow": "como avisaram você",
+      "negotiation": "o espaço para negociar",
+      "feedback": "se deram retorno",
       "difficulty": "a dificuldade",
       "note": "uma observação",
-      "otherName": "Outra precisa do nome da etapa — adicione ou marque Pular.",
-      "outcome": "Responda os campos marcados — ou marque Pular."
+      "otherName": "Outra precisa do nome da etapa — adicione ou marque Pular."
     },
+    "required": "(obrigatório)",
     "toasts": {
       "shared": "Relato compartilhado",
       "skipped": "Relato pulado",

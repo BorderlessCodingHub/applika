@@ -32,7 +32,7 @@ export function DifficultyScale({
     <div>
       <span className={LABEL_CLASS} id={id}>
         {label}
-        <RequiredMark />
+        <RequiredMark announce />
       </span>
       <div
         role="group"

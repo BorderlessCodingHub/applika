@@ -60,7 +60,7 @@ export function StageChips({
       >
         <span>
           {t("stage")}
-          <RequiredMark />
+          <RequiredMark announce />
         </span>
         <span className="text-right font-medium text-muted-foreground">
           {value === prefill

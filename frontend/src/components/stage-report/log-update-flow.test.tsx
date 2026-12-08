@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { type ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -114,6 +114,9 @@ function flow(purpose: "event" | "close" = "event") {
   return onOpenChange;
 }
 
+const happened = () =>
+  screen.queryByRole("group", { name: /^Has it happened\?/ });
+
 describe("LogUpdateFlow — without the reports feature", () => {
   it("is the event form as it always was: no question, no report", async () => {
     withFeature(false);
@@ -122,8 +125,18 @@ describe("LogUpdateFlow — without the reports feature", () => {
     expect(
       await screen.findByRole("dialog", { name: "Add event" }),
     ).toBeInTheDocument();
-    expect(screen.queryByText("Has it happened?")).toBeNull();
+    // The features have answered: the form shows only once they have.
+    expect(services.features.getMine).toHaveBeenCalled();
+    expect(happened()).toBeNull();
     expect(screen.queryByText(/How was the/)).toBeNull();
+  });
+
+  it("shows nothing while the features load, so no plain form gives way to the flow", async () => {
+    vi.mocked(services.features.getMine).mockReturnValue(new Promise(() => {}));
+    vi.mocked(services.timeline.list).mockResolvedValue([]);
+    flow();
+    await waitFor(() => expect(services.features.getMine).toHaveBeenCalled());
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 });
 
@@ -144,6 +157,28 @@ describe("LogUpdateFlow — with the reports feature (R-001..R-005)", () => {
     await user.keyboard("{Escape}");
     expect(onOpenChange).toHaveBeenCalledWith(false);
     expect(services.timeline.create).not.toHaveBeenCalled();
+    // Dismissed, not skipped: the stage stays due (R-008).
+    expect(services.timeline.putStageReport).not.toHaveBeenCalled();
+  });
+
+  it("an offer or a denial never asks Has it happened? (R-004)", async () => {
+    withFeature(true);
+    vi.mocked(services.timeline.list).mockResolvedValue([]);
+    const user = userEvent.setup();
+    flow();
+    const form = await screen.findByRole("dialog", { name: "Add event" });
+    expect(happened()).toBeInTheDocument();
+    for (const type of ["Offer", "Denied"]) {
+      await user.click(within(form).getByRole("radio", { name: type }));
+      expect(happened()).toBeNull();
+      expect(
+        within(form).getByText(
+          "Offers and denials have always happened, so their report comes right after this step.",
+        ),
+      ).toBeInTheDocument();
+    }
+    await user.click(within(form).getByRole("radio", { name: "Interview" }));
+    expect(happened()).toBeInTheDocument();
   });
 
   it("skip, then the event: Has it happened? is required, Yes asks for its report", async () => {
@@ -248,5 +283,58 @@ describe("LogUpdateFlow — with the reports feature (R-001..R-005)", () => {
     expect(close).toHaveTextContent(
       "Offer or Denied adds that event and asks for its own report next, as in Log update.",
     );
+  });
+
+  it("a close with Denied reads the timeline again and asks the outcome's own report (R-004)", async () => {
+    withFeature(true);
+    const reported = event({ report_status: "reported", occurred: true });
+    vi.mocked(services.timeline.list)
+      .mockResolvedValueOnce([reported])
+      .mockResolvedValue([
+        reported,
+        event({
+          id: "d1",
+          event_type: "denied",
+          interview_type: null,
+          denied_reason: "unknown",
+          event_date: "2026-11-06",
+          occurred: true,
+          report_status: "pending",
+        }),
+      ]);
+    vi.mocked(services.applications.finalize).mockResolvedValue({
+      id: "app-1",
+    } as never);
+    const user = userEvent.setup();
+    const onOpenChange = flow("close");
+    const close = await screen.findByRole("dialog", {
+      name: "Close application",
+    });
+    await user.click(within(close).getByRole("radio", { name: "Denied" }));
+    await user.click(
+      within(close).getByRole("button", { name: "Close application" }),
+    );
+    await waitFor(() =>
+      expect(services.applications.finalize).toHaveBeenCalledWith(
+        "app-1",
+        expect.objectContaining({ outcome: "denied" }),
+      ),
+    );
+    expect(
+      await screen.findByRole("dialog", { name: "How did the process end?" }),
+    ).toBeInTheDocument();
+    expect(onOpenChange).not.toHaveBeenCalled();
+    await user.click(
+      screen.getByRole("checkbox", { name: /skip this report/i }),
+    );
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await waitFor(() =>
+      expect(services.timeline.putStageReport).toHaveBeenCalledWith(
+        "app-1",
+        "d1",
+        { skipped: true },
+      ),
+    );
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
   });
 });

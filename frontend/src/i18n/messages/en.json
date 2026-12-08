@@ -2967,11 +2967,15 @@
       "list": "Add {fields} — or tick Skip.",
       "stageName": "the stage name",
       "topic": "a topic",
+      "offerHow": "how the offer came",
+      "deniedHow": "how they told you",
+      "negotiation": "the room to negotiate",
+      "feedback": "whether they gave feedback",
       "difficulty": "the difficulty",
       "note": "a note",
-      "otherName": "Other needs the stage name — add it or tick Skip.",
-      "outcome": "Answer the marked fields — or tick Skip."
+      "otherName": "Other needs the stage name — add it or tick Skip."
     },
+    "required": "(required)",
     "toasts": {
       "shared": "Report shared",
       "skipped": "Report skipped",

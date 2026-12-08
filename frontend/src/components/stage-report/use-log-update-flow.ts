@@ -38,7 +38,7 @@ export interface LogUpdateFlow {
   hadDue: boolean;
   /** Step 1 answered (shared or skipped): the form comes next. */
   dueAnswered: () => void;
-  /** Step 1 dismissed (Esc, scrim, swipe): the update is cancelled, nothing saved (R-003). */
+  /** Step 1 dismissed (Esc, scrim): the update is cancelled, nothing saved (R-003). */
   cancel: () => void;
   /** The event form saved: its own report follows when it is due. */
   saved: (saved: TimelineEventSaved) => void;

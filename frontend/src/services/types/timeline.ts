@@ -96,6 +96,10 @@ export interface OwnReport {
   kind: ReportKind;
   skipped: boolean;
   stage_type: string | null;
+  /** The stage type's names, an archived one too (absent from the list). */
+  stage_type_name_en?: string | null;
+  stage_type_name_pt_br?: string | null;
+  /** The name an Other stage was given. */
   stage_name: string | null;
   topics: string[];
   difficulty: number | null;
