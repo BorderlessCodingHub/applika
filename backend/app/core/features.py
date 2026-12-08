@@ -26,6 +26,10 @@ class FeatureKey(StrEnum):
     # Stage reports: the report prompts, the report route and the company
     # page (ADR-0029; seeded by revision ``8064c71d218a``).
     INTERVIEW_REPORTS = 'interview_reports'
+    # Job platform insights: each platform's reply rate across Applika
+    # against the user's own (ADR-0029; seeded by revision
+    # ``8064c71d218a``).
+    PLATFORM_INSIGHTS = 'platform_insights'
 
 
 class FeatureStage(StrEnum):
