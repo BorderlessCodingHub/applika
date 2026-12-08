@@ -15,6 +15,7 @@ import {
   getInterviewTypeCatalog,
   interviewTypeName,
 } from "@/lib/interview-type-label";
+import { queryClient } from "@/lib/query-client";
 import { services } from "@/services/services";
 import {
   SEED_INTERVIEW_TYPE_ROWS,
@@ -26,7 +27,9 @@ import {
  * user's picker at once." `useInterviewTypes` keeps no long cache: it asks
  * `GET /interview-types` again on every mount and whenever the window
  * regains focus, and each answer replaces the catalog the labels read. A
- * failed call keeps the last good catalog.
+ * failed call keeps the last good catalog. The tests run on the app's own
+ * client defaults (five minutes fresh), so only the hook's options make it
+ * ask again.
  */
 
 vi.mock("@/services/services", () => ({
@@ -41,8 +44,15 @@ const PAIR = interviewTypeRow({
   sort_order: 8,
 });
 
-function client() {
-  return new QueryClient({ defaultOptions: { queries: { retry: false } } });
+/** A client with the app's defaults (`@/lib/query-client`): fresh for five minutes. */
+function client(queries: { refetchOnWindowFocus?: boolean } = {}) {
+  const defaults = queryClient.getDefaultOptions();
+  return new QueryClient({
+    defaultOptions: {
+      ...defaults,
+      queries: { ...defaults.queries, ...queries },
+    },
+  });
 }
 
 function wrapperFor(qc: QueryClient) {
@@ -121,6 +131,20 @@ describe("useInterviewTypes", () => {
     expect(qc.getQueryState(INTERVIEW_TYPES_QUERY_KEY)?.dataUpdateCount).toBe(
       2,
     );
+  });
+
+  it("asks again on focus even where the client turns focus refetch off", async () => {
+    const { result } = renderHook(() => useInterviewTypes(), {
+      wrapper: wrapperFor(client({ refetchOnWindowFocus: false })),
+    });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(list).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      window.dispatchEvent(new Event("visibilitychange"));
+    });
+
+    await waitFor(() => expect(list).toHaveBeenCalledTimes(2));
   });
 
   it("keeps the last good catalog when a call fails", async () => {
