@@ -4,15 +4,9 @@ import {
   getUserTimezone,
   isStepPast,
 } from "@/components/agenda/agenda-view";
-import {
-  isSeededInterviewType,
-  type TimelineEventType,
-} from "@/components/timeline/timeline-types";
+import type { TimelineEventType } from "@/components/timeline/timeline-types";
 import { word } from "@/i18n/translator";
-import {
-  interviewTypeName,
-  interviewTypeRow,
-} from "@/lib/interview-type-label";
+import { interviewTypeName } from "@/lib/interview-type-label";
 import type { AgendaStep } from "@/services/types/applications";
 import type { User } from "@/services/types/users";
 
@@ -191,12 +185,13 @@ export function agendaTimeToStart(
 
 /**
  * The boards' stage title ("Technical interview", "Offer") in the active
- * language. An interview names its type from the table (ADR-0029), so an
- * admin's rename reaches it: "{name} interview" / "Entrevista: {name}"
- * (`phone.stageTitle.interviewNamed`). An interview with no type (or
- * `unknown`) is "Interview". A seed with no row yet (the first answer has
- * not landed) keeps its title under `phone.stageTitle.interview`. A
- * component rendering it subscribes to the language and the catalog.
+ * language. An interview names its type (`interviewTypeName`: the table's
+ * name, ADR-0029, so an admin's rename reaches it; a seed with no row yet
+ * reads its seeded name) in one template, "{name} interview" /
+ * "Entrevista: {name}" (`phone.stageTitle.interviewNamed`), so the title
+ * never changes when the catalog lands. An interview with no type (or
+ * `unknown`) is "Interview". A component rendering it subscribes to the
+ * language and the catalog.
  */
 export function stageTitle(
   eventType: TimelineEventType,
@@ -205,9 +200,6 @@ export function stageTitle(
   if (eventType !== "interview") return word(`phone.stageTitle.${eventType}`);
   const key = interviewType || "unknown";
   if (key === "unknown") return word("phone.stageTitle.interview.unknown");
-  if (!interviewTypeRow(key) && isSeededInterviewType(key)) {
-    return word(`phone.stageTitle.interview.${key}`);
-  }
   return word("phone.stageTitle.interviewNamed", {
     name: interviewTypeName(key),
   });

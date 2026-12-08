@@ -10,11 +10,11 @@
  * a name also subscribes (`useInterviewTypeCatalog`) so a change re-renders
  * it.
  *
- * A row always names its type, short labels included, so an admin's rename
+ * A row always names its type, chart axes included, so an admin's rename
  * reaches every surface. The message files are only the fallback for a key
- * with no row yet (the first answer has not landed): a seed's full name
- * (`timeline.interviewType.*`) or chart label
- * (`timeline.interviewTypeShort.*`); any other key reads as itself.
+ * with no row yet (the first answer has not landed): a seed's name
+ * (`timeline.interviewType.*`, the name its row is seeded with, so the text
+ * does not change when the catalog lands); any other key reads as itself.
  */
 
 import {
@@ -88,25 +88,6 @@ export function interviewTypeName(
   return isSeededInterviewType(resolved) ? seedLabel(resolved) : resolved;
 }
 
-/**
- * A compact name for a chart axis: the type's name from the table, so a
- * rename reaches the charts. A seed with no row yet keeps its short label
- * from the message files ("Screening").
- */
-export function interviewTypeShortName(
-  key: string | null | undefined,
-  locale: Locale = getTranslatorLocale(),
-): string {
-  const resolved = key || "unknown";
-  if (!byKey.has(resolved) && isSeededInterviewType(resolved)) {
-    return seedLabel(resolved, "interviewTypeShort");
-  }
-  return interviewTypeName(resolved, locale);
-}
-
-function seedLabel(
-  key: SeededInterviewType,
-  set: "interviewType" | "interviewTypeShort" = "interviewType",
-): string {
-  return word(`timeline.${set}.${key}`);
+function seedLabel(key: SeededInterviewType): string {
+  return word(`timeline.interviewType.${key}`);
 }
