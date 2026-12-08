@@ -10,7 +10,7 @@ from datetime import UTC, date, datetime
 
 import pytest
 from httpx import AsyncClient
-from sqlalchemy import select, text, update
+from sqlalchemy import delete, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.application.dto.stage_report import ReportInputDTO
@@ -18,6 +18,8 @@ from app.application.use_cases.stage_reports.put_report import (
     PutStageReportUseCase,
 )
 from app.core.enums import EventType
+from app.core.error_codes import ErrorCode
+from app.core.exceptions import ResourceNotFound
 from app.domain.models import (
     CycleModel,
     InterviewTypeModel,
@@ -664,6 +666,115 @@ async def test_an_edit_and_a_first_report_on_one_stage_queue_on_the_event(
     stored = await _event(db_session, 10)
     assert stored is not None
     assert (stored.occurred, stored.observation) == (True, 'Panel of three.')
+
+
+async def test_an_edit_and_a_replacing_answer_on_one_stage_queue_on_the_event(
+    db_session: AsyncSession, async_engine, interview_reports_beta
+):
+    """A Not yet stage already answered with a skip: an edit that writes
+    the event, then the stage's report (the MCP edit with fields and a
+    report), and another report that replaces the skip (and sets
+    ``occurred``) at the same moment. The replacing answer locks the event before it
+    rewrites the report's row, so it waits for the edit: no deadlock, and
+    the later answer replaces the earlier in place."""
+    await _seed(
+        db_session, ts.event(10, interview_type='technical', occurred=False)
+    )
+    db_session.add(
+        StageReportModel(
+            timeline_event_id=10,
+            user_id=ts.USER_ID,
+            public_id='s' * 22,
+            kind='interview',
+            skipped=True,
+        )
+    )
+    await db_session.commit()
+    maker = async_sessionmaker(
+        bind=async_engine, expire_on_commit=False, autoflush=False
+    )
+    async with maker() as editing, maker() as reporting:
+        edited = ReportContent(
+            kind='interview',
+            skipped=False,
+            report_stage_type_id=await editing.scalar(
+                select(ReportStageTypeModel.id).where(
+                    ReportStageTypeModel.key == 'final'
+                )
+            ),
+            stage_name=None,
+            topics=(('SQL', None),),
+            difficulty=2,
+            notes='From the edit.',
+            how=None,
+            feedback=None,
+            negotiation=None,
+        )
+        events = TimelineEventRepository(editing)
+        edit_reports = StageReportRepository(editing)
+        event = await events.get_by_id_and_user_id(10, ts.APP_ID, ts.USER_ID)
+        assert event is not None
+        held = (await edit_reports.for_events([10], ts.USER_ID))[10]
+        # The edit has written the event, not yet its answer.
+        await events.update(
+            event, {'observation': 'Panel of three.'}, commit=False
+        )
+        put = asyncio.create_task(
+            PutStageReportUseCase(
+                TimelineEventRepository(reporting),
+                StageReportRepository(reporting),
+            ).execute(
+                ts.APP_ID,
+                10,
+                ts.USER_ID,
+                ReportInputDTO.model_validate(INTERVIEW_REPORT),
+            )
+        )
+        await _until_one_waits_on_a_lock(async_engine)
+        await edit_reports.save(10, ts.USER_ID, edited, existing=held)
+        await edit_reports.commit()
+        shared = await asyncio.wait_for(put, timeout=10)
+    rows = await _reports(db_session)
+    assert len(rows) == 1
+    assert (rows[0].public_id, rows[0].skipped) == ('s' * 22, False)
+    # The report came second: it replaced the edit's answer in place.
+    assert rows[0].notes == INTERVIEW_REPORT['notes']
+    assert shared.public_id == 's' * 22
+    stored = await _event(db_session, 10)
+    assert stored is not None
+    assert (stored.occurred, stored.observation) == (True, 'Panel of three.')
+
+
+async def test_an_answer_whose_event_left_meanwhile_is_not_found(
+    db_session: AsyncSession, async_engine, interview_reports_beta
+):
+    """The event was deleted between the read and the write: the answer
+    is 404 EVT-1001, never a foreign-key 500."""
+    await _seed(db_session, ts.event(10, occurred=True))
+    maker = async_sessionmaker(bind=async_engine, expire_on_commit=False)
+    async with maker() as session:
+        repo = StageReportRepository(session)
+        await db_session.execute(
+            delete(TimelineEventModel).where(TimelineEventModel.id == 10)
+        )
+        await db_session.commit()
+        content = ReportContent(
+            kind='interview',
+            skipped=True,
+            report_stage_type_id=None,
+            stage_name=None,
+            topics=(),
+            difficulty=None,
+            notes=None,
+            how=None,
+            feedback=None,
+            negotiation=None,
+        )
+        with pytest.raises(ResourceNotFound) as caught:
+            await repo.save(10, ts.USER_ID, content, existing=None)
+        await repo.rollback()
+    assert caught.value.code == ErrorCode.EVT_EVENT_NOT_FOUND
+    assert await _reports(db_session) == []
 
 
 # --- statuses on the timeline (R-013) ---------------------------------------------

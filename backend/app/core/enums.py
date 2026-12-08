@@ -235,3 +235,22 @@ class DeniedFeedback(StrEnum):
     SPECIFIC = 'specific'
     GENERIC = 'generic'
     NONE = 'none'
+
+
+class FlagReason(StrEnum):
+    """Why a user flags a stage report (R-018)."""
+
+    IDENTIFIES = 'identifies'
+    ABUSIVE = 'abusive'
+    FALSE = 'false'
+    OTHER_COMPANY = 'other_company'
+    OTHER = 'other'
+
+
+class FlagResolution(StrEnum):
+    """An admin's ruling on a flagged report (R-020): ``restore`` shows
+    it again and its flags stop counting; ``remove`` hides it for good
+    and keeps it stored."""
+
+    RESTORE = 'restore'
+    REMOVE = 'remove'
