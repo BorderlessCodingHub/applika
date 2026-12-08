@@ -1,6 +1,9 @@
 import type {
   CreateTimelineEventPayload,
   InterviewTypeRow,
+  OwnReport,
+  ReportStageTypeRow,
+  StageReportPayload,
   TimelineEvent,
   UpdateTimelineEventPayload,
 } from "@/services/types/timeline";
@@ -49,4 +52,12 @@ export interface ITimelineService {
    * row, archived ones too, in the admins' order.
    */
   listInterviewTypes(): Promise<InterviewTypeRow[]>;
+  /** `GET /report-stage-types` (interview reports feature). */
+  listReportStageTypes(): Promise<ReportStageTypeRow[]>;
+  /** Share, change or skip an event's report (interview reports feature). */
+  putStageReport(
+    applicationId: string,
+    eventId: string,
+    payload: StageReportPayload,
+  ): Promise<OwnReport>;
 }

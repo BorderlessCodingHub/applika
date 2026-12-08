@@ -180,6 +180,9 @@ from app.domain.repositories.report_webhook_repository import (
 from app.domain.repositories.saved_job_search_repository import (
     SavedJobSearchRepository,
 )
+from app.domain.repositories.stage_report_repository import (
+    StageReportRepository,
+)
 from app.domain.repositories.tailored_cv_repository import (
     TailoredCVRepository,
 )
@@ -315,6 +318,15 @@ QuinzenalReportRepositoryDp = Annotated[
 
 TimelineEventRepositoryDp = Annotated[
     TimelineEventRepository, Depends(get_timeline_event_repository)
+]
+
+
+def get_stage_report_repository(session: DbSession):
+    return StageReportRepository(session)
+
+
+StageReportRepositoryDp = Annotated[
+    StageReportRepository, Depends(get_stage_report_repository)
 ]
 
 CompanyRepositoryDp = Annotated[
@@ -774,6 +786,20 @@ async def user_has_feature(
     (ADR-0018, R-012). ``user.is_admin`` is read from the database by
     ``get_current_user`` on every request."""
     return await feature_repo.has_feature(key.value, user.id, user.is_admin)
+
+
+async def _has_interview_reports(
+    user: CurrentUserDp, feature_repo: FeatureRepositoryDp
+) -> bool:
+    return await user_has_feature(
+        FeatureKey.INTERVIEW_REPORTS, user, feature_repo
+    )
+
+
+# Whether the acting user has ``interview_reports`` now (ADR-0029): the
+# shared timeline and finalize routes ask for stage reports, and accept
+# their values, only then (one query per write, never cached).
+HasInterviewReportsDp = Annotated[bool, Depends(_has_interview_reports)]
 
 
 def require_feature(key: FeatureKey):

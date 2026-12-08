@@ -12,6 +12,7 @@ import {
   expectNoSidewaysScroll,
   expectPhoneTargets,
 } from "./support/phone";
+import { answerHappened, reportSheet, skipReport } from "./support/reports";
 
 /**
  * Managed interview types on the real stack (ADR-0029, PRD 0024 R-021,
@@ -297,10 +298,215 @@ test("a user picks the admin's new type in the picker", async ({
 
   await dialog.getByRole("combobox", { name: "Interview type" }).click();
   await page.getByRole("option", { name: DESK_NAME, exact: true }).click();
+  await answerHappened(dialog, false);
   await dialog.getByRole("button", { name: /add event/i }).click();
   await expect(dialog).toBeHidden({ timeout: 15_000 });
 
   await expect(
     page.getByText(new RegExp(`interview type:\\s*${DESK_NAME}`, "i")),
   ).toBeVisible({ timeout: 15_000 });
+});
+
+// ---------------------------------------------------------------------------
+// Stage reports (ADR-0029, PRD 0024 R-001..R-008, R-013, R-037): e2e-user
+// is on the interview_reports beta list (the seed enrols it).
+// ---------------------------------------------------------------------------
+
+async function newApplication(
+  request: APIRequestContext,
+  role: string,
+  company: string,
+): Promise<string> {
+  const supports = await request.get(apiUrl("/supports"), {
+    headers: headers("user"),
+  });
+  const platformId = (
+    (await supports.json()) as { platforms: Array<{ id: string }> }
+  ).platforms[0].id;
+  const created = await request.post(apiUrl("/applications"), {
+    headers: headers("user"),
+    data: {
+      company: { name: company, url: null },
+      platform_id: platformId,
+      role,
+      mode: "active",
+      application_date: new Date(Date.now() - 7 * 86_400_000)
+        .toISOString()
+        .slice(0, 10),
+    },
+  });
+  expect(created.ok(), await created.text()).toBeTruthy();
+  return ((await created.json()) as { id: string }).id;
+}
+
+async function addInterview(
+  request: APIRequestContext,
+  applicationId: string,
+  occurred: boolean,
+) {
+  const added = await request.post(
+    apiUrl(`/applications/${applicationId}/timeline`),
+    {
+      headers: headers("user"),
+      data: {
+        event_type: "interview",
+        interview_type: "technical",
+        event_date: new Date(Date.now() - 2 * 86_400_000)
+          .toISOString()
+          .slice(0, 10),
+        occurred,
+      },
+    },
+  );
+  expect(added.ok(), await added.text()).toBeTruthy();
+}
+
+async function statuses(request: APIRequestContext, applicationId: string) {
+  const listed = await request.get(
+    apiUrl(`/applications/${applicationId}/timeline`),
+    { headers: headers("user") },
+  );
+  expect(listed.ok(), await listed.text()).toBeTruthy();
+  return ((await listed.json()) as Array<{ report_status: string | null }>).map(
+    (event) => event.report_status,
+  );
+}
+
+test("a stage logged Not yet is asked on the next update, skipped, then reported later", async ({
+  page,
+  request,
+}) => {
+  const role = `Reports engineer ${STAMP}`;
+  const company = `Reports Co ${STAMP}`;
+  const appId = await newApplication(request, role, company);
+
+  await loginAs(page, "user");
+  await page.goto("/applications");
+  await page.getByText(role, { exact: true }).click();
+  await page
+    .getByRole("button", { name: /add event/i })
+    .first()
+    .click();
+  let form = page.getByRole("dialog", { name: "Add event" });
+  await expect(form).toContainText("First update · nothing to report yet");
+  await form.getByRole("combobox", { name: "Interview type" }).click();
+  await page.getByRole("option", { name: "Technical", exact: true }).click();
+  // R-001: no default, and the event does not save without an answer.
+  await form.getByRole("button", { name: /add event/i }).click();
+  await expect(form.getByText("Tell us if it has happened.")).toBeVisible();
+  await answerHappened(form, false);
+  await form.getByRole("button", { name: /add event/i }).click();
+  await expect(form).toBeHidden({ timeout: 15_000 });
+  await expect(page.getByText("Scheduled", { exact: true })).toBeVisible();
+
+  // R-003: the next update asks that stage first; it looks required.
+  await page
+    .getByRole("button", { name: /add event/i })
+    .first()
+    .click();
+  const sheet = reportSheet(page);
+  await expect(sheet).toContainText("Step 1 of 3 · Before your update");
+  await expect(sheet).toContainText("How was the technical interview?");
+  await expect(
+    sheet.getByRole("button", { name: "Share report" }),
+  ).toHaveAttribute("aria-disabled", "true");
+  await expect(sheet.getByRole("status")).toContainText("or tick Skip.");
+  await skipReport(page);
+
+  // Then the event: a denial, its own report next (R-004), dismissed.
+  form = page.getByRole("dialog", { name: "Add event" });
+  await expect(form).toContainText("Step 2 of 3 · New update");
+  await form.getByRole("radio", { name: "Denied", exact: true }).click();
+  await form.getByRole("checkbox", { name: "Close the application" }).uncheck();
+  await form.getByRole("button", { name: /add event/i }).click();
+  await expect(form).toBeHidden({ timeout: 15_000 });
+  await expect(reportSheet(page)).toContainText("How did the process end?");
+  await page.keyboard.press("Escape");
+  await expect(reportSheet(page)).toBeHidden();
+  expect(await statuses(request, appId)).toEqual(["skipped", "pending"]);
+
+  // R-013: report both later from the timeline.
+  await page.getByRole("button", { name: "Report it after all" }).click();
+  let later = reportSheet(page);
+  await expect(later).toContainText("Your report");
+  await later.getByRole("button", { name: "System design" }).click();
+  await later.getByRole("button", { name: "4, Hard" }).click();
+  await later
+    .getByRole("textbox", { name: /next candidate/i })
+    .fill("They care about trade-offs.");
+  await later.getByRole("button", { name: "Share report" }).click();
+  await expect(later).toBeHidden({ timeout: 15_000 });
+
+  await page.getByRole("button", { name: "Add report" }).click();
+  later = reportSheet(page);
+  await later.getByRole("button", { name: "Email", exact: true }).click();
+  await later.getByRole("button", { name: "Generic" }).click();
+  await later.getByRole("button", { name: "2, Easy" }).click();
+  await later
+    .getByRole("textbox", { name: /next candidate/i })
+    .fill("A form email.");
+  await later.getByRole("button", { name: "Share report" }).click();
+  await expect(later).toBeHidden({ timeout: 15_000 });
+  await expect(page.getByText("Reported", { exact: true })).toHaveCount(2);
+  expect(await statuses(request, appId)).toEqual(["reported", "reported"]);
+});
+
+test("closing with an unreported stage asks for its report before the close form", async ({
+  page,
+  request,
+}) => {
+  const role = `Close reports engineer ${STAMP}`;
+  const company = `Close Reports Co ${STAMP}`;
+  const appId = await newApplication(request, role, company);
+  await addInterview(request, appId, true);
+
+  await loginAs(page, "user");
+  await page.goto("/applications");
+  await page.getByText(role, { exact: true }).click();
+  await page
+    .getByRole("button", { name: `Close ${role} at ${company}`, exact: true })
+    .click();
+  const sheet = reportSheet(page);
+  await expect(sheet).toContainText("Step 1 of 2 · Before you close");
+  await expect(sheet).toContainText("still without a report");
+  await skipReport(page);
+  const close = page.getByRole("dialog", { name: "Close application" });
+  await expect(close).toContainText("Step 2 of 2 · Close");
+  await close.getByRole("button", { name: "Close application" }).click();
+  await expect(close).toBeHidden({ timeout: 15_000 });
+  expect(await statuses(request, appId)).toEqual(["skipped"]);
+});
+
+test.describe("stage reports below md", () => {
+  test.use({ viewport: PHONE });
+
+  test("Log update asks the due stage in a bottom sheet, then the event", async ({
+    page,
+    request,
+  }) => {
+    const role = `Phone reports engineer ${STAMP}`;
+    const company = `Phone Reports Co ${STAMP}`;
+    const appId = await newApplication(request, role, company);
+    await addInterview(request, appId, false);
+
+    await loginAs(page, "user");
+    await page.goto(`/applications?focus=${appId}`);
+    await expect(page.getByText("Scheduled", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Log update" }).click();
+    const sheet = reportSheet(page);
+    await expect(sheet).toHaveAttribute("data-slot", "phone-sheet");
+    await expect(sheet).toContainText("How was the technical interview?");
+    await expectNoSidewaysScroll(page);
+    await skipReport(page);
+
+    const form = page.getByRole("dialog", { name: "Add event" });
+    await expect(form).toBeVisible();
+    await answerHappened(form, false);
+    await form.getByRole("button", { name: /add event/i }).click();
+    await expect(form).toBeHidden({ timeout: 15_000 });
+    await expect(page.getByText("Skipped", { exact: true })).toBeVisible();
+    await expect(page.getByText("Scheduled", { exact: true })).toBeVisible();
+    await expectDocumentScrolls(page);
+    expect(await statuses(request, appId)).toEqual(["skipped", "not_yet"]);
+  });
 });

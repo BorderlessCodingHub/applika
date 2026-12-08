@@ -616,3 +616,81 @@ async def test_finalize_outcome_nonexistent_app_returns_404(
 
     assert response.status_code == 404, msg(404, response.status_code)
     assert 'Deprecation' not in response.headers
+
+
+# ---------------------------------------------------------------------------
+# Stage reports (ADR-0029, R-005, R-028): closing asks for the last stage.
+# ---------------------------------------------------------------------------
+
+
+async def _seed_due(db_session: AsyncSession, **app_fields) -> None:
+    await ts.seed(
+        db_session,
+        *ts.catalog(),
+        ts.application(**app_fields),
+        ts.event(
+            10,
+            interview_type='final',
+            occurred=False,
+            event_date=date(2025, 12, 3),
+        ),
+    )
+
+
+async def test_closing_is_refused_while_the_last_stage_is_due(
+    async_client: AsyncClient, db_session: AsyncSession, interview_reports_beta
+):
+    await _seed_due(db_session)
+    plain = await async_client.post('/applications/1/finalize')
+    outcome = await async_client.post(
+        '/applications/1/finalize',
+        json={'outcome': 'denied', 'event_date': '2025-12-08'},
+    )
+    for answer in (plain, outcome):
+        assert answer.status_code == 409
+        assert answer.json()['code'] == 'EVT-1017'
+        assert answer.json()['params'] == {
+            'stage': 'Final interview',
+            'date': '2025-12-03',
+        }
+    assert len(await _events(db_session)) == 1
+    db_session.expire_all()
+    stored = await db_session.get(ApplicationModel, ts.APP_ID)
+    assert stored is not None
+    assert stored.finalized_at is None
+
+
+async def test_closing_after_the_stage_is_answered(
+    async_client: AsyncClient, db_session: AsyncSession, interview_reports_beta
+):
+    await _seed_due(db_session)
+    await async_client.put(
+        '/applications/1/timeline/10/report', json={'skipped': True}
+    )
+    closed = await async_client.post(
+        '/applications/1/finalize',
+        json={'outcome': 'denied', 'event_date': '2025-12-08'},
+    )
+    assert closed.status_code == 200, closed.text
+    events = await _events(db_session)
+    outcome = events[-1]
+    # The outcome happened: its own report is due next (the web asks it).
+    assert outcome.occurred is True
+    timeline = await async_client.get('/applications/1/timeline')
+    assert timeline.json()[-1]['report_status'] == 'pending'
+
+
+async def test_closing_a_closed_application_stays_idempotent(
+    async_client: AsyncClient, db_session: AsyncSession, interview_reports_beta
+):
+    await _seed_due(db_session, finalized_at=datetime.now(UTC))
+    again = await async_client.post('/applications/1/finalize')
+    assert again.status_code == 200
+
+
+async def test_without_the_feature_closing_is_never_refused(
+    async_client: AsyncClient, db_session: AsyncSession
+):
+    await _seed_due(db_session)
+    closed = await async_client.post('/applications/1/finalize')
+    assert closed.status_code == 200

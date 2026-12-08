@@ -856,6 +856,10 @@ class TimelineEventModel(BaseMixin, Base):
     salary_period: Mapped[SalaryPeriod | None] = mapped_column(
         SalaryPeriodType(), nullable=True
     )
+    # Has the stage happened (ADR-0029, revision ``8064c71d218a``)? NULL:
+    # never asked (an event logged without the reports feature, or before
+    # it); an interview answers it, an offer or denied event is ``true``.
+    occurred: Mapped[bool | None] = mapped_column(sa.Boolean, nullable=True)
 
     application: Mapped[ApplicationModel] = relationship(
         back_populates='timeline_events'
@@ -1073,6 +1077,55 @@ class StageReportModel(BaseMixin, Base):
     removed_at: Mapped[datetime | None] = mapped_column(
         sa.DateTime(timezone=True), nullable=True
     )
+
+    # The stage the report names, copied when it was written: remapping an
+    # interview type never rewrites it (R-012).
+    report_stage_type: Mapped[ReportStageTypeModel | None] = relationship()
+    topics: Mapped[list['StageReportTopicModel']] = relationship(
+        order_by='StageReportTopicModel.position',
+        cascade='all, delete-orphan',
+        passive_deletes=True,
+    )
+
+
+class StageReportTopicModel(BaseMixin, Base):
+    """A topic a stage report names, 1 to 8 per report (the limit is the
+    code's). ``report_stage_topic_id`` points at the suggestion it matched,
+    NULL for a topic the user typed (or whose suggestion an admin removed:
+    ``ON DELETE SET NULL``); ``label`` is the text as sent. ``__table_args__``
+    mirror revision ``8064c71d218a``."""
+
+    __tablename__ = 'stage_report_topics'
+
+    __table_args__ = (
+        sa.PrimaryKeyConstraint('id', name='pk_stage_report_topics'),
+        sa.Index('ix_stage_report_topics_stage_report_id', 'stage_report_id'),
+        sa.Index(
+            'ix_stage_report_topics_report_stage_topic_id',
+            'report_stage_topic_id',
+        ),
+    )
+
+    stage_report_id: Mapped[int] = mapped_column(
+        sa.BigInteger,
+        sa.ForeignKey(
+            'stage_reports.id',
+            ondelete='CASCADE',
+            name='fk_stage_report_topics_stage_report_id',
+        ),
+        nullable=False,
+    )
+    report_stage_topic_id: Mapped[int | None] = mapped_column(
+        sa.BigInteger,
+        sa.ForeignKey(
+            'report_stage_topics.id',
+            ondelete='SET NULL',
+            name='fk_stage_report_topics_report_stage_topic_id',
+        ),
+        nullable=True,
+    )
+    label: Mapped[str] = mapped_column(sa.String(40), nullable=False)
+    position: Mapped[int] = mapped_column(sa.SmallInteger, nullable=False)
 
 
 ReportDays = Literal[1, 14, 28, 42, 56, 70, 84, 98, 112, 120]

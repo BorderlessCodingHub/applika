@@ -6,6 +6,7 @@ import {
 } from "@playwright/test";
 
 import { apiUrl, authCookieHeader, loginAs } from "./support/auth";
+import { answerHappened, skipReport } from "./support/reports";
 
 /**
  * The application timeline, close and reopen, against the REAL stack
@@ -182,8 +183,10 @@ test.describe("Timeline: add events, close, reopen", () => {
 
     const interviewNote = `Phone screen booked ${stamp}`;
     await dialog.getByLabel(/notes/i).fill(interviewNote);
+    await answerHappened(dialog, true);
     await dialog.getByRole("button", { name: /add event/i }).click();
     await expect(dialog).toBeHidden({ timeout: 15_000 });
+    await skipReport(page);
 
     await expect(page.getByText(interviewNote)).toBeVisible({
       timeout: 15_000,
@@ -225,6 +228,7 @@ test.describe("Timeline: add events, close, reopen", () => {
     await closeBox.uncheck();
     await dialog.getByRole("button", { name: /add event/i }).click();
     await expect(dialog).toBeHidden({ timeout: 15_000 });
+    await skipReport(page);
     await expect(page.getByText(noteText)).toBeVisible({ timeout: 15_000 });
 
     // ---- Close with no outcome: the confirmation says "reversible" -------
@@ -299,8 +303,10 @@ test.describe("Timeline: add events, close, reopen", () => {
     ).toBeChecked();
     const postReopenNote = `Reopened and still works ${stamp}`;
     await dialog.getByLabel(/notes/i).fill(postReopenNote);
+    await answerHappened(dialog, true);
     await dialog.getByRole("button", { name: /add event/i }).click();
     await expect(dialog).toBeHidden({ timeout: 15_000 });
+    await skipReport(page);
     await expect(page.getByText(postReopenNote)).toBeVisible({
       timeout: 15_000,
     });
@@ -345,6 +351,7 @@ test.describe("Timeline: add events, close, reopen", () => {
       .getByRole("button", { name: "Close application" })
       .click();
     await expect(closeDialog).toBeHidden({ timeout: 15_000 });
+    await skipReport(page);
 
     await expect(page.getByText("Closed").first()).toBeVisible({
       timeout: 15_000,
@@ -415,6 +422,7 @@ test.describe("Timeline: add events, close, reopen", () => {
     await dialog.getByRole("button", { name: "Add event" }).click();
     expect((await finalized).status()).toBe(200);
     await expect(dialog).toBeHidden({ timeout: 15_000 });
+    await skipReport(page);
 
     await expect(statusPill).toHaveText(/closed/i, { timeout: 15_000 });
     await expect(page.getByText(/this application is closed/i)).toBeVisible();
@@ -444,6 +452,7 @@ test.describe("Timeline: add events, close, reopen", () => {
     await dialog.getByLabel(/notes/i).fill(deniedNote);
     await dialog.getByRole("button", { name: "Add event" }).click();
     await expect(dialog).toBeHidden({ timeout: 15_000 });
+    await skipReport(page);
 
     await expect(page.getByText(deniedNote)).toBeVisible({ timeout: 15_000 });
     await expect(page.getByText("Denied", { exact: true })).toBeVisible();
@@ -498,6 +507,7 @@ test.describe("Timeline: denied reason (AC4)", () => {
     await closeBox.uncheck();
     await dialog.getByRole("button", { name: /add event/i }).click();
     await expect(dialog).toBeHidden({ timeout: 15_000 });
+    await skipReport(page);
 
     await expect(page.getByText("Denied", { exact: true })).toBeVisible({
       timeout: 15_000,
@@ -537,6 +547,7 @@ test.describe("Timeline: denied reason (AC4)", () => {
     await closeBox.uncheck();
     await dialog.getByRole("button", { name: /add event/i }).click();
     await expect(dialog).toBeHidden({ timeout: 15_000 });
+    await skipReport(page);
 
     await expect(page.getByText("Denied", { exact: true })).toBeVisible({
       timeout: 15_000,
@@ -580,6 +591,7 @@ test.describe("Timeline: denied reason (AC4)", () => {
       .getByRole("button", { name: "Close application" })
       .click();
     await expect(closeDialog).toBeHidden({ timeout: 15_000 });
+    await skipReport(page);
 
     await expect(page.getByText("Closed").first()).toBeVisible({
       timeout: 15_000,
@@ -665,8 +677,10 @@ test.describe("Timeline: schedule display (AC2)", () => {
     await page.getByRole("option", { name: /Sao Paulo/i }).click();
     await expect(timezoneSelect).toHaveText(/Sao Paulo/);
 
+    await answerHappened(dialog, true);
     await dialog.getByRole("button", { name: /add event/i }).click();
     await expect(dialog).toBeHidden({ timeout: 15_000 });
+    await skipReport(page);
 
     // The card reads the readable form — underscores as spaces — never the
     // raw IANA id the request actually stored and sent.
@@ -712,6 +726,7 @@ test.describe("Timeline: schedule display (AC2)", () => {
     await closeBox.uncheck();
     await dialog.getByRole("button", { name: /add event/i }).click();
     await expect(dialog).toBeHidden({ timeout: 15_000 });
+    await skipReport(page);
 
     await expect(page.getByText(noteText)).toBeVisible({ timeout: 15_000 });
     // No time-range text (the "start–end · zone" pattern) renders anywhere

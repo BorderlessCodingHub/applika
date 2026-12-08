@@ -1,0 +1,515 @@
+"""Stage reports on the web routes (ADR-0029, R-001..R-013, R-036).
+
+``async_client`` is user 1; ``interview_reports_beta`` seeds the feature
+row and enrols that user. End to end: router, use case, repository,
+Postgres.
+"""
+
+from datetime import UTC, date, datetime
+
+import pytest
+from httpx import AsyncClient
+from sqlalchemy import select, update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.enums import EventType
+from app.domain.models import (
+    CycleModel,
+    InterviewTypeModel,
+    ReportStageTypeModel,
+    StageReportModel,
+    StageReportTopicModel,
+    TimelineEventModel,
+)
+from tests.features_seed import seed_interview_reports_feature
+from tests.integration import timeline_seed as ts
+
+BASE = '/applications/1/timeline'
+NOT_FOUND = {'detail': 'Not Found', 'code': 'GEN-1001'}
+
+INTERVIEW_REPORT = {
+    'topics': ['System design', '  SQL ', 'sql', 'Kafka'],
+    'difficulty': 4,
+    'notes': 'They care about trade-offs.',
+}
+OFFER_REPORT = {
+    'how': 'call',
+    'negotiation': 'some',
+    'difficulty': 3,
+    'notes': 'Two weeks from final to offer.',
+}
+DENIED_REPORT = {
+    'how': 'email',
+    'feedback': 'generic',
+    'difficulty': 2,
+    'notes': 'A form email.',
+}
+
+
+def _report_url(event_id: int, app_id: int = ts.APP_ID) -> str:
+    return f'/applications/{app_id}/timeline/{event_id}/report'
+
+
+async def _seed(db_session: AsyncSession, *events, **app_fields) -> None:
+    await ts.seed(
+        db_session, *ts.catalog(), ts.application(**app_fields), *events
+    )
+
+
+async def _event(db_session: AsyncSession, event_id: int):
+    db_session.expire_all()
+    return await db_session.get(TimelineEventModel, event_id)
+
+
+async def _reports(db_session: AsyncSession) -> list[StageReportModel]:
+    db_session.expire_all()
+    rows = await db_session.scalars(select(StageReportModel))
+    return list(rows.all())
+
+
+# --- the gate (R-036, ADR-0018) ------------------------------------------------
+
+
+async def test_without_the_feature_row_every_report_route_is_unknown(
+    async_client: AsyncClient, db_session: AsyncSession
+):
+    await _seed(db_session, ts.event(10))
+    stages = await async_client.get('/report-stage-types')
+    report = await async_client.put(_report_url(10), json={'skipped': True})
+    assert (stages.status_code, stages.json()) == (404, NOT_FOUND)
+    assert (report.status_code, report.json()) == (404, NOT_FOUND)
+
+
+async def test_a_user_off_the_beta_list_gets_the_unknown_route(
+    async_client: AsyncClient, db_session: AsyncSession
+):
+    await seed_interview_reports_feature(db_session)
+    await _seed(db_session, ts.event(10))
+    answer = await async_client.put(_report_url(10), json={'skipped': True})
+    slash = await async_client.get('/report-stage-types/')
+    assert (answer.status_code, answer.json()) == (404, NOT_FOUND)
+    assert (slash.status_code, slash.json()) == (404, NOT_FOUND)
+
+
+async def test_an_admin_has_the_feature_like_any_user(
+    admin_client: AsyncClient, db_session: AsyncSession
+):
+    await seed_interview_reports_feature(db_session)
+    answer = await admin_client.get('/report-stage-types')
+    assert answer.status_code == 200
+
+
+# --- GET /report-stage-types -----------------------------------------------------
+
+
+async def test_stage_types_are_the_active_rows_other_last_with_topics(
+    async_client: AsyncClient, db_session: AsyncSession, interview_reports_beta
+):
+    await db_session.execute(
+        update(ReportStageTypeModel)
+        .where(ReportStageTypeModel.key == 'cultural')
+        .values(archived_at=datetime.now(UTC))
+    )
+    await db_session.commit()
+    answer = await async_client.get('/report-stage-types')
+    assert answer.status_code == 200
+    keys = [row['key'] for row in answer.json()]
+    assert 'cultural' not in keys
+    assert keys[-1] == 'other'
+    assert keys[0] == 'screening'
+    technical = next(r for r in answer.json() if r['key'] == 'technical')
+    assert set(technical) == {
+        'key',
+        'name_en',
+        'name_pt_br',
+        'is_system',
+        'topics',
+    }
+    assert technical['topics'][0] == {
+        'label_en': technical['topics'][0]['label_en'],
+        'label_pt_br': technical['topics'][0]['label_pt_br'],
+    }
+    assert answer.json()[-1]['is_system'] is True
+
+
+# --- PUT …/report: each kind -----------------------------------------------------
+
+
+async def test_an_interview_report_prefills_its_stage_and_matches_topics(
+    async_client: AsyncClient, db_session: AsyncSession, interview_reports_beta
+):
+    await _seed(
+        db_session, ts.event(10, interview_type='technical', occurred=True)
+    )
+    answer = await async_client.put(_report_url(10), json=INTERVIEW_REPORT)
+    assert answer.status_code == 200, answer.text
+    body = answer.json()
+    assert body['kind'] == 'interview'
+    assert body['skipped'] is False
+    assert body['stage_type'] == 'technical'
+    assert body['stage_name'] is None
+    # Trimmed, the case-insensitive repeat dropped, order kept.
+    assert body['topics'] == ['System design', 'SQL', 'Kafka']
+    assert (body['difficulty'], body['notes']) == (4, INTERVIEW_REPORT['notes'])
+    assert (body['how'], body['feedback'], body['negotiation']) == (
+        None,
+        None,
+        None,
+    )
+    assert len(body['public_id']) == 22
+    db_session.expire_all()
+    topics = list(
+        (
+            await db_session.scalars(
+                select(StageReportTopicModel).order_by(
+                    StageReportTopicModel.position
+                )
+            )
+        ).all()
+    )
+    # A suggestion is matched by its label; a typed topic is not.
+    assert topics[0].report_stage_topic_id is not None
+    assert topics[2].report_stage_topic_id is None
+
+
+async def test_an_offer_and_a_denied_report(
+    async_client: AsyncClient, db_session: AsyncSession, interview_reports_beta
+):
+    await _seed(
+        db_session,
+        ts.event(
+            10,
+            event_type=EventType.OFFER,
+            occurred=True,
+            **ts.offer_salary('1000'),
+        ),
+        ts.event(11, event_type=EventType.DENIED, occurred=True),
+    )
+    offer = await async_client.put(_report_url(10), json=OFFER_REPORT)
+    denied = await async_client.put(_report_url(11), json=DENIED_REPORT)
+    assert offer.status_code == 200, offer.text
+    assert offer.json()['kind'] == 'offer'
+    assert offer.json()['negotiation'] == 'some'
+    assert offer.json()['stage_type'] is None
+    assert offer.json()['topics'] == []
+    assert denied.status_code == 200, denied.text
+    assert (denied.json()['how'], denied.json()['feedback']) == (
+        'email',
+        'generic',
+    )
+    # A report never holds a salary (R-011).
+    assert 'salary' not in str(offer.json())
+
+
+async def test_skip_answers_the_stage_and_carries_nothing(
+    async_client: AsyncClient, db_session: AsyncSession, interview_reports_beta
+):
+    await _seed(db_session, ts.event(10, occurred=False))
+    answer = await async_client.put(_report_url(10), json={'skipped': True})
+    assert answer.status_code == 200
+    assert answer.json()['skipped'] is True
+    assert answer.json()['difficulty'] is None
+    # A skip does not say the stage happened.
+    assert (await _event(db_session, 10)).occurred is False
+    listed = await async_client.get(BASE)
+    assert listed.json()[0]['report_status'] == 'skipped'
+
+
+async def test_a_report_on_a_stage_logged_not_yet_says_it_happened(
+    async_client: AsyncClient, db_session: AsyncSession, interview_reports_beta
+):
+    await _seed(
+        db_session, ts.event(10, interview_type='technical', occurred=False)
+    )
+    answer = await async_client.put(_report_url(10), json=INTERVIEW_REPORT)
+    assert answer.status_code == 200
+    assert (await _event(db_session, 10)).occurred is True
+
+
+async def test_replacing_a_report_keeps_its_public_id(
+    async_client: AsyncClient, db_session: AsyncSession, interview_reports_beta
+):
+    await _seed(db_session, ts.event(10, occurred=True))
+    first = await async_client.put(_report_url(10), json={'skipped': True})
+    second = await async_client.put(
+        _report_url(10),
+        json={**INTERVIEW_REPORT, 'stage_type': 'final'},
+    )
+    assert second.status_code == 200, second.text
+    assert second.json()['public_id'] == first.json()['public_id']
+    assert second.json()['stage_type'] == 'final'
+    assert len(await _reports(db_session)) == 1
+
+
+async def test_reports_work_on_closed_and_archived_applications(
+    async_client: AsyncClient, db_session: AsyncSession, interview_reports_beta
+):
+    await ts.seed(
+        db_session,
+        *ts.catalog(),
+        CycleModel(id=900, user_id=ts.USER_ID, name='Past'),
+        ts.application(finalized_at=datetime.now(UTC)),
+        ts.application(id=2, cycle_id=900),
+        ts.event(10, occurred=True),
+        ts.event(20, application_id=2, occurred=True),
+    )
+    closed = await async_client.put(
+        _report_url(10), json={**INTERVIEW_REPORT, 'stage_type': 'final'}
+    )
+    archived = await async_client.put(
+        _report_url(20, app_id=2), json={'skipped': True}
+    )
+    assert closed.status_code == 200, closed.text
+    assert archived.status_code == 200, archived.text
+
+
+async def test_another_users_event_is_not_found(
+    async_client: AsyncClient, db_session: AsyncSession, interview_reports_beta
+):
+    await ts.seed(
+        db_session,
+        *ts.catalog(),
+        ts.application(id=2, user_id=ts.OTHER_USER_ID),
+        ts.event(20, application_id=2, user_id=ts.OTHER_USER_ID),
+    )
+    answer = await async_client.put(
+        _report_url(20, app_id=2), json={'skipped': True}
+    )
+    assert answer.status_code == 404
+    assert answer.json()['code'] == 'EVT-1001'
+    assert await _reports(db_session) == []
+
+
+async def test_deleting_the_event_deletes_its_report(
+    async_client: AsyncClient, db_session: AsyncSession, interview_reports_beta
+):
+    await _seed(db_session, ts.event(10, occurred=True))
+    await async_client.put(_report_url(10), json=INTERVIEW_REPORT)
+    deleted = await async_client.delete(f'{BASE}/10')
+    assert deleted.status_code == 204
+    assert await _reports(db_session) == []
+    db_session.expire_all()
+    assert (
+        list((await db_session.scalars(select(StageReportTopicModel))).all())
+        == []
+    )
+
+
+# --- PUT …/report: refusals ------------------------------------------------------
+
+
+async def test_unknown_prefills_other_which_needs_a_stage_name(
+    async_client: AsyncClient, db_session: AsyncSession, interview_reports_beta
+):
+    await _seed(db_session, ts.event(10, occurred=True))
+    refused = await async_client.put(_report_url(10), json=INTERVIEW_REPORT)
+    assert refused.status_code == 422
+    assert refused.json()['code'] == 'EVT-1013'
+    named = await async_client.put(
+        _report_url(10), json={**INTERVIEW_REPORT, 'stage_name': 'Group'}
+    )
+    assert named.status_code == 200
+    assert (named.json()['stage_type'], named.json()['stage_name']) == (
+        'other',
+        'Group',
+    )
+    # The user may pick another stage instead.
+    picked = await async_client.put(
+        _report_url(10), json={**INTERVIEW_REPORT, 'stage_type': 'technical'}
+    )
+    assert picked.json()['stage_name'] is None
+
+
+@pytest.mark.parametrize(
+    ('body', 'field'),
+    [
+        ({**INTERVIEW_REPORT, 'topics': []}, 'topics'),
+        ({**INTERVIEW_REPORT, 'topics': [f't{n}' for n in range(9)]}, 'topics'),
+        ({**INTERVIEW_REPORT, 'topics': ['x' * 41]}, 'topics'),
+        ({**INTERVIEW_REPORT, 'difficulty': 0}, 'difficulty'),
+        ({**INTERVIEW_REPORT, 'difficulty': 6}, 'difficulty'),
+        ({**INTERVIEW_REPORT, 'difficulty': None}, 'difficulty'),
+        ({**INTERVIEW_REPORT, 'notes': '   '}, 'notes'),
+        ({**INTERVIEW_REPORT, 'notes': 'n' * 1001}, 'notes'),
+        ({**INTERVIEW_REPORT, 'how': 'call'}, 'how'),
+        ({'skipped': True, 'notes': 'x'}, 'notes'),
+        (
+            {
+                **INTERVIEW_REPORT,
+                'stage_type': 'other',
+                'stage_name': 'n' * 41,
+            },
+            'stage_name',
+        ),
+    ],
+)
+async def test_an_incomplete_interview_report_names_its_field(
+    async_client: AsyncClient,
+    db_session: AsyncSession,
+    interview_reports_beta,
+    body,
+    field,
+):
+    await _seed(
+        db_session, ts.event(10, interview_type='technical', occurred=True)
+    )
+    answer = await async_client.put(_report_url(10), json=body)
+    assert answer.status_code == 422
+    assert answer.json()['code'] == 'EVT-1016'
+    assert answer.json()['params'] == {'field': field}
+    assert await _reports(db_session) == []
+
+
+@pytest.mark.parametrize(
+    ('body', 'field'),
+    [
+        ({**OFFER_REPORT, 'how': 'in_interview'}, 'how'),
+        ({**OFFER_REPORT, 'negotiation': None}, 'negotiation'),
+        ({**OFFER_REPORT, 'feedback': 'none'}, 'feedback'),
+        ({**OFFER_REPORT, 'topics': ['SQL']}, 'topics'),
+    ],
+)
+async def test_an_offer_report_takes_only_its_own_fields(
+    async_client: AsyncClient,
+    db_session: AsyncSession,
+    interview_reports_beta,
+    body,
+    field,
+):
+    await _seed(
+        db_session,
+        ts.event(
+            10,
+            event_type=EventType.OFFER,
+            occurred=True,
+            **ts.offer_salary('1000'),
+        ),
+    )
+    answer = await async_client.put(_report_url(10), json=body)
+    assert answer.status_code == 422
+    assert answer.json()['params'] == {'field': field}
+
+
+async def test_an_archived_or_unknown_stage_type_is_refused(
+    async_client: AsyncClient, db_session: AsyncSession, interview_reports_beta
+):
+    await _seed(db_session, ts.event(10, occurred=True))
+    await db_session.execute(
+        update(ReportStageTypeModel)
+        .where(ReportStageTypeModel.key == 'cultural')
+        .values(archived_at=datetime.now(UTC))
+    )
+    await db_session.commit()
+    for key in ('cultural', 'nope'):
+        answer = await async_client.put(
+            _report_url(10), json={**INTERVIEW_REPORT, 'stage_type': key}
+        )
+        assert answer.status_code == 422
+        assert answer.json()['code'] == 'EVT-1014'
+        assert answer.json()['params'] == {'key': key}
+
+
+async def test_an_archived_stage_stays_on_the_reports_that_hold_it(
+    async_client: AsyncClient, db_session: AsyncSession, interview_reports_beta
+):
+    await _seed(db_session, ts.event(10, occurred=True))
+    await async_client.put(
+        _report_url(10), json={**INTERVIEW_REPORT, 'stage_type': 'cultural'}
+    )
+    await db_session.execute(
+        update(ReportStageTypeModel)
+        .where(ReportStageTypeModel.key == 'cultural')
+        .values(archived_at=datetime.now(UTC))
+    )
+    await db_session.commit()
+    listed = await async_client.get(BASE)
+    assert listed.json()[0]['report']['stage_type'] == 'cultural'
+    # Changing that report keeps the stage it already holds.
+    kept = await async_client.put(
+        _report_url(10),
+        json={**INTERVIEW_REPORT, 'stage_type': 'cultural', 'difficulty': 1},
+    )
+    assert kept.status_code == 200, kept.text
+
+
+async def test_remapping_an_interview_type_keeps_shared_reports_stage(
+    async_client: AsyncClient, db_session: AsyncSession, interview_reports_beta
+):
+    """R-012: the report keeps its own copy; new reports pre-fill the new
+    stage."""
+    await _seed(
+        db_session,
+        ts.event(10, interview_type='technical', occurred=True),
+        ts.event(
+            11,
+            interview_type='technical',
+            occurred=True,
+            event_date=date(2025, 12, 6),
+        ),
+    )
+    first = await async_client.put(_report_url(10), json=INTERVIEW_REPORT)
+    final_id = await db_session.scalar(
+        select(ReportStageTypeModel.id).where(
+            ReportStageTypeModel.key == 'final'
+        )
+    )
+    await db_session.execute(
+        update(InterviewTypeModel)
+        .where(InterviewTypeModel.key == 'technical')
+        .values(report_stage_type_id=final_id)
+    )
+    await db_session.commit()
+    second = await async_client.put(_report_url(11), json=INTERVIEW_REPORT)
+    listed = {e['id']: e for e in (await async_client.get(BASE)).json()}
+    assert first.json()['stage_type'] == 'technical'
+    assert listed['10']['report']['stage_type'] == 'technical'
+    assert second.json()['stage_type'] == 'final'
+
+
+# --- statuses on the timeline (R-013) ---------------------------------------------
+
+
+async def test_the_timeline_carries_each_stage_status_and_own_report(
+    async_client: AsyncClient, db_session: AsyncSession, interview_reports_beta
+):
+    await _seed(
+        db_session,
+        ts.event(10, occurred=True, event_date=date(2025, 12, 2)),
+        ts.event(11, occurred=False, event_date=date(2025, 12, 3)),
+        ts.event(12, occurred=True, event_date=date(2025, 12, 4)),
+        ts.event(13, occurred=None, event_date=date(2025, 12, 5)),
+        ts.event(14, occurred=False, event_date=date(2025, 12, 6)),
+    )
+    await async_client.put(_report_url(12), json={'skipped': True})
+    listed = {e['id']: e for e in (await async_client.get(BASE)).json()}
+    assert listed['10']['report_status'] == 'pending'
+    # Logged Not yet, then overtaken by a later event: due.
+    assert listed['11']['report_status'] == 'pending'
+    assert listed['12']['report_status'] == 'skipped'
+    assert listed['12']['report']['skipped'] is True
+    # Never asked (logged without the feature).
+    assert listed['13']['report_status'] is None
+    assert listed['14']['report_status'] == 'not_yet'
+    assert listed['14']['occurred'] is False
+
+
+async def test_without_the_feature_the_timeline_has_no_status(
+    async_client: AsyncClient, db_session: AsyncSession
+):
+    """A user who lost the feature sees no status, and keeps their
+    reports."""
+    await _seed(db_session, ts.event(10, occurred=True))
+    db_session.add(
+        StageReportModel(
+            timeline_event_id=10,
+            user_id=ts.USER_ID,
+            public_id='p' * 22,
+            kind='interview',
+            skipped=True,
+        )
+    )
+    await db_session.commit()
+    listed = (await async_client.get(BASE)).json()
+    assert listed[0]['report_status'] is None
+    assert listed[0]['report'] is None
+    assert len(await _reports(db_session)) == 1

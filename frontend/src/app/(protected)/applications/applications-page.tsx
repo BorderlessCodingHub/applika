@@ -42,7 +42,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { ApplicationFormSheet } from "@/components/applications/application-form-sheet";
 import { ApplicationItem } from "@/components/applications/application-item";
-import { TimelineEventForm } from "@/components/timeline/timeline-event-form";
+import { LogUpdateFlow } from "@/components/stage-report/log-update-flow";
 import { NewApplicationActions } from "@/components/applications/new-application-actions";
 import { DraftsSection } from "@/components/application-drafts/drafts-section";
 import { useDeleteDraft, useDrafts } from "@/hooks/use-application-drafts";
@@ -702,9 +702,12 @@ function ApplicationsDesktopPage() {
       )}
 
       {appAction?.action === "finalize" && (
-        <TimelineEventForm
+        // With stage reports, a due last stage is asked before the close
+        // form, and an outcome's own report after it (R-005).
+        <LogUpdateFlow
           purpose="close"
           applicationId={appAction.data!.id}
+          companyName={appAction.data!.company_name}
           open
           onOpenChange={() => setAppAction({ action: "none" })}
           otherEvents={[]}

@@ -21,10 +21,12 @@ from decimal import Decimal
 from pydantic import BaseModel
 
 from app.application.dto import BaseSchema
+from app.application.dto.stage_report import OwnReportDTO
 from app.core.enums import (
     Currency,
     DeniedReason,
     EventType,
+    ReportStatus,
     SalaryPeriod,
 )
 
@@ -43,6 +45,9 @@ class TimelineEventWriteDTO(BaseModel):
     salary_amount: Decimal | None = None
     salary_currency: Currency | None = None
     salary_period: SalaryPeriod | None = None
+    # Has an interview happened (ADR-0029)? Only with the reports feature;
+    # the use case fills it for every event type.
+    occurred: bool | None = None
 
 
 class CreateTimelineEventDTO(TimelineEventWriteDTO):
@@ -73,3 +78,7 @@ class TimelineEventDTO(BaseSchema):
     salary_amount: Decimal | None = None
     salary_currency: Currency | None = None
     salary_period: SalaryPeriod | None = None
+    occurred: bool | None = None
+    # Filled for a user with the reports feature only (ADR-0029).
+    report_status: ReportStatus | None = None
+    report: OwnReportDTO | None = None
