@@ -410,6 +410,80 @@ describe("ReportSheet — an interview report's fields (R-009)", () => {
     ).toBeInTheDocument();
   });
 
+  it("a Stage name typed under the Other pre-fill keeps Other once the interview types land", async () => {
+    const user = userEvent.setup();
+    setInterviewTypeCatalog([]);
+    sheet();
+    await screen.findByRole("button", { name: "Other", pressed: true });
+    await user.type(
+      screen.getByRole("textbox", { name: /stage name/i }),
+      "Panel",
+    );
+    act(() => setInterviewTypeCatalog(SEED_INTERVIEW_TYPE_ROWS));
+    expect(
+      screen.getByRole("button", { name: "Other", pressed: true }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: /stage name/i })).toHaveValue(
+      "Panel",
+    );
+    await user.type(
+      screen.getByRole("textbox", { name: /other topic/i }),
+      "Group exercise{Enter}",
+    );
+    await user.click(screen.getByRole("button", { name: "3, Medium" }));
+    await user.type(notesBox(), "Bring questions.");
+    await user.click(share());
+    await waitFor(() =>
+      expect(services.timeline.putStageReport).toHaveBeenCalledWith(
+        "app-1",
+        "e1",
+        {
+          stage_type: "other",
+          stage_name: "Panel",
+          topics: ["Group exercise"],
+          difficulty: 3,
+          notes: "Bring questions.",
+        },
+      ),
+    );
+  });
+
+  it("a topic picked keeps its stage when the interview type is remapped meanwhile", async () => {
+    const user = userEvent.setup();
+    sheet();
+    await user.click(await screen.findByRole("button", { name: "SQL" }));
+    act(() =>
+      setInterviewTypeCatalog(
+        SEED_INTERVIEW_TYPE_ROWS.map((row) =>
+          row.key === "technical"
+            ? { ...row, report_stage_type: "screening" }
+            : row,
+        ),
+      ),
+    );
+    expect(
+      screen.getByRole("button", { name: "Technical", pressed: true }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "SQL", pressed: true }),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "4, Hard" }));
+    await user.type(notesBox(), "Joins.");
+    await user.click(share());
+    await waitFor(() =>
+      expect(services.timeline.putStageReport).toHaveBeenCalledWith(
+        "app-1",
+        "e1",
+        {
+          stage_type: "technical",
+          topics: ["SQL"],
+          difficulty: 4,
+          notes: "Joins.",
+        },
+      ),
+    );
+  });
+
   it("a type remapped to another stage pre-fills the new one (edge case 23)", async () => {
     setInterviewTypeCatalog(
       SEED_INTERVIEW_TYPE_ROWS.map((row) =>
@@ -650,7 +724,10 @@ describe("ReportSheet — phone, later, Portuguese (R-013, R-037)", () => {
     ]);
   });
 
-  it("a new report cannot pick an archived stage", async () => {
+  // The API lists the active stages only (an archived one is absent:
+  // test_stage_types_are_the_active_rows_other_last_with_topics); the web
+  // adds a stage only for the report that holds it.
+  it("a new report offers exactly the stages the API lists, Other last", async () => {
     sheet();
     await screen.findByRole("button", { name: "Technical", pressed: true });
     expect(screen.queryByRole("button", { name: "Culture fit" })).toBeNull();
