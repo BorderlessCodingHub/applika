@@ -5,13 +5,18 @@ row and enrols that user. End to end: router, use case, repository,
 Postgres.
 """
 
+import asyncio
 from datetime import UTC, date, datetime
 
 import pytest
 from httpx import AsyncClient
-from sqlalchemy import select, update
+from sqlalchemy import select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.application.dto.stage_report import ReportInputDTO
+from app.application.use_cases.stage_reports.put_report import (
+    PutStageReportUseCase,
+)
 from app.core.enums import EventType
 from app.domain.models import (
     CycleModel,
@@ -24,6 +29,9 @@ from app.domain.models import (
 from app.domain.repositories.stage_report_repository import (
     ReportContent,
     StageReportRepository,
+)
+from app.domain.repositories.timeline_event_repository import (
+    TimelineEventRepository,
 )
 from tests.features_seed import seed_interview_reports_feature
 from tests.integration import timeline_seed as ts
@@ -582,6 +590,82 @@ async def test_two_first_answers_at_once_store_one_report(
     assert (rows[0].skipped, rows[0].notes) == (False, 'Later answer.')
 
 
+async def _until_one_waits_on_a_lock(async_engine) -> None:
+    """Return once a session of this database waits on a lock."""
+    async with async_engine.connect() as conn:
+        for _ in range(200):
+            waiting = await conn.scalar(
+                text(
+                    'SELECT count(*) FROM pg_stat_activity WHERE '
+                    "wait_event_type = 'Lock' "
+                    'AND datname = current_database()'
+                )
+            )
+            if waiting:
+                return
+            await asyncio.sleep(0.025)
+    raise AssertionError('no session ever waited on a lock')
+
+
+async def test_an_edit_and_a_first_report_on_one_stage_queue_on_the_event(
+    db_session: AsyncSession, async_engine, interview_reports_beta
+):
+    """An edit that writes the event, then its report (the MCP edit with
+    fields and a report), and a first report on the same Not yet stage
+    (which sets ``occurred``) at the same moment: each locks the event
+    before it claims the report row, so the report waits for the edit, no
+    deadlock. Sessions without autoflush, as the app's."""
+    await _seed(
+        db_session, ts.event(10, interview_type='technical', occurred=False)
+    )
+    maker = async_sessionmaker(
+        bind=async_engine, expire_on_commit=False, autoflush=False
+    )
+    skip = ReportContent(
+        kind='interview',
+        skipped=True,
+        report_stage_type_id=None,
+        stage_name=None,
+        topics=(),
+        difficulty=None,
+        notes=None,
+        how=None,
+        feedback=None,
+        negotiation=None,
+    )
+    async with maker() as editing, maker() as reporting:
+        events = TimelineEventRepository(editing)
+        event = await events.get_by_id_and_user_id(10, ts.APP_ID, ts.USER_ID)
+        assert event is not None
+        # The edit has written the event, not yet its report.
+        await events.update(
+            event, {'observation': 'Panel of three.'}, commit=False
+        )
+        put = asyncio.create_task(
+            PutStageReportUseCase(
+                TimelineEventRepository(reporting),
+                StageReportRepository(reporting),
+            ).execute(
+                ts.APP_ID,
+                10,
+                ts.USER_ID,
+                ReportInputDTO.model_validate(INTERVIEW_REPORT),
+            )
+        )
+        await _until_one_waits_on_a_lock(async_engine)
+        edit_reports = StageReportRepository(editing)
+        await edit_reports.save(10, ts.USER_ID, skip, existing=None)
+        await edit_reports.commit()
+        shared = await asyncio.wait_for(put, timeout=10)
+    rows = await _reports(db_session)
+    assert len(rows) == 1
+    # The report came second: it replaced the edit's skip in place.
+    assert (rows[0].public_id, rows[0].skipped) == (shared.public_id, False)
+    stored = await _event(db_session, 10)
+    assert stored is not None
+    assert (stored.occurred, stored.observation) == (True, 'Panel of three.')
+
+
 # --- statuses on the timeline (R-013) ---------------------------------------------
 
 
@@ -595,6 +679,7 @@ async def test_the_timeline_carries_each_stage_status_and_own_report(
         ts.event(12, occurred=True, event_date=date(2025, 12, 4)),
         ts.event(13, occurred=None, event_date=date(2025, 12, 5)),
         ts.event(14, occurred=False, event_date=date(2025, 12, 6)),
+        ts.event(15, occurred=True, event_date=date(2025, 12, 1)),
     )
     await async_client.put(_report_url(12), json={'skipped': True})
     await async_client.put(
@@ -611,6 +696,10 @@ async def test_the_timeline_carries_each_stage_status_and_own_report(
     assert listed['13']['report_status'] is None
     assert listed['14']['report_status'] == 'not_yet'
     assert listed['14']['occurred'] is False
+    # Happened, with neither a report nor a skip: due.
+    assert listed['15']['report_status'] == 'pending'
+    assert listed['15']['occurred'] is True
+    assert listed['15']['report'] is None
 
 
 async def test_without_the_feature_the_timeline_has_no_status(
