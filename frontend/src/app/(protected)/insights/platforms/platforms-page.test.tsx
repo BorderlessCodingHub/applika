@@ -1,0 +1,181 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { MyFeature } from "@/services/types/features";
+import type { PlatformInsight } from "@/services/types/statistics";
+import { renderPhonePage, renderPhoneScreen } from "@/test/phone-screens";
+
+import { PlatformsPage } from "./platforms-page";
+
+const { getPlatformInsights, getMine } = vi.hoisted(() => ({
+  getPlatformInsights: vi.fn(),
+  getMine: vi.fn(),
+}));
+
+vi.mock("next/navigation", async () => {
+  const mod = await import("@/test/navigation");
+  mod.pathname.current = "/insights/platforms";
+  return mod.navigationMock;
+});
+
+vi.mock("@/services/services", () => ({
+  services: {
+    statistics: { getPlatformInsights: () => getPlatformInsights() },
+    features: { getMine: () => getMine() },
+    cycles: { getCycles: () => Promise.resolve([]) },
+    users: { getAgenda: () => Promise.resolve([]) },
+  },
+}));
+
+const INSIGHTS: MyFeature[] = [{ key: "platform_insights", stage: "beta" }];
+
+const ROWS: PlatformInsight[] = [
+  {
+    platform_id: "p1",
+    name: "LinkedIn",
+    is_public: true,
+    everyone: { applications: 1240, replied: 223, rate: 0.18, users: 230 },
+    you: { applications: 21, replied: 3, rate: 0.1429 },
+  },
+  {
+    platform_id: "p2",
+    name: "Referral",
+    is_public: true,
+    everyone: { applications: 180, replied: 83, rate: 0.461, users: 41 },
+    you: { applications: 2, replied: 1, rate: 0.5 },
+  },
+  {
+    platform_id: "p3",
+    name: "Programathor",
+    is_public: true,
+    everyone: null,
+    you: { applications: 1, replied: 0, rate: 0 },
+  },
+  {
+    platform_id: "p4",
+    name: "Wellfound",
+    is_public: true,
+    everyone: { applications: 95, replied: 21, rate: 0.22, users: 18 },
+    you: null,
+  },
+];
+
+beforeEach(() => {
+  getPlatformInsights.mockReset().mockResolvedValue(ROWS);
+  getMine.mockReset().mockResolvedValue(INSIGHTS);
+});
+
+const order = (root: HTMLElement) =>
+  Array.from(root.querySelectorAll("[data-platform]")).map((node) =>
+    node.getAttribute("data-platform"),
+  );
+
+describe("Platforms below md (R-031..R-035)", () => {
+  it("lists every platform best first, the floor and the user's own words, and what a reply is", async () => {
+    const user = userEvent.setup();
+    await renderPhoneScreen("/insights/platforms", <PlatformsPage />, {
+      features: INSIGHTS,
+    });
+
+    const screenRoot = await waitFor(() => {
+      const node = document.querySelector<HTMLElement>(
+        '[data-slot="phone-insights-platforms"]',
+      );
+      expect(node?.querySelector("[data-platform]")).toBeTruthy();
+      return node!;
+    });
+    expect(
+      within(screenRoot).getByRole("heading", {
+        level: 1,
+        name: "Job platforms",
+      }),
+    ).toBeInTheDocument();
+    expect(order(screenRoot)).toEqual(["p2", "p4", "p1", "p3"]);
+
+    const below = screenRoot.querySelector<HTMLElement>(
+      '[data-platform="p3"]',
+    )!;
+    expect(below).toHaveTextContent("Not enough data yet");
+    expect(below).not.toHaveTextContent(/apps ·/);
+    expect(below).toHaveTextContent("1 yours");
+    const unused = screenRoot.querySelector<HTMLElement>(
+      '[data-platform="p4"]',
+    )!;
+    expect(unused).toHaveTextContent("You haven't applied here");
+    expect(unused).toHaveTextContent("22%");
+    const linkedin = screenRoot.querySelector<HTMLElement>(
+      '[data-platform="p1"]',
+    )!;
+    expect(linkedin).toHaveTextContent("1,240 apps · 230 people · 21 yours");
+    expect(linkedin).toHaveTextContent("18%");
+    expect(linkedin).toHaveTextContent("14%");
+    expect(
+      within(screenRoot).getByText(/A reply is any interview, offer or denial/),
+    ).toBeVisible();
+    // The back bar returns to Insights.
+    expect(screen.getByRole("link", { name: "Insights" })).toHaveAttribute(
+      "href",
+      "/insights",
+    );
+
+    await user.click(
+      within(screenRoot).getByRole("radio", { name: "Most used by you" }),
+    );
+    expect(order(screenRoot)).toEqual(["p1", "p2", "p3", "p4"]);
+  });
+
+  it("reads in Portuguese", async () => {
+    await renderPhoneScreen("/insights/platforms", <PlatformsPage />, {
+      features: INSIGHTS,
+      locale: "pt-BR",
+    });
+    expect(
+      await screen.findByRole("heading", {
+        level: 1,
+        name: "Plataformas de vaga",
+      }),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByText("Ainda não há dados suficientes"),
+    ).toBeVisible();
+    expect(screen.getByText("Você não se candidatou aqui")).toBeVisible();
+    expect(screen.getByRole("radio", { name: "Mais usadas por você" }));
+  });
+
+  it("is a page not found without platform_insights, and asks for nothing", async () => {
+    getMine.mockResolvedValue([]);
+    await renderPhoneScreen("/insights/platforms", <PlatformsPage />);
+    expect(await screen.findByText("Oops! Page not found")).toBeVisible();
+    expect(getPlatformInsights).not.toHaveBeenCalled();
+  });
+});
+
+describe("Platforms at md and up (DeskPlatforms)", () => {
+  it("is a table sorted by everyone's rate, re-sorted by the user's applications", async () => {
+    const user = userEvent.setup();
+    const { viewport } = renderPhonePage(<PlatformsPage />, {
+      features: INSIGHTS,
+    });
+    viewport.setPhone(false);
+
+    const table = await screen.findByRole("table");
+    await waitFor(() => expect(order(table)).toEqual(["p2", "p4", "p1", "p3"]));
+    const below = table.querySelector<HTMLElement>('[data-platform="p3"]')!;
+    expect(below).toHaveTextContent("Not enough data yet");
+    expect(within(below).getAllByRole("cell")[1]).toHaveTextContent("—");
+    expect(
+      screen.getByRole("columnheader", { name: /Everyone's reply rate/ }),
+    ).toHaveAttribute("aria-sort", "descending");
+
+    await user.click(screen.getByRole("button", { name: /Your apps/ }));
+    expect(order(table)).toEqual(["p1", "p2", "p3", "p4"]);
+    expect(
+      screen.getByRole("columnheader", { name: /Your apps/ }),
+    ).toHaveAttribute("aria-sort", "descending");
+    expect(screen.getByRole("link", { name: "Insights" })).toHaveAttribute(
+      "href",
+      "/insights",
+    );
+  });
+});

@@ -15,7 +15,7 @@ import type { UserSession } from "@/services/types/sessions";
 import type { User } from "@/services/types/users";
 import { mockPhoneViewport } from "@/test/phone";
 
-const { logout, setTheme, replace, fetchReports, listSessions, theme } =
+const { logout, setTheme, replace, fetchReports, listSessions, theme, mine } =
   vi.hoisted(() => ({
     logout: vi.fn(() => Promise.resolve()),
     setTheme: vi.fn(),
@@ -23,6 +23,7 @@ const { logout, setTheme, replace, fetchReports, listSessions, theme } =
     fetchReports: vi.fn(),
     listSessions: vi.fn(),
     theme: { resolved: "dark" as string | undefined },
+    mine: { features: [] as { key: string; stage: string }[] },
   }));
 
 let currentUser: User | null = null;
@@ -56,6 +57,36 @@ vi.mock("@/services/services", () => ({
     sessions: { list: () => listSessions() },
     reports: { fetchReports: (...args: unknown[]) => fetchReports(...args) },
     users: { getAgenda: () => Promise.resolve([]) },
+    features: { getMine: () => Promise.resolve(mine.features) },
+    statistics: {
+      getGeneralStats: () =>
+        Promise.resolve({
+          total_applications: 34,
+          success_rate: 5.9,
+          offers: 2,
+          denials: 9,
+          active: 12,
+        }),
+      getStepConversion: () =>
+        Promise.resolve([
+          {
+            event_type: "interview",
+            interview_type: "initial_screening",
+            conversion_rate: 50,
+            total_applications: 17,
+          },
+        ]),
+      getPlatformInsights: () =>
+        Promise.resolve([
+          {
+            platform_id: "p1",
+            name: "Gupy",
+            is_public: true,
+            everyone: null,
+            you: { applications: 3, replied: 1, rate: 1 / 3 },
+          },
+        ]),
+    },
   },
 }));
 
@@ -498,13 +529,46 @@ describe("the phone-only addresses at md and up", () => {
     expect(document.querySelector('[data-slot="phone-account"]')).toBeNull();
   });
 
-  it("sends /insights to the dashboard", () => {
+  it("shows the desktop Insights page at /insights, no redirect", async () => {
+    // DeskInsights (owner 2026-12-08) replaces PRD 0021 Q9's redirect.
+    mine.features = [];
     renderAccount({ path: "/insights", page: <InsightsRoute /> });
 
-    expect(replace).toHaveBeenCalledWith("/dashboard");
+    expect(replace).not.toHaveBeenCalled();
+    const page = document.querySelector<HTMLElement>(
+      '[data-slot="insights-desktop"]',
+    )!;
     expect(
-      screen.queryByRole("heading", { level: 1, name: "Insights" }),
-    ).not.toBeInTheDocument();
+      within(page).getByRole("heading", { level: 1, name: "Insights" }),
+    ).toBeInTheDocument();
+    const tiles = ["Success rate", "Applications", "Active"].map((name) =>
+      within(page).getByRole("region", { name }),
+    );
+    await waitFor(() => expect(tiles[0]).toHaveTextContent("5.9%"));
+    expect(tiles[1]).toHaveTextContent("34");
+    expect(tiles[2]).toHaveTextContent("12");
+    const funnel = within(page).getByRole("region", { name: "Funnel" });
+    await waitFor(() =>
+      expect(
+        funnel.querySelector('[data-stage="screening"]'),
+      ).toHaveTextContent(/17\s*50%/),
+    );
+    // No platform_insights: no Job platforms card, no request for it.
+    expect(document.querySelector('[data-slot="platforms-card"]')).toBeNull();
+  });
+
+  it("puts the Job platforms card on the desktop page with platform_insights", async () => {
+    mine.features = [{ key: "platform_insights", stage: "beta" }];
+    onTestFinished(() => {
+      mine.features = [];
+    });
+    renderAccount({ path: "/insights", page: <InsightsRoute /> });
+
+    const card = await screen.findByRole("region", { name: "Job platforms" });
+    expect(card).toHaveAttribute("data-layout", "desktop");
+    await waitFor(() => expect(card).toHaveTextContent("Gupy"));
+    expect(card).toHaveTextContent("Not enough data yet");
+    expect(card).toHaveTextContent("33%");
   });
 
   it("leaves when the screen turns past md while the page is open", () => {
@@ -514,6 +578,22 @@ describe("the phone-only addresses at md and up", () => {
 
     viewport.setPhone(false);
     expect(replace).toHaveBeenCalledWith("/profile");
+  });
+
+  it("puts the Job platforms card under the rate below md, with platform_insights", async () => {
+    mine.features = [{ key: "platform_insights", stage: "beta" }];
+    onTestFinished(() => {
+      mine.features = [];
+    });
+    mockPhoneViewport();
+    renderAccount({ path: "/insights", page: <InsightsRoute /> });
+
+    const card = await screen.findByRole("region", { name: "Job platforms" });
+    expect(card).toHaveAttribute("data-layout", "phone");
+    const rate = document.querySelector('[data-slot="insights-rate"]')!;
+    expect(
+      rate.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
   it("shows the Insights title and the initials below md", () => {

@@ -53,9 +53,10 @@ export function XPage() {
 wrapper makes a sticky header stick to the wrapper. Shared chrome (the theme
 and language pair) is mounted once, outside both trees.
 
-**Phone-only addresses.** `/insights` and `/account` exist only below `md`.
-At `md` and up they `router.replace` away (`useLeaveAtDesktop`). Every other
-screen keeps one address at both widths.
+**Phone-only addresses.** `/account` exists only below `md`. At `md` and up
+it `router.replace`s away (`useLeaveAtDesktop`). Every other screen keeps
+one address at both widths; `/insights` became a desktop page too
+(DeskInsights, 2026-12-08).
 
 [Routing; Phone shell → The switch]
 

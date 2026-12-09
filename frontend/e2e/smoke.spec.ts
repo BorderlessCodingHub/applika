@@ -196,16 +196,17 @@ const PAGES: PageCase[] = [
     },
   },
   {
-    // The phone's fourth tab (ADR-0027). This suite is desktop, where the
-    // address goes to the dashboard (PRD 0021); the phone screen is walked in
+    // The phone's fourth tab (ADR-0027) is a desktop page too since the
+    // owner's "Build a desktop /insights page" (2026-12-08, DeskInsights):
+    // no redirect to the dashboard any more. The phone screen is walked in
     // `shell-responsive.spec.ts`.
     path: "/insights",
     visitors: ["user"],
     assert: async (page) => {
-      await page.waitForURL("**/dashboard");
       await expect(
-        page.getByRole("heading", { name: "Dashboard", level: 1 }),
+        page.getByRole("heading", { name: "Insights", level: 1 }),
       ).toBeVisible();
+      expect(new URL(page.url()).pathname).toBe("/insights");
     },
   },
   {
