@@ -180,6 +180,7 @@
     "EVT-1015": "pending_report.event_id não indica uma etapa desta candidatura à espera de relato",
     "EVT-1016": "Relato incompleto ou inválido: {field}",
     "EVT-1017": "A última etapa, {stage} ({date}), ainda não tem relato. Relate essa etapa ou pule o relato antes de continuar.",
+    "EVT-1018": "Relato não encontrado",
     "CAT-1001": "Empresa não encontrada",
     "CAT-1002": "Plataforma não encontrada",
     "CAT-1003": "Já existe uma plataforma com este nome: {name}",
@@ -232,6 +233,7 @@
     "ADM-1021": "Um tipo do sistema não pode ser arquivado, excluído nem remapeado",
     "ADM-1022": "Um tipo de entrevista pré-preenche este tipo de etapa: remapeie-o primeiro",
     "ADM-1023": "Um tipo de etapa tem no máximo {max} tópicos sugeridos",
+    "ADM-1024": "As sinalizações deste relato já foram resolvidas",
     "unknown": "Algo deu errado"
   },
   "timeline": {
@@ -564,7 +566,8 @@
     "profile": "Perfil",
     "admin": "Admin",
     "system": "Sistema",
-    "mcp": "Applika MCP"
+    "mcp": "Applika MCP",
+    "insights": "Insights"
   },
   "userMenu": {
     "open": "Abrir menu da conta",
@@ -2171,7 +2174,8 @@
       "jobs": "Vagas",
       "features": "Recursos",
       "reportWebhooks": "Webhooks",
-      "interviewTypes": "Tipos de entrevista"
+      "interviewTypes": "Tipos de entrevista",
+      "flaggedReports": "Sinalizações"
     },
     "time": {
       "today": "hoje",
@@ -2513,6 +2517,45 @@
           "topicBoth": "Preencha os dois rótulos ou remova o tópico.",
           "topicTooLong": "Use no máximo 40 caracteres."
         }
+      }
+    },
+    "flaggedReports": {
+      "title": "Relatos sinalizados",
+      "subtitle": "Relatos que usuários sinalizaram nas páginas de empresa. Você vê a empresa, o relato e os motivos, nunca quem escreveu ou sinalizou.",
+      "filterLabel": "Mostrar",
+      "filter": {
+        "open": "Abertos",
+        "hidden": "Ocultos",
+        "all": "Todos"
+      },
+      "count": "{count, plural, =0 {# relatos} one {# relato} other {# relatos}}",
+      "empty": {
+        "open": "Nenhum relato aguarda análise.",
+        "hidden": "Nenhum relato está oculto por sinalizações.",
+        "all": "Ninguém sinalizou um relato ainda."
+      },
+      "state": {
+        "open": "Aberto",
+        "hidden": "Oculto",
+        "restored": "Restaurado",
+        "removed": "Removido"
+      },
+      "noCompany": "Sem empresa",
+      "flags": "{count, plural, =0 {# sinalizações} one {# sinalização} other {# sinalizações}}",
+      "flagWhen": "{date}",
+      "restore": "Restaurar",
+      "remove": "Remover",
+      "removeTitle": "Remover este relato?",
+      "removeBody": "Ele sai da página da empresa para sempre e continua guardado. O autor não fica sabendo.",
+      "restored": "Relato restaurado: ele volta a aparecer na página da empresa.",
+      "removedToast": "Relato removido para sempre.",
+      "failed": "Não foi possível salvar a análise. Tente de novo.",
+      "loading": "Carregando os relatos sinalizados",
+      "loadError": "Não foi possível carregar os relatos sinalizados.",
+      "retry": "Tentar de novo",
+      "resolution": {
+        "restore": "restaurado",
+        "remove": "removido"
       }
     }
   },
@@ -3003,5 +3046,101 @@
     "addReport": "Adicionar relato",
     "reportAfterAll": "Relatar mesmo assim",
     "viewReport": "Ver ou editar seu relato"
+  },
+  "companyPage": {
+    "reports": "Relatos de entrevista",
+    "reportsSub": "{count, plural, =0 {# relatos de candidatos} one {# relato de candidatos} other {# relatos de candidatos}} · nunca mostra quem escreveu",
+    "notEnoughReports": "Ainda não há relatos suficientes",
+    "notEnoughHint": "Os relatos aparecem quando 3 candidatos diferentes compartilharem um aqui, para que ninguém saiba quem escreveu. Os seus ficam guardados até lá.",
+    "stagesTitle": "Dificuldade de cada etapa",
+    "stagesHint": "Dificuldade média de 5 · número de relatos",
+    "stageAria": "{stage}: {average} de 5 em {count, plural, =0 {# relatos} one {# relato} other {# relatos}}",
+    "topicsTitle": "Tópicos que apareceram",
+    "topicAria": "{topic}: {count, plural, =0 {# relatos} one {# relato} other {# relatos}}",
+    "ended": "Como terminou:",
+    "endedDenied": "{count, plural, =0 {# recusas} one {# recusa} other {# recusas}}",
+    "endedDeniedDetail": "({specific} com feedback específico, {noAnswer} sem resposta)",
+    "endedOffers": "{count, plural, =0 {# ofertas} one {# oferta} other {# ofertas}}",
+    "endedNone": "Nenhuma oferta ou recusa relatada ainda",
+    "filterLabel": "Filtrar relatos por etapa",
+    "all": "Todos",
+    "outcomes": "Resultados",
+    "emptyStage": "Ainda não há relatos desta etapa.",
+    "showMore": "Mostrar mais {count}",
+    "loadingMore": "Carregando mais…",
+    "difficultyMeta": "{level} · {value}/5",
+    "outcomeMeta": "{how} · {detail} · {value}/5",
+    "feedbackMeta": "{feedback, select, specific {feedback específico} generic {feedback genérico} other {sem feedback}}",
+    "negotiationMeta": "{negotiation, select, yes {com margem para negociar} some {alguma margem para negociar} no {sem margem para negociar} other {não tentou negociar}}",
+    "reportOptions": "Opções do relato",
+    "flag": "Sinalizar",
+    "loading": "Carregando os relatos da empresa",
+    "loadError": "Não foi possível carregar os relatos desta empresa.",
+    "retry": "Tentar de novo",
+    "crumbApplications": "Candidaturas",
+    "crumbCompany": "Empresa",
+    "visit": "Site da empresa",
+    "linkCount": "{count, plural, =0 {# relatos de entrevista} one {# relato de entrevista} other {# relatos de entrevista}}",
+    "linkFrom": "De candidatos · página da {company}",
+    "linkPage": "Página da {company}"
+  },
+  "flagReport": {
+    "title": "Sinalizar este relato",
+    "sub": "{stage} · {month}. O autor não fica sabendo quem sinalizou.",
+    "reasonLabel": "Qual é o problema?",
+    "reason": {
+      "identifies": "Cita ou identifica alguém",
+      "abusive": "Ofensivo ou abusivo",
+      "false": "Falso ou spam",
+      "other_company": "Não é sobre esta empresa",
+      "other": "Outro motivo"
+    },
+    "details": "Detalhes",
+    "optional": "(opcional)",
+    "detailsPlaceholder": "Qualquer coisa que nos ajude a decidir.",
+    "cancel": "Cancelar",
+    "send": "Enviar sinalização",
+    "sending": "Enviando…",
+    "missing": "Escolha qual é o problema",
+    "sent": "Obrigado — vamos analisar",
+    "sentHint": "Enquanto isso, o relato fica oculto para você.",
+    "failed": "Não foi possível enviar a sinalização. Tente de novo."
+  },
+  "platformInsights": {
+    "title": "Plataformas de vaga",
+    "cardSub": "Taxa de resposta nas plataformas que você mais usa",
+    "cardSubBest": "Taxa de resposta nas melhores plataformas do Applika",
+    "everyone": "Todos no Applika",
+    "you": "Você, todos os ciclos",
+    "allShort": "Todos",
+    "youShort": "Você",
+    "yourApps": "{count, plural, =0 {# candidaturas suas} one {# candidatura sua} other {# candidaturas suas}}",
+    "seeAll": "Ver {count, plural, =0 {as # plataformas} one {a # plataforma} other {as # plataformas}}",
+    "notEnough": "Ainda não há dados suficientes",
+    "notApplied": "Você não se candidatou aqui",
+    "rowAria": "{name}: todos {everyone}, você {you}",
+    "allAria": "{name}, todos: {rate}",
+    "youAria": "{name}, você: {rate} em {count, plural, =0 {# candidaturas} one {# candidatura} other {# candidaturas}}",
+    "pageSub": "Com que frequência cada plataforma recebe resposta, para todos no Applika e para você.",
+    "sortLabel": "Ordenar plataformas",
+    "sortBest": "Melhores para todos",
+    "sortMostUsed": "Mais usadas por você",
+    "replyDefinition": "Uma resposta é qualquer entrevista, oferta ou recusa, exceto uma recusa marcada como Ghosting. A taxa de todos aparece quando uma plataforma tem 20 candidaturas de pelo menos 5 pessoas. A sua taxa conta todos os ciclos; rascunhos nunca contam.",
+    "sample": "{apps, plural, =0 {# candidaturas} one {# candidatura} other {# candidaturas}} · {people, plural, =0 {# pessoas} one {# pessoa} other {# pessoas}}",
+    "sampleYours": "{count} suas",
+    "colPlatform": "Plataforma",
+    "colEveryone": "Taxa de resposta de todos",
+    "colSample": "Amostra",
+    "colYou": "Sua taxa de resposta",
+    "colApps": "Suas candidaturas",
+    "empty": "Nenhuma plataforma tem candidaturas ainda.",
+    "loading": "Carregando as plataformas de vaga",
+    "loadError": "Não foi possível carregar as plataformas de vaga.",
+    "retry": "Tentar de novo",
+    "crumb": "Insights"
+  },
+  "insightsDesktop": {
+    "title": "Insights",
+    "applications": "Candidaturas"
   }
 }

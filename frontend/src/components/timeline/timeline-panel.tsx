@@ -3,6 +3,7 @@ import { type ReactNode } from "react";
 import { Clock, Lock } from "lucide-react";
 
 import { IconTile } from "@/components/applications/icon-tile";
+import { CompanyReportsLink } from "@/components/company/company-reports-link";
 import { EmptyState } from "@/components/common/empty-state";
 import {
   TIMELINE_PANEL_COPY,
@@ -40,6 +41,12 @@ interface TimelinePanelProps {
   readOnlyReason?: ReactNode;
   /** Action shown inside the empty state (e.g. an "Add event" button). */
   emptyAction?: ReactNode;
+  /**
+   * The application's company, for its reports row (DeskApp, R-014): a
+   * link to the company page, rendered only with `interview_reports` and a
+   * public company; the row says the count only above the report floor.
+   */
+  company?: { id: string | null; applicationId: string } | null;
   className?: string;
 }
 
@@ -60,6 +67,7 @@ export function TimelinePanel({
   readOnly = false,
   readOnlyReason,
   emptyAction,
+  company,
   className,
 }: TimelinePanelProps) {
   const t = useTranslations("timeline.list");
@@ -86,6 +94,14 @@ export function TimelinePanel({
         </div>
         {readOnly ? null : action}
       </div>
+
+      {company ? (
+        <CompanyReportsLink
+          companyId={company.id}
+          applicationId={company.applicationId}
+          className="sm:max-w-md"
+        />
+      ) : null}
 
       {readOnly ? (
         <div className="flex items-start gap-2 rounded-lg border border-border bg-surface-elevated px-3 py-2 text-xs text-muted-foreground">
