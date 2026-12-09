@@ -30,6 +30,8 @@ import type {
   UpdateAdminJobSource,
   UpdateReportWebhook,
   UserGrowthPoint,
+  FlaggedReport,
+  FlaggedReportsStatus,
 } from "@/services/types/admin";
 import type {
   AdminFeature,
@@ -390,5 +392,25 @@ export class AdminService {
     return api
       .put("/admin/report-stage-types/order", { keys })
       .then(() => undefined);
+  }
+
+  // ── Flagged reports (ADR-0029) ────────────────────────────────────────
+
+  getFlaggedReports(status: FlaggedReportsStatus): Promise<FlaggedReport[]> {
+    return api
+      .get<FlaggedReport[]>("/admin/flagged-reports", { params: { status } })
+      .then((r) => r.data);
+  }
+
+  /** Restore shows it again; remove hides it for good (409 ADM-1024 once resolved). */
+  resolveFlaggedReport(
+    publicId: string,
+    action: "restore" | "remove",
+  ): Promise<FlaggedReport> {
+    return api
+      .post<FlaggedReport>(
+        `/admin/flagged-reports/${encodeURIComponent(publicId)}/${action}`,
+      )
+      .then((r) => r.data);
   }
 }
