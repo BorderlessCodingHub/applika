@@ -402,8 +402,9 @@ class StageReportRepository:
 
     async def _lock_event(self, timeline_event_id: int) -> TimelineEventModel:
         """The event, its row locked, read as it stands now (the session's
-        copy refreshed: its type and ``occurred`` are the committed ones);
-        404 EVT-1001 when it is gone."""
+        copy refreshed: its type and ``occurred`` are what the writer it
+        waited for left, or what this transaction wrote); 404 EVT-1001 when
+        it is gone."""
         locked = await self.session.scalar(
             select(TimelineEventModel)
             .where(TimelineEventModel.id == timeline_event_id)
