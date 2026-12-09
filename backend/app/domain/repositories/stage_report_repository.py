@@ -335,7 +335,12 @@ class StageReportRepository:
         ``None``, and nothing written, when the event's type no longer
         gives ``content``'s kind: an edit turned it into another kind of
         stage after ``content`` was checked, and that stage is asked anew.
-        An event deleted since it was read is 404 EVT-1001."""
+        An event deleted since it was read is 404 EVT-1001.
+
+        What the caller changed on this session and not yet flushed (the
+        session does not autoflush) is written first, so the fresh read
+        under the lock returns it instead of throwing it away."""
+        await self.session.flush()
         event = await self._lock_event(timeline_event_id)
         if event.event_type is None or event.event_type.value != content.kind:
             return None
