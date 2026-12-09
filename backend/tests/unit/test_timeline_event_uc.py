@@ -596,7 +596,10 @@ async def test_update_missing_event_raises_not_found():
         await UpdateTimelineEventUseCase(app_repo, event_repo).execute(
             700, 800, 1, _update_dto()
         )
-    event_repo.get_by_id_and_user_id.assert_awaited_once_with(700, 800, 1)
+    # Locked as it is read: an edit and an answer queue on the event.
+    event_repo.get_by_id_and_user_id.assert_awaited_once_with(
+        700, 800, 1, lock=True
+    )
     event_repo.update.assert_not_called()
 
 
