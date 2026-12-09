@@ -51,6 +51,12 @@ logo shows as its own tile beside the Applika tile and inside the sign-in button
 button also carries the logo. The public and app headers at md and up were reordered (theme toggle before the language
 switcher; agenda, theme, language). The Borderless logo still appears only on the sign-in page.
 
+**Amended (2026-12-09).** By the owner's order, "move funnel insigts to dashboard as a new panel and remove the page
+(active, applications and success rate already exists in dashboard)", answered "Phones too" when asked whether the phone
+Insights tab goes as well: Insights leaves the tab bar, which now holds Today, Pipeline and Agenda. `/insights` forwards to
+`/dashboard` at both widths; the Funnel and the Job platforms card are on Today below `md` and on the dashboard at `md` and
+up. Below `md` the cycle selector stays on Cycles (Account hub), its View sets the cycle the app shows.
+
 ## Non-goals
 
 - A native or store app (Expo may come later), a PWA, a web manifest or offline mode.

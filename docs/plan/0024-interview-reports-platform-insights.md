@@ -90,6 +90,11 @@ E2E: `frontend/e2e/interview-reports.spec.ts` (new), real stack: beta user logs 
 - MCP enum per session goes stale: server accepts any active key.
 - Deadline 2026-12-18; B1 blocks the rest.
 
+## After the build (owner 2026-12-09)
+Owner: "move funnel insigts to dashboard as a new panel and remove the page (active, applications and success rate already exists in dashboard), also change seuccess rate to conversion rate, instead os using offer use initial screening interview". Answers in PRD `## Clarifications`, "After the build".
+- Backend: `GET /applications/statistics` + `conversion_rate` (distinct apps with an `initial_screening` interview / all in scope, 1 decimal; `use_cases/user_stats/get_general_statistics.py`); `GET /admin/stats` + `global_conversion_rate` (`admin_repository.py` `_has_initial_screening`, drafts out). `success_rate` / `global_success_rate` kept, `deprecated` in OpenAPI; no migration. CHANGELOG Changed + Deprecated.
+- Frontend: `/insights` = client redirect to `/dashboard` (precedent `admin/supports/page.tsx`). Deleted `insights-page.tsx`, `components/insights/insights-desktop.tsx`, `components/phone/screens/insights-screen.tsx`, `lib/insights.ts` (+ tests). New `lib/funnel.ts`, `components/dashboard/funnel-panel.tsx` (desktop, last dashboard row with `PlatformsCard layout="desktop"`), `components/phone/phone-funnel-card.tsx` (Today, after Coming up, then `PlatformsCard layout="phone"`). Today's stats row is no link: Active, Offers, Conversion. Sidebar loses Insights (nav.ts back to develop); tab bar 3 tabs (`phone-nav.ts`, `phone-icons.ts`, `.ph-tabbar` repeat(3)); `/insights/platforms` back → Today, desktop crumb → Dashboard. Conversion rate in `stat-cards.tsx`, `admin-stat-cards.tsx`, `admin-screen.tsx`, `profile-badges.ts` (`high_rate` = conversion ≥ 20 and ≥ 5 apps), landing mockups. `phone.css`: funnel classes `ph-fn*`, the rest of `ph-ins*` removed.
+
 ## Open
 - Flagged reports admin screen has no board: designed at build, owner walks it in B3.
 - Below-floor state of the company page and the app-screen link has no board; designed at build with the V2 empty-state pattern, owner walks it in B3.
