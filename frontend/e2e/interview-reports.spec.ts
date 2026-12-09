@@ -2,6 +2,7 @@ import {
   expect,
   test,
   type APIRequestContext,
+  type Locator,
   type Page,
 } from "@playwright/test";
 
@@ -760,16 +761,26 @@ test.describe("the company page, flags and platform insights", () => {
     await expect(row).toContainText("Not enough reports yet");
     await expect(row).toContainText(`${COMPANY} page`);
 
-    // Two more users report: every visible report shows at once (R-016).
+    // A second user reports: two authors are still below the floor, the
+    // authors included (PRD 0024 edge case).
     await report(request, "admin");
-    await report(request, "discord");
     await row.click();
     await page.waitForURL(/\/companies\/view\?/);
-    await expect(section).toContainText("3 reports from candidates");
+    await expect(section.getByText("Not enough reports yet")).toBeVisible();
+    await expect(section).not.toContainText("from candidates");
     const cards = page.locator('[data-slot="company-report"]');
+    await expect(cards).toHaveCount(0);
+
+    // A third: every visible report shows at once (R-016).
+    await report(request, "discord");
+    await page.reload();
+    await expect(section).toContainText("3 reports from candidates");
     await expect(cards).toHaveCount(3);
     for (const card of await cards.all()) {
-      await expect(card).toContainText(MONTH);
+      // The month, and nothing finer: never the day.
+      await expect(card.locator('[data-slot="report-month"]')).toHaveText(
+        MONTH,
+      );
     }
     for (const role of ["user", "admin", "discord"] as const) {
       await expect(section).toContainText(NOTES[role]);
@@ -796,6 +807,15 @@ test.describe("the company page, flags and platform insights", () => {
     await dialog.getByRole("button", { name: "Send flag" }).click();
     await expect(dialog).toBeHidden({ timeout: 15_000 });
     await expect(page.getByText("Thanks — we'll review it")).toBeVisible();
+    await expect(cards).toHaveCount(2);
+    await expect(section).not.toContainText(NOTES.discord);
+    // Its card and Flag are gone: focus waits on the section's heading.
+    await expect(
+      section.getByRole("heading", { level: 2, name: "Interview reports" }),
+    ).toBeFocused();
+    // Read again from the API: the flagger still does not see it, and the
+    // count keeps it (one flag never hides a report for everyone).
+    await page.reload();
     await expect(cards).toHaveCount(2);
     await expect(section).not.toContainText(NOTES.discord);
     await expect(section).toContainText("3 reports from candidates");
@@ -834,6 +854,79 @@ test.describe("the company page, flags and platform insights", () => {
       .click();
     await expect(card).toContainText("Restored");
     await expect(card.getByRole("button", { name: "Restore" })).toHaveCount(0);
+  });
+
+  test("a user off both beta lists gets page not found, and sees no card and no company row", async ({
+    page,
+    request,
+  }) => {
+    // e2e-discord reported above; the seed leaves it off platform_insights.
+    await setReportsListed(request, false);
+    try {
+      await loginAs(page, "discord");
+      for (const path of [
+        `/companies/view?id=${companyId}`,
+        "/insights/platforms",
+      ]) {
+        await page.goto(path);
+        await expect(
+          page.getByText("Oops! Page not found"),
+          path,
+        ).toBeVisible();
+      }
+      await page.goto("/insights");
+      await expect(
+        page.getByRole("heading", { level: 1, name: "Insights" }),
+      ).toBeVisible();
+      await expect(page.getByRole("region", { name: "Funnel" })).toBeVisible();
+      await expect(page.locator('[data-slot="platforms-card"]')).toHaveCount(0);
+      await page.goto("/applications");
+      await page
+        .getByText(`Secret role of discord ${STAMP}`, { exact: true })
+        .click();
+      await expect(
+        page.getByRole("button", { name: /add event/i }).first(),
+      ).toBeVisible();
+      await expect(
+        page.locator('[data-slot="company-reports-link"]'),
+      ).toHaveCount(0);
+      // The API is the rule: both routes are unknown to it.
+      for (const path of [
+        `/companies/${companyId}/profile`,
+        "/insights/platforms",
+      ]) {
+        const response = await request.get(apiUrl(path), {
+          headers: headers("discord"),
+        });
+        expect(response.status(), path).toBe(404);
+      }
+    } finally {
+      await setReportsListed(request, true);
+    }
+  });
+
+  test("the new screens and the flag sheet draw in dark and in light at md and up", async ({
+    page,
+  }) => {
+    const html = page.locator("html");
+    const toggle = page
+      .locator("header")
+      .first()
+      .getByRole("button", { name: "Toggle theme", exact: true });
+    for (const screen of themedScreens(false)) {
+      await loginAs(page, screen.role);
+      await page.goto(screen.path);
+      await expect(html, screen.path).toHaveClass(/\bdark\b/);
+      const dark = await screen.paint(page);
+      await toggle.click();
+      await expect(html, screen.path).not.toHaveClass(/\bdark\b/);
+      try {
+        expectNewPaint(await screen.paint(page), dark, screen.path);
+      } finally {
+        await toggle.click();
+        await expect(html, screen.path).toHaveClass(/\bdark\b/);
+      }
+    }
   });
 
   test("Insights is a desktop page with the Job platforms card, and Platforms lists every platform", async ({
@@ -901,6 +994,8 @@ test.describe("the company page, flags and platform insights", () => {
         .click();
       const sheet = page.getByRole("dialog", { name: "Flag this report" });
       await expect(sheet).toHaveAttribute("data-slot", "phone-sheet");
+      // The five reasons, Cancel and Send flag: 44px each, with the sheet open.
+      await expectPhoneTargets(page, 7);
       await expectNoSidewaysScroll(page);
       await sheet.getByRole("button", { name: "Cancel" }).click();
       await expect(sheet).toBeHidden();
@@ -941,5 +1036,130 @@ test.describe("the company page, flags and platform insights", () => {
       await expectNoSidewaysScroll(page);
       await expectDocumentScrolls(page);
     });
+
+    test("the new screens and the flag sheet draw in dark and in light below md", async ({
+      page,
+    }) => {
+      const html = page.locator("html");
+      const screens = themedScreens(true);
+      const dark: Paint[] = [];
+      for (const screen of screens) {
+        await loginAs(page, screen.role);
+        await page.goto(screen.path);
+        await expect(html, screen.path).toHaveClass(/\bdark\b/);
+        dark.push(await screen.paint(page));
+      }
+
+      // The phone's theme switch lives in the Account hub.
+      await page.goto("/account");
+      const theme = page.getByRole("radiogroup", { name: "Theme" });
+      await theme.getByRole("radio", { name: "Light", exact: true }).click();
+      await expect(html).not.toHaveClass(/\bdark\b/);
+      try {
+        for (const [index, screen] of screens.entries()) {
+          await loginAs(page, screen.role);
+          await page.goto(screen.path);
+          await expect(html, screen.path).not.toHaveClass(/\bdark\b/);
+          expectNewPaint(await screen.paint(page), dark[index], screen.path);
+          await expectNoSidewaysScroll(page);
+        }
+      } finally {
+        await page.goto("/account");
+        await theme.getByRole("radio", { name: "Dark", exact: true }).click();
+        await expect(html).toHaveClass(/\bdark\b/);
+      }
+    });
   });
+
+  /** A theme's paint: a heading's text colour and a surface's background. */
+  type Paint = { text: string; surface: string };
+
+  async function paintOf(heading: Locator, surface: Locator): Promise<Paint> {
+    await expect(heading).toBeVisible();
+    await expect(surface).toBeVisible();
+    return {
+      text: await heading.evaluate((el) => getComputedStyle(el).color),
+      surface: await surface.evaluate(
+        (el) => getComputedStyle(el).backgroundColor,
+      ),
+    };
+  }
+
+  function expectNewPaint(light: Paint, dark: Paint, where: string) {
+    expect(light.text, where).not.toBe(dark.text);
+    expect(light.surface, where).not.toBe(dark.surface);
+  }
+
+  /**
+   * The screens and the sheet this slice adds (R-037), each with the
+   * heading and the surface its theme paints: the company page with the
+   * flag sheet open, Insights' Job platforms card, Platforms, and the
+   * admin's Flagged reports.
+   */
+  function themedScreens(phone: boolean): Array<{
+    role: SeededRole;
+    path: string;
+    paint: (page: Page) => Promise<Paint>;
+  }> {
+    return [
+      {
+        role: "user",
+        path: `/companies/view?id=${companyId}`,
+        paint: async (page) => {
+          await page
+            .locator('[data-slot="company-report"]')
+            .first()
+            .getByRole("button", { name: phone ? "Report options" : "Flag" })
+            .click();
+          const sheet = page.getByRole("dialog", { name: "Flag this report" });
+          const paint = await paintOf(
+            sheet.getByRole("heading", { name: "Flag this report" }),
+            sheet,
+          );
+          await sheet.getByRole("button", { name: "Cancel" }).click();
+          await expect(sheet).toBeHidden();
+          return paint;
+        },
+      },
+      {
+        role: "user",
+        path: "/insights",
+        paint: async (page) => {
+          const card = page.getByRole("region", { name: "Job platforms" });
+          return paintOf(
+            card.getByRole("heading", { name: "Job platforms" }),
+            card,
+          );
+        },
+      },
+      {
+        role: "user",
+        path: "/insights/platforms",
+        paint: async (page) =>
+          paintOf(
+            page.getByRole("heading", { level: 1, name: "Job platforms" }),
+            phone
+              ? page.locator(
+                  '[data-slot="phone-insights-platforms"] ul.ph-card-lg',
+                )
+              : page.locator(
+                  '[data-slot="insights-platforms-desktop"] div:has(> table)',
+                ),
+          ),
+      },
+      {
+        role: "admin",
+        path: "/admin/flagged-reports",
+        paint: async (page) =>
+          paintOf(
+            page.getByRole("heading", { level: 1, name: "Flagged reports" }),
+            page
+              .locator(
+                '[data-slot="flagged-report"], [data-slot="flagged-empty"]',
+              )
+              .first(),
+          ),
+      },
+    ];
+  }
 });
