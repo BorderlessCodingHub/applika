@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useRef, useState, type RefObject } from "react";
 import { Loader2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
@@ -47,17 +47,23 @@ export interface FlagReportSheetProps {
   stage: string;
   month: string;
   onClose: () => void;
+  /**
+   * Takes focus when the sheet closes and the control that opened it is
+   * gone: a sent flag drops the report's card, ⋯ or Flag with it.
+   */
+  fallbackFocus?: RefObject<HTMLElement | null>;
 }
 
 /**
  * "Flag this report" (FlagSheet below md, DeskFlag at md and up; R-018): one
  * of five reasons, optional details of up to 500 characters, Cancel and
  * Send flag (off until a reason is chosen). Sent, the sheet closes, the
- * report leaves the user's list at once and a toast thanks them. A refusal
- * is said once, inside the sheet.
+ * report leaves the user's list at once, focus goes to `fallbackFocus` and
+ * a toast thanks them. A refusal is said once, inside the sheet.
  */
 export function FlagReportSheet(props: FlagReportSheetProps) {
   const isPhone = useIsPhone();
+  const opener = useRef<HTMLElement | null>(null);
   if (!props.report) return null;
   const onOpenChange = (open: boolean) => {
     if (!open) props.onClose();
@@ -67,6 +73,7 @@ export function FlagReportSheet(props: FlagReportSheetProps) {
       open
       onOpenChange={onOpenChange}
       described
+      fallbackFocus={props.fallbackFocus}
       className="max-h-[92%] pb-0"
     >
       <span className="ph-grab" aria-hidden="true" />
@@ -77,6 +84,22 @@ export function FlagReportSheet(props: FlagReportSheetProps) {
       <DialogContent
         showCloseButton={false}
         data-slot="flag-dialog"
+        onOpenAutoFocus={() => {
+          opener.current =
+            document.activeElement instanceof HTMLElement
+              ? document.activeElement
+              : null;
+        }}
+        onCloseAutoFocus={(event) => {
+          // Flag stays on a cancel; a sent flag took its card away.
+          const target = opener.current;
+          opener.current = null;
+          if (target?.isConnected) return;
+          const fallback = props.fallbackFocus?.current;
+          if (!fallback) return;
+          event.preventDefault();
+          fallback.focus();
+        }}
         className="flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] flex-col gap-0 p-0 sm:max-w-[600px]"
       >
         <FlagReportBody key={props.report.public_id} {...props} phone={false} />
@@ -118,7 +141,7 @@ function FlagReportBody({
       toast.success(t("sent"), { description: t("sentHint") });
       onClose();
     } catch (error) {
-      setFailure(errorWords(error) || t("failed"));
+      setFailure(errorWords(error, t("failed")));
     }
   };
 
@@ -159,6 +182,8 @@ function FlagReportBody({
                 data-reason={option}
                 className={cn(
                   "flex min-h-[52px] cursor-pointer items-center gap-3 rounded-[14px] border px-3.5",
+                  // The radio is visually hidden: its row shows the keyboard focus.
+                  "has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-ring",
                   on
                     ? "border-primary bg-primary-muted"
                     : "border-border bg-background",

@@ -1786,9 +1786,15 @@ interview_reports`): a public company's head (`CompanyHeader`: initials,
   DeskCompany (a trail back, the summary left, the list right). A private or
   unknown company is the API's 404 and reads as page not found.
 - **The floor is the API's**: `GET /companies/{id}/profile` answers
-  `enough_reports: false` with no count and no summary below 3 different
-  authors; the section then says "Not enough reports yet"
-  (`NotEnoughReports`, a dashed V2 empty card). Above it: `ReportSummary`
+  `enough_reports: false` with no count and no summary below `min_authors`
+  different authors (3 by default; the API sends the number in both shapes
+  and the copy uses it, never a number of the web's); the section then says
+  "Not enough reports yet" (`NotEnoughReports`, a dashed V2 empty card). The
+  list's own `enough_reports: false` (a flag or a removal dropped the company
+  since the profile was read) does the same at once: `CompanyReports` holds
+  the stage filter and the list query, and either answer below the floor
+  takes the count, the summary and the cards away. A filter change reads the
+  profile again. Above it: `ReportSummary`
   (average difficulty per stage, top topics in the user's language when a
   suggestion matched, "How it ended"), the filter chips (`stageFilters`: All,
   the active stage types with Other last, an archived one still holding
@@ -1799,27 +1805,37 @@ interview_reports`): a public company's head (`CompanyHeader`: initials,
 - **Flags**: ⋯ (phone) or Flag (md and up) opens `FlagReportSheet` (a
   `PhoneSheetFrame` / 600px `Dialog`): five reasons, optional details (500),
   Send off until a reason is picked. `useFlagReport` drops the report from
-  every cached list of the company at once; the count keeps it. A refusal is
-  said once in the sheet.
+  the cached lists that held it (`withoutReport`, their `total` too), then
+  re-reads the lists and the profile; a 404 (EVT-1018) re-reads them as well.
+  The count keeps a report one user flagged. Sent, focus goes to the
+  section's heading (`fallbackFocus`: the card and its ⋯ are gone). A
+  refusal is said once in the sheet.
 - **Company row** (`CompanyReportsLink`): under the Application board's
   head (`companyRow` slot) and in `TimelinePanel` (`company` prop) on the
   desktop row expansion. Nothing without the feature, a company, or a 200
   from the profile; "N interview reports" above the floor, "Not enough
   reports yet" below.
-- **Platform insights** (`platform_insights`): `PlatformsCard` (InsightsCard
-  / DeskInsights; hidden, not a 404, without the feature, so the Insights page
-  stays open to everyone) shows `cardPlatforms` (the three used most, else
-  the three best overall, filled with the best when fewer were used);
-  `/insights/platforms` (`FeatureGate`) is the Platforms board below md and
-  DeskPlatforms (a table) at md and up, sorted by `sortPlatforms` (best for
-  everyone, or most used by the user), rates as whole percentages
-  (`wholePercent`), "Not enough data yet" where the API sends `everyone:
-null`, "You haven't applied here" where it sends `you: null`, and the
-  reply definition (`ReplyDefinition`).
+- **Platform insights** (`platform_insights`): `GET /insights/platforms`
+  answers `{min_applications, min_users, items}`: every public platform and
+  the user's private ones, a platform nobody applied through included (both
+  rates `null`). `PlatformsCard` (InsightsCard / DeskInsights; hidden, not a
+  404, without the feature, so the Insights page stays open to everyone)
+  shows `cardPlatforms` (the three used most, else the three best overall,
+  filled with the best when fewer were used; "best" needs everyone's rate,
+  so a platform with no number never fills a row) and says which in its
+  subtitle (`pick`: used, mixed, best). `/insights/platforms` (`FeatureGate`)
+  is the Platforms board below md and DeskPlatforms (a table) at md and up,
+  sorted by `sortPlatforms` (best for everyone, or most used by the user),
+  rates as whole percentages (`wholePercent`), "Not enough data yet" where
+  the API sends `everyone: null`, "You haven't applied here" where it sends
+  `you: null`, and the reply definition (`ReplyDefinition`, its floors the
+  API's).
 - **E2E** (`interview-reports.spec.ts`): an admin creates a public company,
   e2e-discord joins the `interview_reports` list for the spec; three users
-  report through the API, the page crosses the floor, a user flags, the
-  admin restores; phone checks of the four new pages.
+  report through the API (two stay below the floor), the page crosses it, a
+  user flags, the admin restores; e2e-discord off both lists gets page not
+  found and no card or row; the four new screens and the flag sheet draw in
+  dark and in light at both widths; phone checks of the four new pages.
 
 ### Agenda (`src/components/agenda/`, `app/(protected)/agenda/agenda-page.tsx`)
 
@@ -2538,7 +2554,8 @@ invalidates both admin lists and the users' `["interview-types"]` catalog.
 
 Admin only, not beta-gated (R-036); no board (V2 patterns). Open (the
 default), Hidden and All (`useFlaggedReports(status)`); each
-`FlaggedReportCard` shows the company, the report, its state (Open, Hidden,
+`FlaggedReportCard` shows the company, the report (with the meta line the
+company page's card shows, `useReportMeta`), its state (Open, Hidden,
 Restored, Removed: `flaggedState`) and every flag's reason, details and
 date, never who wrote or flagged it. Restore runs at once; Remove asks first
 (`ConfirmDialog` at md and up, `PhoneConfirmSheet` below). At md and up a

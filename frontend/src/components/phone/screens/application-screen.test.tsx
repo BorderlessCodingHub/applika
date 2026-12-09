@@ -509,6 +509,7 @@ describe("ApplicationScreen: the company row (R-014)", () => {
       name: "Northwind Labs",
       url: "https://northwind.example",
       enough_reports: false,
+      min_authors: 3,
     });
     const features = [{ key: "interview_reports", stage: "beta" } as const];
     mocks.features = [...features];
@@ -528,8 +529,22 @@ describe("ApplicationScreen: the company row (R-014)", () => {
   });
 
   it("draws no row without a company or without interview_reports", async () => {
+    // Without the feature: no row, no request, though there is a company.
     mocks.getApplications.mockResolvedValue([app({ company_id: "c9" })]);
-    await renderApplication();
+    const { unmount } = await renderApplication();
+    await screen.findByRole("heading", { level: 1, name: "Northwind Labs" });
+    expect(
+      document.querySelector('[data-slot="company-reports-link"]'),
+    ).toBeNull();
+    expect(mocks.profile).not.toHaveBeenCalled();
+    unmount();
+
+    // With the feature but no company (typed as plain text): no row either;
+    // its reports are kept and show once a public company holds them.
+    mocks.getApplications.mockResolvedValue([app({ company_id: null })]);
+    const features = [{ key: "interview_reports", stage: "beta" } as const];
+    mocks.features = [...features];
+    await renderApplication({ features: [...features] });
     await screen.findByRole("heading", { level: 1, name: "Northwind Labs" });
     expect(
       document.querySelector('[data-slot="company-reports-link"]'),

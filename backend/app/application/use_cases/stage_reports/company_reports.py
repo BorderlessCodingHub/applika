@@ -108,6 +108,7 @@ class GetCompanyProfileUseCase(CompanyReports):
             name=company.name,
             url=company.url,
             enough_reports=enough,
+            min_authors=self.min_authors,
         )
         if not enough:
             return profile

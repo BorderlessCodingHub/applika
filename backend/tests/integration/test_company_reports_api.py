@@ -12,16 +12,18 @@ from typing import Any
 
 import pytest
 from httpx import AsyncClient
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.enums import EventType
+from app.core.enums import EventType, FlagReason
 from app.domain.models import (
+    ApplicationModel,
     CompanyModel,
     StageReportFlagModel,
     StageReportModel,
     TimelineEventModel,
 )
+from tests.base_db_setup import base_data
 from tests.features_seed import (
     INTERVIEW_REPORTS_FEATURE_ID,
     enrol,
@@ -63,9 +65,18 @@ async def _three_authors(db_session: AsyncSession) -> list[Seeded]:
     ]
 
 
+def _texts(value: Any) -> list[str]:
+    """Every string value in an answer, at any depth."""
+    if isinstance(value, dict):
+        return [text for item in value.values() for text in _texts(item)]
+    if isinstance(value, list):
+        return [text for item in value for text in _texts(item)]
+    return [value] if isinstance(value, str) else []
+
+
 def _keys(value: Any) -> set[str]:
     if isinstance(value, dict):
-        found = set(value)
+        found = {str(key) for key in value}
         for item in value.values():
             found |= _keys(item)
         return found
@@ -87,19 +98,28 @@ async def _flag_as(
 # --- the gate (R-036, ADR-0018) --------------------------------------------------
 
 
+async def _every_company_route(client: AsyncClient) -> list:
+    """Each company route and its slash form, as user 1 asks them."""
+    flag = {'reason': 'false'}
+    return [
+        await client.get(PROFILE),
+        await client.get(f'{PROFILE}/'),
+        await client.get(REPORTS),
+        await client.get(f'{REPORTS}/'),
+        await client.post(_flags('x' * 22), json=flag),
+        await client.post(f'{_flags("x" * 22)}/', json=flag),
+    ]
+
+
 async def test_without_the_feature_every_company_route_is_unknown(
     async_client: AsyncClient, db_session: AsyncSession
 ):
-    for response in (
-        await async_client.get(PROFILE),
-        await async_client.get(REPORTS),
-        await async_client.get(f'{PROFILE}/'),
-        await async_client.post(_flags('x' * 22), json={'reason': 'false'}),
-    ):
+    for response in await _every_company_route(async_client):
         assert (response.status_code, response.json()) == (404, NOT_FOUND)
     await seed_interview_reports_feature(db_session)
     # The row exists, user 1 is not on the list.
-    assert (await async_client.get(PROFILE)).json() == NOT_FOUND
+    for response in await _every_company_route(async_client):
+        assert (response.status_code, response.json()) == (404, NOT_FOUND)
 
 
 async def test_a_private_or_unknown_company_is_an_unknown_page(
@@ -137,6 +157,8 @@ async def test_two_authors_send_no_content_no_count_no_summary(
             'name': 'Acme Corp',
             'url': 'https://www.linkedin.com/company/acme',
             'enough_reports': False,
+            # The floor itself, the rule the page states: not a count.
+            'min_authors': 3,
         }
         assert listed == {'enough_reports': False, 'items': []}
 
@@ -161,6 +183,7 @@ async def test_a_third_author_shows_every_visible_report_at_once(
 
     profile = (await async_client.get(PROFILE)).json()
     assert profile['enough_reports'] is True
+    assert profile['min_authors'] == 3
     assert profile['report_count'] == 4
     listed = (await async_client.get(REPORTS)).json()
     assert listed['enough_reports'] is True
@@ -211,6 +234,28 @@ async def test_drafts_and_reports_without_a_company_do_not_count(
     assert (await async_client.get(PROFILE)).json()['enough_reports'] is False
 
 
+async def test_a_report_without_a_company_counts_once_it_gets_one(
+    async_client: AsyncClient, db_session: AsyncSession, interview_reports_beta
+):
+    """PRD 0024 edge case: the report is kept while the application has
+    no company, and counts once it names a public one."""
+    await add_users(db_session, A, B)
+    await author(db_session, USER_ID)
+    await author(db_session, A)
+    later = await author(db_session, B, company_id=None)
+    assert (await async_client.get(PROFILE)).json()['enough_reports'] is False
+    await db_session.execute(
+        update(ApplicationModel)
+        .where(ApplicationModel.id == later.app_id)
+        .values(company_id=COMPANY_ID)
+    )
+    await db_session.commit()
+    profile = (await async_client.get(PROFILE)).json()
+    assert (profile['enough_reports'], profile['report_count']) == (True, 3)
+    listed = (await async_client.get(REPORTS)).json()
+    assert later.public_ids[0] in {i['public_id'] for i in listed['items']}
+
+
 async def test_reports_at_a_private_company_show_once_it_is_public(
     async_client: AsyncClient, db_session: AsyncSession, interview_reports_beta
 ):
@@ -243,6 +288,8 @@ async def test_answers_carry_no_author_no_ids_no_role_no_date(
     forbidden = {
         'user_id',
         'author',
+        'username',
+        'email',
         'application_id',
         'timeline_event_id',
         'event_id',
@@ -254,14 +301,25 @@ async def test_answers_carry_no_author_no_ids_no_role_no_date(
     }
     assert not forbidden & _keys(profile.json())
     assert not forbidden & _keys(listed.json())
-    numbers = {str(USER_ID), str(A), str(B)}
+    # User 1's id is the company's too (both 1): it is looked for by its
+    # name and email instead; the other authors by all three.
+    numbers = {str(A), str(B)}
     for item in seeded:
         numbers |= {str(item.app_id)}
         numbers |= {str(i) for i in item.event_ids + item.report_ids}
-    for number in numbers - {str(USER_ID)}:
+    for number in numbers:
         assert number not in texts
+    user = base_data()['user']
+    words = {user.username, user.email}
+    # ``add_users`` names them ``author<n>``, ``author<n>@user.com``.
+    words |= {f'author{n % 1000}' for n in (A, B)}
+    words |= {'@user.com'}
+    for word in words:
+        assert word not in texts
     assert 'secret team' not in texts
-    assert '2026-09-03' not in texts
+    # No exact day anywhere: every text of both answers is scanned.
+    for text in _texts(profile.json()) + _texts(listed.json()):
+        assert not re.search(r'\d{4}-\d{2}-\d{2}', text), text
     items = listed.json()['items']
     assert {item['month'] for item in items} == {
         '2026-09',
@@ -302,7 +360,7 @@ async def test_the_summary_and_the_list(
     async_client: AsyncClient, db_session: AsyncSession, interview_reports_beta
 ):
     await add_users(db_session, A, B)
-    await author(
+    own = await author(
         db_session,
         USER_ID,
         Report(stage='screening', difficulty=2, topics=(('Salary', None),)),
@@ -373,10 +431,14 @@ async def test_the_summary_and_the_list(
     first = (await async_client.get(REPORTS)).json()
     assert first['total'] == 7
     assert len(first['items']) == 4
-    days = [item['month'] for item in first['items']]
-    assert days == sorted(days, reverse=True)
     rest = (await async_client.get(REPORTS, params={'offset': 4})).json()
     assert len(rest['items']) == 3
+    # Newest first across both pages: the 2026-11-20 stage leads, and no
+    # month comes after an older one.
+    months = [item['month'] for item in first['items'] + rest['items']]
+    assert months == sorted(months, reverse=True)
+    assert months[-1] == '2026-10'
+    assert first['items'][0]['public_id'] == own.public_ids[1]
     assert {i['public_id'] for i in first['items']}.isdisjoint({
         i['public_id'] for i in rest['items']
     })
@@ -471,6 +533,7 @@ async def test_three_users_hide_a_report_for_everyone_and_the_floor_drops(
         'name': 'Acme Corp',
         'url': 'https://www.linkedin.com/company/acme',
         'enough_reports': False,
+        'min_authors': 3,
     }
     # Now nobody sees it: a new flag is 404.
     response = await _flag_as(async_client, B, target)
@@ -507,6 +570,25 @@ async def test_flagging_a_report_nobody_can_see_is_not_found(
         }
 
 
+@pytest.mark.parametrize('reason', list(FlagReason))
+async def test_each_reason_is_taken_with_500_characters_of_details(
+    async_client: AsyncClient,
+    db_session: AsyncSession,
+    interview_reports_beta,
+    reason,
+):
+    seeded = await _three_authors(db_session)
+    response = await async_client.post(
+        _flags(seeded[1].public_ids[0]),
+        json={'reason': reason.value, 'details': 'x' * 500},
+    )
+    assert (response.status_code, response.content) == (204, b'')
+    flags = (await db_session.scalars(select(StageReportFlagModel))).all()
+    assert [(f.reason, len(f.details or '')) for f in flags] == [
+        (reason.value, 500)
+    ]
+
+
 @pytest.mark.parametrize(
     'body',
     [
@@ -541,6 +623,43 @@ async def test_the_flag_answer_never_says_who_wrote_it(
     assert (own.status_code, own.content) == (other.status_code, other.content)
 
 
+async def test_a_kind_change_takes_a_flagged_report_and_its_flags(
+    async_client: AsyncClient, db_session: AsyncSession, interview_reports_beta
+):
+    """Its author turns the interview into a denial through the edit: the
+    interview report, flagged twice and still counted, is deleted with its
+    flags (the stage is asked anew), and the company drops below the
+    floor."""
+    seeded = await _three_authors(db_session)
+    await add_users(db_session, C)
+    for user_id in (A, C):
+        await enrol(db_session, user_id, INTERVIEW_REPORTS_FEATURE_ID)
+    own = seeded[0]
+    for user_id in (A, C):
+        flagged = await _flag_as(async_client, user_id, own.public_ids[0])
+        assert flagged.status_code == 204
+    profile = (await async_client.get(PROFILE)).json()
+    assert (profile['enough_reports'], profile['report_count']) == (True, 3)
+
+    edited = await async_client.put(
+        f'/applications/{own.app_id}/timeline/{own.event_ids[0]}',
+        json={'event_type': 'denied', 'event_date': '2026-09-03'},
+    )
+    assert edited.status_code == 200, edited.text
+    assert edited.json()['report_status'] == 'pending'
+    db_session.expire_all()
+    gone = await db_session.scalar(
+        select(StageReportModel).where(
+            StageReportModel.public_id == own.public_ids[0]
+        )
+    )
+    assert gone is None
+    assert (await db_session.scalars(select(StageReportFlagModel))).all() == []
+    profile = (await async_client.get(PROFILE)).json()
+    assert profile['enough_reports'] is False
+    assert 'report_count' not in profile
+
+
 async def test_deleting_the_event_takes_the_report_and_its_flags(
     async_client: AsyncClient, db_session: AsyncSession, interview_reports_beta
 ):
@@ -549,7 +668,7 @@ async def test_deleting_the_event_takes_the_report_and_its_flags(
         _flags(seeded[1].public_ids[0]), json={'reason': 'other'}
     )
     await db_session.execute(
-        TimelineEventModel.__table__.delete().where(
+        delete(TimelineEventModel).where(
             TimelineEventModel.id == seeded[1].event_ids[0]
         )
     )
