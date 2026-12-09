@@ -22,6 +22,7 @@ const mocks = vi.hoisted(() => ({
   ics: vi.fn(),
   toastSuccess: vi.fn(),
   features: [] as { key: string; stage: string }[],
+  profile: vi.fn(),
 }));
 
 let currentUser: User = SAM;
@@ -55,6 +56,7 @@ vi.mock("@/services/services", () => ({
       list: () => Promise.resolve([{ id: "p1", name: "LinkedIn", url: null }]),
     },
     timeline: { list: mocks.timeline },
+    companies: { getProfile: mocks.profile },
   },
 }));
 
@@ -156,6 +158,7 @@ beforeEach(() => {
   mocks.reopen.mockReset().mockResolvedValue(app());
   mocks.ics.mockReset();
   mocks.toastSuccess.mockReset();
+  mocks.profile.mockReset();
 });
 
 afterEach(() => {
@@ -495,5 +498,42 @@ describe("ApplicationScreen", () => {
         "This application is not in the cycle you are viewing.",
       ),
     ).toBeInTheDocument();
+  });
+});
+
+describe("ApplicationScreen: the company row (R-014)", () => {
+  it("links to the company page and says Not enough reports yet below the floor", async () => {
+    mocks.getApplications.mockResolvedValue([app({ company_id: "c9" })]);
+    mocks.profile.mockResolvedValue({
+      id: "c9",
+      name: "Northwind Labs",
+      url: "https://northwind.example",
+      enough_reports: false,
+    });
+    const features = [{ key: "interview_reports", stage: "beta" } as const];
+    mocks.features = [...features];
+    await renderApplication({ features: [...features] });
+
+    const row = await screen.findByRole("link", {
+      name: /Not enough reports yet/,
+    });
+    expect(row).toHaveAttribute("href", "/companies/view?id=c9&app=a1");
+    expect(row).toHaveTextContent("Northwind Labs page");
+    expect(row).not.toHaveTextContent(/interview reports?/);
+    // Under the head, above the stage progress (AppTimeline).
+    const progress = screen.getByRole("region", { name: "Stage progress" });
+    expect(
+      row.compareDocumentPosition(progress) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("draws no row without a company or without interview_reports", async () => {
+    mocks.getApplications.mockResolvedValue([app({ company_id: "c9" })]);
+    await renderApplication();
+    await screen.findByRole("heading", { level: 1, name: "Northwind Labs" });
+    expect(
+      document.querySelector('[data-slot="company-reports-link"]'),
+    ).toBeNull();
+    expect(mocks.profile).not.toHaveBeenCalled();
   });
 });

@@ -79,6 +79,8 @@ export const PHONE_SCREEN_PATHS: ReadonlySet<string> = new Set([
   "/cvs/new",
   "/applications/new-with-cv",
   "/applications/cv",
+  "/companies/view",
+  "/insights/platforms",
 ]);
 
 /**
@@ -133,6 +135,10 @@ const BOARD_PARENTS: Readonly<Record<string, PhoneBack>> = {
   // The screen returns to its application (`PhoneBackHref`, `?focus=<id>`).
   "/applications/cv": back("/applications", "phone.shell.application"),
   "/admin/features/view": back("/admin/features", "admin.nav.features"),
+  // CompanyReports: back to the application it was opened from
+  // (`PhoneBackHref`, `?focus=<id>`), else the Pipeline.
+  "/companies/view": back("/applications", "phone.shell.application"),
+  "/insights/platforms": back("/insights", "phone.shell.insights"),
 };
 
 /** Screens the Account hub opens: their boards return to it. */

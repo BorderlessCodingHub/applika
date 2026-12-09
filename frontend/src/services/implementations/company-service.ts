@@ -1,6 +1,10 @@
 import { api } from "@/lib/api-client";
 import type {
+  CompanyProfile,
+  CompanyReportsPage,
+  CompanyReportsParams,
   CreateCompanyResult,
+  FlagReportPayload,
   ICompanyService,
   NewCompanyPayload,
 } from "@/services/interfaces/i-company-service";
@@ -16,5 +20,31 @@ export class CompanyService implements ICompanyService {
     return api
       .post<Company>("/companies", data)
       .then((r) => ({ company: r.data, created: r.status === 201 }));
+  }
+
+  getProfile(companyId: string): Promise<CompanyProfile> {
+    return api
+      .get<CompanyProfile>(
+        `/companies/${encodeURIComponent(companyId)}/profile`,
+      )
+      .then((r) => r.data);
+  }
+
+  listReports(
+    companyId: string,
+    params?: CompanyReportsParams,
+  ): Promise<CompanyReportsPage> {
+    return api
+      .get<CompanyReportsPage>(
+        `/companies/${encodeURIComponent(companyId)}/reports`,
+        { params },
+      )
+      .then((r) => r.data);
+  }
+
+  flagReport(publicId: string, data: FlagReportPayload): Promise<void> {
+    return api
+      .post(`/stage-reports/${encodeURIComponent(publicId)}/flags`, data)
+      .then(() => undefined);
   }
 }

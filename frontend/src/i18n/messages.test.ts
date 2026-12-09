@@ -196,8 +196,8 @@ describe("messages: errors.* is the API's error catalog", () => {
     ? parseCatalog(readFileSync(CATALOG, "utf8"))
     : [];
 
-  it("lists the 144 codes", () => {
-    expect(catalog).toHaveLength(144);
+  it("lists the 146 codes", () => {
+    expect(catalog).toHaveLength(146);
   });
 
   it("has one message per code, plus errors.unknown, in both languages", () => {

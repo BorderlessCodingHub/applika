@@ -195,6 +195,7 @@ export function TimelineSection({
         events={events}
         readOnly={readOnly}
         readOnlyReason={readOnlyReason}
+        company={{ id: application.company_id, applicationId }}
         action={addButton}
         emptyAction={addButton}
         renderReport={(event) => (
