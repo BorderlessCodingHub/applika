@@ -8,6 +8,7 @@ import type {
   StepAvgDays,
   PlatformStat,
   ModeStat,
+  PlatformInsight,
 } from "@/services/types/statistics";
 
 function cycleParams(cycleId?: string | null) {
@@ -69,6 +70,12 @@ export class StatisticsService implements IStatisticsService {
       .get<ModeStat>("/applications/statistics/mode", {
         params: cycleParams(cycleId),
       })
+      .then((r) => r.data);
+  }
+
+  getPlatformInsights(): Promise<PlatformInsight[]> {
+    return api
+      .get<PlatformInsight[]>("/insights/platforms")
       .then((r) => r.data);
   }
 }

@@ -292,13 +292,14 @@ describe("the Jobs entry (Plan corrections 8)", () => {
     );
   });
 
-  it("makes the primary nav eight entries, in the pinned order", () => {
+  it("makes the primary nav nine entries, in the pinned order", () => {
     expect(PRIMARY_NAV.map((item) => item.label)).toEqual([
       "Dashboard",
       "Applications",
       "Jobs",
       "CVs",
       "Agenda",
+      "Insights",
       "Reports",
       "Cycles",
       "Profile",
@@ -370,13 +371,13 @@ describe("the Jobs entry behind the jobs feature (PRD 0013)", () => {
     const jobs = screen.getByRole("link", { name: "Jobs" });
     expect(jobs).not.toHaveAttribute("aria-describedby");
     expect(screen.queryByText("Beta")).not.toBeInTheDocument();
-    expect(renderedLinks()).toHaveLength(8);
+    expect(renderedLinks()).toHaveLength(9);
   });
 
-  it("drops Jobs for a user without jobs: 7 entries", () => {
+  it("drops Jobs for a user without jobs: 8 entries", () => {
     renderNav("/dashboard", navItemsFor(false, CVS_GENERAL, BADGE));
 
-    expect(renderedLinks()).toHaveLength(7);
+    expect(renderedLinks()).toHaveLength(8);
     expect(
       screen.queryByRole("link", { name: "Jobs" }),
     ).not.toBeInTheDocument();
@@ -403,11 +404,11 @@ describe("the Jobs entry behind the jobs feature (PRD 0013)", () => {
 
   it("adds Admin last for an admin, with or without jobs", () => {
     const withJobs = navItemsFor(true, JOBS_BETA, BADGE);
-    expect(withJobs).toHaveLength(9);
+    expect(withJobs).toHaveLength(10);
     expect(withJobs.at(-1)).toBe(ADMIN_NAV);
 
     const withoutJobs = navItemsFor(true, CVS_GENERAL, BADGE);
-    expect(withoutJobs).toHaveLength(8);
+    expect(withoutJobs).toHaveLength(9);
     expect(withoutJobs.at(-1)).toBe(ADMIN_NAV);
   });
 
@@ -460,37 +461,38 @@ describe("the CVs entry behind the cvs feature (PRD 0015)", () => {
     expect(cvs.feature).toBe("cvs");
   });
 
-  it("counts 6 entries with neither feature, 7 with one, 8 with both", () => {
-    expect(navItemsFor(false, NO_FEATURES, BADGE)).toHaveLength(6);
-    expect(navItemsFor(false, JOBS_ONLY, BADGE)).toHaveLength(7);
-    expect(navItemsFor(false, CVS_GENERAL, BADGE)).toHaveLength(7);
-    expect(navItemsFor(false, ALL_GENERAL, BADGE)).toHaveLength(8);
+  it("counts 7 entries with neither feature, 8 with one, 9 with both", () => {
+    expect(navItemsFor(false, NO_FEATURES, BADGE)).toHaveLength(7);
+    expect(navItemsFor(false, JOBS_ONLY, BADGE)).toHaveLength(8);
+    expect(navItemsFor(false, CVS_GENERAL, BADGE)).toHaveLength(8);
+    expect(navItemsFor(false, ALL_GENERAL, BADGE)).toHaveLength(9);
   });
 
   it("adds Admin on top of each count for an admin", () => {
-    expect(navItemsFor(true, NO_FEATURES, BADGE)).toHaveLength(7);
-    expect(navItemsFor(true, JOBS_ONLY, BADGE)).toHaveLength(8);
-    expect(navItemsFor(true, ALL_GENERAL, BADGE)).toHaveLength(9);
+    expect(navItemsFor(true, NO_FEATURES, BADGE)).toHaveLength(8);
+    expect(navItemsFor(true, JOBS_ONLY, BADGE)).toHaveLength(9);
+    expect(navItemsFor(true, ALL_GENERAL, BADGE)).toHaveLength(10);
     expect(navItemsFor(true, ALL_GENERAL, BADGE).at(-1)).toBe(ADMIN_NAV);
   });
 
   it("drops CVs for a user with jobs but without cvs", () => {
     renderNav("/dashboard", navItemsFor(false, JOBS_ONLY, BADGE));
 
-    expect(renderedLinks()).toHaveLength(7);
+    expect(renderedLinks()).toHaveLength(8);
     expect(screen.queryByRole("link", { name: "CVs" })).not.toBeInTheDocument();
     expect(primaryLinks()).toEqual(
       hrefsOf(PRIMARY_NAV).filter((href) => href !== "/cvs"),
     );
   });
 
-  it("renders the 6 ungated entries with neither feature", () => {
+  it("renders the 7 ungated entries with neither feature", () => {
     renderNav("/dashboard", navItemsFor(false, NO_FEATURES, BADGE));
 
     expect(primaryLinks()).toEqual([
       "/dashboard",
       "/applications",
       "/agenda",
+      "/insights",
       "/reports",
       "/cycles",
       "/profile",
@@ -550,11 +552,31 @@ describe("the Reports entry behind a membership badge (ADR-0024)", () => {
       hrefsOf(navItemsFor(false, ALL_GENERAL, { hasReportsBadge: false })),
     ).not.toContain("/reports");
     expect(hrefsOf(navItemsFor(true, ALL_GENERAL))).not.toContain("/reports");
-    expect(navItemsFor(true, ALL_GENERAL)).toHaveLength(8);
+    expect(navItemsFor(true, ALL_GENERAL)).toHaveLength(9);
   });
 
   it("renders no Reports link without a badge", () => {
     renderNav("/dashboard", navItemsFor(false, ALL_GENERAL));
     expect(screen.queryByRole("link", { name: /Reports/ })).toBeNull();
+  });
+});
+
+describe("the Insights entry (DeskInsights, owner 2026-12-08)", () => {
+  const insights = PRIMARY_NAV.find((item) => item.href === "/insights")!;
+
+  it("sits right after Agenda, labelled Insights, with no feature gate", () => {
+    expect(insights.label).toBe("Insights");
+    expect(insights.feature).toBeUndefined();
+    expect(hrefsOf(PRIMARY_NAV).indexOf("/insights")).toBe(
+      hrefsOf(PRIMARY_NAV).indexOf("/agenda") + 1,
+    );
+    expect(hrefsOf(navItemsFor(false, NO_FEATURES, BADGE))).toContain(
+      "/insights",
+    );
+  });
+
+  it("stays lit on the Platforms page under it", () => {
+    expect(isNavItemActive(insights, "/insights")).toBe(true);
+    expect(isNavItemActive(insights, "/insights/platforms")).toBe(true);
   });
 });

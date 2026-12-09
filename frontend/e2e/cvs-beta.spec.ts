@@ -48,8 +48,8 @@ const FEATURE_NAME = "CV builder";
 const DISCORD = SEEDED_USERS.discord.username;
 const ADMIN = SEEDED_USERS.admin.username;
 
-/** The six entries no feature gates; `cvs` and `jobs` add one each. */
-const UNGATED_LINKS = 6;
+/** The seven entries no feature gates (Insights since DeskInsights); `cvs` and `jobs` add one each. */
+const UNGATED_LINKS = 7;
 
 /** Every CV route the gate covers: each is the app's "page not found" without `cvs`. */
 const CV_ROUTES = [

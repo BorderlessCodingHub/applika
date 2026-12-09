@@ -36,8 +36,8 @@ export function useIsPhone(): boolean {
 }
 
 /**
- * A phone-only address (`/insights`, `/account`): at md and up the page goes
- * to `target` with `router.replace`. Read from `matchMedia` in an effect,
+ * A phone-only address (`/account`): at md and up the page goes to `target`
+ * with `router.replace`. Read from `matchMedia` in an effect,
  * never from the server snapshot, and again whenever the width crosses md
  * while the page is open.
  */

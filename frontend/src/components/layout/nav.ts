@@ -1,6 +1,7 @@
 import {
   Briefcase,
   CalendarClock,
+  ChartLine,
   FileText,
   History,
   LayoutDashboard,
@@ -70,6 +71,9 @@ export const PRIMARY_NAV: NavItem[] = [
   entry("jobs", { href: "/jobs", icon: Search, feature: "jobs" }),
   entry("cvs", { href: "/cvs", icon: FileText, feature: "cvs" }),
   entry("agenda", { href: "/agenda", icon: CalendarClock }),
+  // DeskInsights (owner 2026-12-08): /insights is a desktop page too. Not
+  // gated: its Job platforms card is (`platform_insights`).
+  entry("insights", { href: "/insights", icon: ChartLine }),
   entry("reports", {
     href: "/reports",
     icon: NotepadText,

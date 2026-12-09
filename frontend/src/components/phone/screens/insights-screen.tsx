@@ -3,6 +3,7 @@
 import { useId, useState, type MouseEvent, type ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { PlatformsCard } from "@/components/insights/platforms-card";
 import { PhoneAvatar } from "@/components/phone/phone-avatar";
 import {
   PhoneLoadable,
@@ -117,6 +118,8 @@ export interface InsightsScreenViewProps {
   weekly: PhoneLoad<readonly InsightsWeek[]>;
   stepDays: PhoneLoad<readonly InsightsStepDays[]>;
   mode: PhoneLoad<InsightsMode>;
+  /** InsightsCard's "Job platforms" card, under the rate (`platform_insights` only). */
+  platforms?: ReactNode;
 }
 
 const CURRENT_CYCLE = "current";
@@ -137,6 +140,7 @@ export function InsightsScreenView({
   weekly,
   stepDays,
   mode,
+  platforms,
 }: InsightsScreenViewProps) {
   const t = useTranslations("phone.insights");
   const tShell = useTranslations("phone.shell");
@@ -180,6 +184,8 @@ export function InsightsScreenView({
       ) : null}
 
       <RateCard summary={summary} />
+
+      {platforms}
 
       {empty ? (
         <p data-slot="insights-empty" className="ph-card-lg ph-ins-empty">
@@ -646,6 +652,7 @@ export function InsightsScreen() {
         stepDayRows(c, a),
       )}
       mode={mapLoad(mode, modeSplit)}
+      platforms={<PlatformsCard layout="phone" />}
     />
   );
 }
