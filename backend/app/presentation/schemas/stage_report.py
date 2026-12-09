@@ -147,14 +147,21 @@ class CompanySummaryOut(BaseSchema):
     outcomes: OutcomesOut
 
 
+MIN_AUTHORS_DESCRIPTION = (
+    "The floor: how many different users a company's visible reports "
+    'must come from (the rule, not a count of its reports).'
+)
+
+
 class CompanyProfileBelowFloor(BaseSchema):
-    """Fewer than 3 different users' visible reports: no count, no
-    summary, for every caller."""
+    """Fewer than ``min_authors`` different users' visible reports: no
+    count, no summary, for every caller."""
 
     id: SnowflakeID
     name: str
     url: str
     enough_reports: Literal[False]
+    min_authors: int = Field(description=MIN_AUTHORS_DESCRIPTION)
 
 
 class CompanyProfileOut(BaseSchema):
@@ -162,6 +169,7 @@ class CompanyProfileOut(BaseSchema):
     name: str
     url: str
     enough_reports: Literal[True]
+    min_authors: int = Field(description=MIN_AUTHORS_DESCRIPTION)
     report_count: int
     summary: CompanySummaryOut
 

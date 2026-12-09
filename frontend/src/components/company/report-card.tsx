@@ -25,8 +25,17 @@ export function useReportStage(): (report: PublishedReport) => string {
     reportStageName(report, locale) ?? tReport(`kind.${report.kind}`);
 }
 
-/** "Hard · 4/5", "Email · specific feedback · 2/5". */
-function useReportMeta(): (report: PublishedReport) => string {
+/** What a report's meta line reads: its kind, difficulty and outcome. */
+export type ReportMetaFields = Pick<
+  PublishedReport,
+  "kind" | "difficulty" | "how" | "feedback" | "negotiation"
+>;
+
+/**
+ * "Hard · 4/5", "Email · specific feedback · 2/5": the company page's card
+ * and the admin's Flagged reports card read the same line.
+ */
+export function useReportMeta(): (report: ReportMetaFields) => string {
   const t = useTranslations("companyPage");
   const tReport = useTranslations("stageReport");
   return (report) => {
@@ -79,45 +88,56 @@ export function ReportCard({
         desktop ? "p-5" : "p-4",
       )}
     >
-      <div className="flex min-w-0 items-center gap-2">
+      {/* Wraps, never cuts: a long outcome or topic list takes a second line. */}
+      <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
         <span className="inline-flex h-[22px] shrink-0 items-center rounded-full bg-primary-muted px-2 text-[11px] font-semibold whitespace-nowrap text-accent-foreground">
           {stageOf(report)}
         </span>
-        <span className="min-w-0 truncate text-[13px] text-muted-foreground">
+        <span
+          data-slot="report-meta"
+          className="min-w-0 text-[13px] break-words text-muted-foreground"
+        >
           {metaOf(report)}
         </span>
         {desktop && topics ? (
-          <span className="min-w-0 truncate text-[13px]">
+          <span
+            data-slot="report-topics"
+            className="min-w-0 text-[13px] break-words"
+          >
             {"· "}
             {topics}
           </span>
         ) : null}
-        <span className="flex-1" />
-        <span className="shrink-0 font-numeric text-xs text-muted-foreground">
-          {monthOf(report.month)}
+        <span className="ml-auto flex shrink-0 items-center gap-2">
+          <span
+            data-slot="report-month"
+            className="font-numeric text-xs text-muted-foreground"
+          >
+            {monthOf(report.month)}
+          </span>
+          {desktop ? (
+            <button
+              type="button"
+              data-action="flag-report"
+              onClick={() => onFlag(report)}
+              className="flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border-0 bg-transparent px-2.5 text-[13px] font-semibold text-muted-foreground hover:bg-muted hover:text-foreground"
+            >
+              <Flag aria-hidden="true" className="size-3.5" />
+              {t("flag")}
+            </button>
+          ) : (
+            <button
+              type="button"
+              data-action="flag-report"
+              aria-label={t("reportOptions")}
+              aria-haspopup="dialog"
+              onClick={() => onFlag(report)}
+              className="-my-2 -mr-2 flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-muted-foreground"
+            >
+              <MoreHorizontal aria-hidden="true" className="size-[18px]" />
+            </button>
+          )}
         </span>
-        {desktop ? (
-          <button
-            type="button"
-            data-action="flag-report"
-            onClick={() => onFlag(report)}
-            className="flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border-0 bg-transparent px-2.5 text-[13px] font-semibold text-muted-foreground hover:bg-muted hover:text-foreground"
-          >
-            <Flag aria-hidden="true" className="size-3.5" />
-            {t("flag")}
-          </button>
-        ) : (
-          <button
-            type="button"
-            data-action="flag-report"
-            aria-label={t("reportOptions")}
-            aria-haspopup="dialog"
-            onClick={() => onFlag(report)}
-            className="-my-2 -mr-2 flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-muted-foreground"
-          >
-            <MoreHorizontal aria-hidden="true" className="size-[18px]" />
-          </button>
-        )}
       </div>
       {!desktop && topics ? (
         <p className="text-[13px] leading-[1.45] text-foreground">{topics}</p>

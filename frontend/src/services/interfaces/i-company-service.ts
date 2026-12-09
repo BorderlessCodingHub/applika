@@ -40,17 +40,25 @@ export interface CompanyOutcomes {
 }
 
 /**
- * `GET /companies/{id}/profile`. Below the floor (fewer than 3 different
- * users' visible reports) only `enough_reports: false`: no count, no
- * summary, for every caller.
+ * `GET /companies/{id}/profile`. Below the floor (fewer than `min_authors`
+ * different users' visible reports) only `enough_reports: false`: no count,
+ * no summary, for every caller. `min_authors` is the floor itself (3 by
+ * default), sent in both shapes so the page states the rule it applies.
  */
 export type CompanyProfile =
-  | { id: string; name: string; url: string; enough_reports: false }
+  | {
+      id: string;
+      name: string;
+      url: string;
+      enough_reports: false;
+      min_authors: number;
+    }
   | {
       id: string;
       name: string;
       url: string;
       enough_reports: true;
+      min_authors: number;
       report_count: number;
       summary: {
         stages: CompanyStageSummary[];
