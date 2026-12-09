@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { AxiosError, AxiosHeaders } from "axios";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { COMPANY_QUERY_KEY } from "@/hooks/use-company-reports";
+import { useCompanyProfile } from "@/hooks/use-company-reports";
 import { renderPhonePage, renderPhoneScreen } from "@/test/phone-screens";
 import type {
   CompanyProfile,
@@ -47,6 +47,12 @@ vi.mock("@/services/services", () => ({
 }));
 
 const REPORTS: MyFeature[] = [{ key: "interview_reports", stage: "beta" }];
+
+/** Reads the page's profile query beside it and says whether it failed. */
+function ProfileProbe() {
+  const { isError } = useCompanyProfile("c1");
+  return <output data-testid="profile-probe" data-error={String(isError)} />;
+}
 
 const BELOW: CompanyProfile = {
   id: "c1",
@@ -596,12 +602,9 @@ describe("the company page above the floor", () => {
     getProfile.mockResolvedValue(ABOVE);
     serveReports();
     const user = userEvent.setup();
-    const client = new QueryClient({
-      defaultOptions: { queries: { retry: false } },
-    });
     await renderPhoneScreen("/companies/view", <CompanyViewPage />, {
       features: REPORTS,
-      client,
+      extra: <ProfileProbe />,
     });
     const section = await reportsSection();
     getProfile.mockRejectedValue(new Error("Network Error"));
@@ -616,12 +619,13 @@ describe("the company page above the floor", () => {
           .querySelectorAll('[data-slot="company-report"]'),
       ).toHaveLength(1),
     );
-    // The failed read has landed in the cache: a page it took would be
-    // gone by then.
+    // The failed read has rendered: the probe reads the page's own query,
+    // and re-renders with it, so a page it took would be gone by now.
     await waitFor(() =>
-      expect(
-        client.getQueryState(COMPANY_QUERY_KEY.profile("c1"))?.status,
-      ).toBe("error"),
+      expect(screen.getByTestId("profile-probe")).toHaveAttribute(
+        "data-error",
+        "true",
+      ),
     );
     expect(
       screen.queryByText("Couldn't load this company's reports."),
