@@ -5,7 +5,7 @@ import pytest
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.enums import EventType
+from app.core.enums import EventType, InterviewType
 from app.domain.models import CompanyModel, JobSourceModel, PlatformModel
 from app.domain.repositories.admin_repository import AdminRepository
 from app.main import app as main_app
@@ -1047,8 +1047,34 @@ async def test_admin_stats_read_the_timeline(
     assert data['total_finalized'] == 2  # closed = finalized_at set
     assert data['finalization_rate'] == 50.0
     assert data['global_success_rate'] == 50.0
+    # No application carries an initial screening interview.
+    assert data['global_conversion_rate'] == 0
     # Activity from applications and timeline_events created lately.
     assert data['active_users_30d'] == 1
+
+
+async def test_admin_conversion_rate_counts_initial_screenings_only(
+    admin_client: AsyncClient, db_session: AsyncSession
+):
+    """Applications with an initial screening interview over all of them:
+    another type, unknown included, is not a screening."""
+    await ts.seed(
+        db_session,
+        *ts.catalog(),
+        ts.application(1),
+        ts.application(2),
+        ts.application(3),
+        ts.application(4),
+        ts.event(21, 1, interview_type=InterviewType.INITIAL_SCREENING),
+        ts.event(22, 1, interview_type=InterviewType.TECHNICAL),
+        ts.event(23, 2, interview_type=InterviewType.TECHNICAL),
+        ts.event(24, 3),
+    )
+
+    data = (await admin_client.get('/admin/stats')).json()
+
+    assert data['total_applications'] == 4
+    assert data['global_conversion_rate'] == 25.0
 
 
 async def test_admin_user_counts_read_the_timeline(

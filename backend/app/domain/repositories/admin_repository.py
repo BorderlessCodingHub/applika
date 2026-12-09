@@ -4,7 +4,7 @@ import sqlalchemy as sa
 from sqlalchemy import ColumnElement, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.enums import EventType
+from app.core.enums import EventType, InterviewType
 from app.domain.models import (
     ApplicationModel,
     CompanyModel,
@@ -31,6 +31,25 @@ def _has_event(event_type: EventType) -> ColumnElement[bool]:
         .where(
             TimelineEventModel.application_id == ApplicationModel.id,
             TimelineEventModel.event_type == event_type,
+        )
+        .correlate(ApplicationModel)
+    )
+
+
+def _has_initial_screening() -> ColumnElement[bool]:
+    """The application carries an ``initial_screening`` interview.
+
+    Explicit only, as the reports count it: an interview of any other type,
+    ``unknown`` included, is not an initial screening.
+    """
+    return (
+        sa
+        .exists()
+        .where(
+            TimelineEventModel.application_id == ApplicationModel.id,
+            TimelineEventModel.event_type == EventType.INTERVIEW,
+            TimelineEventModel.interview_type
+            == InterviewType.INITIAL_SCREENING.value,
         )
         .correlate(ApplicationModel)
     )
@@ -93,6 +112,14 @@ class AdminRepository:
             )
             or 0
         )
+        total_screened = (
+            await self.session.scalar(
+                select(func.count(ApplicationModel.id)).where(
+                    _has_initial_screening(), NOT_DRAFT
+                )
+            )
+            or 0
+        )
 
         seven_days_ago = datetime.now(UTC) - timedelta(days=7)
         new_users_7d = await self.session.scalar(
@@ -119,6 +146,11 @@ class AdminRepository:
             if total_applications
             else 0
         )
+        conversion_rate = (
+            round((total_screened / total_applications) * 100, 1)
+            if total_applications
+            else 0
+        )
         finalization_rate = (
             round(
                 ((total_finalized or 0) / total_applications) * 100,
@@ -136,6 +168,7 @@ class AdminRepository:
             'total_denials': total_denials,
             'avg_applications_per_user': avg_apps,
             'global_success_rate': success_rate,
+            'global_conversion_rate': conversion_rate,
             'new_users_7d': new_users_7d or 0,
             'total_finalized': total_finalized or 0,
             'finalization_rate': finalization_rate,

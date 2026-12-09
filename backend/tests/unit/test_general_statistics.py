@@ -31,6 +31,8 @@ async def test_general_stats_with_data():
     assert result.offers == 2
     assert result.denials == 3
     assert result.success_rate == 20.0
+    # No initial screening among the stages: technical and unknown do not count.
+    assert result.conversion_rate == 0
     assert result.active == 7
 
 
@@ -47,6 +49,7 @@ async def test_general_stats_empty():
     assert result.offers == 0
     assert result.denials == 0
     assert result.success_rate == 0
+    assert result.conversion_rate == 0
     assert result.active == 0
 
 
@@ -105,3 +108,22 @@ async def test_general_stats_offer_and_denied_on_one_application_count_both():
 
     assert (result.offers, result.denials) == (1, 1)
     assert result.success_rate == 100.0
+
+
+async def test_conversion_rate_counts_initial_screening_interviews_only():
+    """The owner, 2026-12-09: "change seuccess rate to conversion rate,
+    instead os using offer use initial screening interview"."""
+    repo = AsyncMock()
+    repo.get_applications_count.return_value = 8
+    repo.count_applications_per_stage.return_value = {
+        (EventType.INTERVIEW, InterviewType.INITIAL_SCREENING.value): 3,
+        (EventType.INTERVIEW, InterviewType.TECHNICAL.value): 2,
+        (EventType.INTERVIEW, InterviewType.UNKNOWN.value): 5,
+        (EventType.OFFER, None): 1,
+    }
+    repo.get_active_applications_count.return_value = 6
+
+    result = await GeneralStatisticsUseCase(repo).execute(user_id=1)
+
+    assert result.conversion_rate == 37.5
+    assert result.success_rate == 12.5

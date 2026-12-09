@@ -1,6 +1,6 @@
 from datetime import date
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.core.enums import EventType
 from app.lib.types import SnowflakeID
@@ -9,7 +9,15 @@ from app.presentation.schemas import BaseSchema
 
 class ApplicationsStatistics(BaseSchema):
     total_applications: int
-    success_rate: float
+    success_rate: float = Field(
+        deprecated=True,
+        description='Offers over all applications, as a percentage. '
+        'Replaced by conversion_rate.',
+    )
+    conversion_rate: float = Field(
+        description='Applications with an initial screening interview over '
+        'all applications, as a percentage, one decimal.',
+    )
     offers: int
     denials: int
     active: int
