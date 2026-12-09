@@ -6,12 +6,18 @@ rests on ``INSIGHTS_MIN_APPLICATIONS`` applications from
 ``INSIGHTS_MIN_USERS`` different users: below that the answer carries no
 number at all (``everyone: null``), whatever the user's own count. The
 user's own rate covers their applications in every cycle, with no floor;
-``you: null`` when they never applied there. Best for everyone first.
+``you: null`` when they never applied there. Every platform the user can
+see is listed, whether anyone applied there or not. Best for everyone
+first. The answer carries the two floors: the page states the rule.
 """
 
 from dataclasses import dataclass
 
-from app.application.dto.insights import PlatformInsightDTO, ReplyRateDTO
+from app.application.dto.insights import (
+    PlatformInsightDTO,
+    PlatformInsightsDTO,
+    ReplyRateDTO,
+)
 from app.config.settings import envs
 from app.domain.repositories.platform_insight_repository import (
     PlatformCounts,
@@ -95,5 +101,11 @@ class PlatformInsightsUseCase:
         self.repo = repo
         self.floors = floors or InsightFloors.from_settings()
 
-    async def execute(self, user_id: int) -> list[PlatformInsightDTO]:
-        return platform_insights(await self.repo.counts(user_id), self.floors)
+    async def execute(self, user_id: int) -> PlatformInsightsDTO:
+        return PlatformInsightsDTO(
+            min_applications=self.floors.applications,
+            min_users=self.floors.users,
+            items=platform_insights(
+                await self.repo.counts(user_id), self.floors
+            ),
+        )

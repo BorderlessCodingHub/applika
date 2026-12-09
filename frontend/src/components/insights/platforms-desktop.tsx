@@ -13,18 +13,37 @@ import { wholePercent, type PlatformSort } from "@/lib/platform-insights";
 import { cn } from "@/lib/utils";
 import type { PlatformInsight } from "@/services/types/statistics";
 
+/** The floors everyone's rate needs, as the API applies them. */
+export interface InsightFloors {
+  applications: number;
+  users: number;
+}
+
 export interface PlatformsViewProps {
   /** Already in `sort` order; `null` while loading. */
   rows: readonly PlatformInsight[] | null;
+  /** `null` until the API answered: the definition names its floors. */
+  floors: InsightFloors | null;
   error: { message: string; onRetry: () => void; retrying?: boolean } | null;
   sort: PlatformSort;
   onSortChange: (sort: PlatformSort) => void;
   beta: boolean;
 }
 
-/** What a reply is and when everyone's rate shows (R-035), under the list. */
-export function ReplyDefinition({ className }: { className?: string }) {
+/**
+ * What a reply is and when everyone's rate shows (R-035), under the list:
+ * the floors are the API's (`min_applications`, `min_users`), never
+ * numbers of the web's own.
+ */
+export function ReplyDefinition({
+  floors,
+  className,
+}: {
+  floors: InsightFloors | null;
+  className?: string;
+}) {
   const t = useTranslations("platformInsights");
+  if (!floors) return null;
   return (
     <div
       data-slot="reply-definition"
@@ -38,7 +57,10 @@ export function ReplyDefinition({ className }: { className?: string }) {
         className="mt-px size-[18px] shrink-0 text-muted-foreground"
       />
       <p className="text-[13px] leading-[1.45] text-foreground">
-        {t("replyDefinition")}
+        {t("replyDefinition", {
+          apps: floors.applications,
+          people: floors.users,
+        })}
       </p>
     </div>
   );
@@ -52,6 +74,7 @@ export function ReplyDefinition({ className }: { className?: string }) {
  */
 export function PlatformsDesktopView({
   rows,
+  floors,
   error,
   sort,
   onSortChange,
@@ -212,7 +235,10 @@ export function PlatformsDesktopView({
                         people: row.everyone.users ?? 0,
                       })
                     ) : (
-                      <span aria-label={t("notEnough")}>—</span>
+                      <>
+                        <span aria-hidden="true">—</span>
+                        <span className="sr-only">{t("notEnough")}</span>
+                      </>
                     )}
                   </td>
                   <td className="px-3 py-3.5">
@@ -248,7 +274,7 @@ export function PlatformsDesktopView({
         </div>
       )}
 
-      <ReplyDefinition />
+      <ReplyDefinition floors={floors} />
     </div>
   );
 }

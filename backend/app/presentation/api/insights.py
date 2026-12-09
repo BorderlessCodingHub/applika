@@ -15,7 +15,7 @@ from app.presentation.dependencies import (
 )
 from app.presentation.gated_slash import add_slash_twins
 from app.presentation.schemas import DetailSchema
-from app.presentation.schemas.insights import PlatformInsightOut
+from app.presentation.schemas.insights import PlatformInsightsOut
 
 router = APIRouter(
     prefix='/insights',
@@ -25,20 +25,19 @@ router = APIRouter(
 )
 
 
-@router.get('/platforms', response_model=list[PlatformInsightOut])
+@router.get('/platforms', response_model=PlatformInsightsOut)
 async def list_platform_insights(
     c_user: CurrentUserDp, repo: PlatformInsightRepositoryDp
 ):
-    """Each platform's reply rate for everyone (only from 20 applications
-    by 5 different users; else ``null``, no number) and for the user (every
+    """Each platform's reply rate for everyone (only from
+    ``min_applications`` applications by ``min_users`` different users, 20
+    and 5 by default; else ``null``, no number) and for the user (every
     cycle, no floor; ``null`` when they never applied there). A reply is
     any interview, offer or denial, except a denial marked ghosted; drafts
-    never count. Public platforms and the user's private ones, best for
-    everyone first."""
-    items = await PlatformInsightsUseCase(repo).execute(c_user.id)
-    return [
-        PlatformInsightOut.model_validate(item.model_dump()) for item in items
-    ]
+    never count. Every public platform and the user's private ones,
+    whether anyone applied there or not, best for everyone first."""
+    insights = await PlatformInsightsUseCase(repo).execute(c_user.id)
+    return PlatformInsightsOut.model_validate(insights.model_dump())
 
 
 # ADR-0018: the slash forms hit the gate too, never Starlette's 307.
