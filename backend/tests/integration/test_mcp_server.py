@@ -108,9 +108,7 @@ from tests.integration.mcp_client import (
     rpc,
     tool_names,
 )
-from tests.integration.test_stage_reports_api import (
-    _until_one_waits_on_a_lock,
-)
+from tests.integration.test_stage_reports_api import _waiting_on_a_lock
 from tests.integration.test_tailored_cv_api import base_cv_payload
 from tests.sessions_seed import live_access_token, open_mcp_token, open_session
 
@@ -2218,9 +2216,9 @@ async def test_a_pending_report_dropped_as_stale_is_named_pending_again(
                 },
             )
         )
-        await _until_one_waits_on_a_lock(async_engine)
-        await editing.commit()
-        answer = await asyncio.wait_for(adding, timeout=10)
+        async with _waiting_on_a_lock(async_engine, adding):
+            await editing.commit()
+            answer = await asyncio.wait_for(adding, timeout=10)
 
     body = _ok_nudged(answer)
     _validates_output('add_timeline_event', answer)
