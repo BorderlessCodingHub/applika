@@ -6,6 +6,8 @@ Postgres.
 """
 
 import asyncio
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from datetime import UTC, date, datetime
 
 import pytest
@@ -680,6 +682,33 @@ async def _until_one_waits_on_a_lock(async_engine) -> None:
     raise AssertionError('no session ever waited on a lock')
 
 
+@asynccontextmanager
+async def _waiting_on_a_lock(
+    async_engine, task: asyncio.Task
+) -> AsyncIterator[None]:
+    """Enter once a session of this database waits on a lock while ``task``
+    still runs. ``task`` ending first fails the test with what it ended
+    with (a refusal that came before any lock), never with "no session
+    ever waited". However the block ends, ``task`` is done when it is
+    left: cancelled and awaited if it still runs, so it never outlives the
+    test."""
+    poller = asyncio.create_task(_until_one_waits_on_a_lock(async_engine))
+    try:
+        done, _ = await asyncio.wait(
+            {task, poller}, return_when=asyncio.FIRST_COMPLETED
+        )
+        if task in done:
+            raise AssertionError(
+                f'it ended before it waited on a lock: {task.result()!r}'
+            )
+        poller.result()
+        yield
+    finally:
+        for running in (poller, task):
+            running.cancel()
+        await asyncio.gather(poller, task, return_exceptions=True)
+
+
 async def test_an_edit_and_a_first_report_on_one_stage_queue_on_the_event(
     db_session: AsyncSession, async_engine, interview_reports_beta
 ):
@@ -725,11 +754,11 @@ async def test_an_edit_and_a_first_report_on_one_stage_queue_on_the_event(
                 ReportInputDTO.model_validate(INTERVIEW_REPORT),
             )
         )
-        await _until_one_waits_on_a_lock(async_engine)
-        edit_reports = StageReportRepository(editing)
-        await edit_reports.save(10, ts.USER_ID, skip)
-        await edit_reports.commit()
-        shared = await asyncio.wait_for(put, timeout=10)
+        async with _waiting_on_a_lock(async_engine, put):
+            edit_reports = StageReportRepository(editing)
+            await edit_reports.save(10, ts.USER_ID, skip)
+            await edit_reports.commit()
+            shared = await asyncio.wait_for(put, timeout=10)
     rows = await _reports(db_session)
     assert len(rows) == 1
     # The report came second: it replaced the edit's skip in place.
@@ -804,10 +833,10 @@ async def test_an_edit_and_a_replacing_answer_on_one_stage_queue_on_the_event(
                 ReportInputDTO.model_validate(INTERVIEW_REPORT),
             )
         )
-        await _until_one_waits_on_a_lock(async_engine)
-        await edit_reports.save(10, ts.USER_ID, edited)
-        await edit_reports.commit()
-        shared = await asyncio.wait_for(put, timeout=10)
+        async with _waiting_on_a_lock(async_engine, put):
+            await edit_reports.save(10, ts.USER_ID, edited)
+            await edit_reports.commit()
+            shared = await asyncio.wait_for(put, timeout=10)
     rows = await _reports(db_session)
     assert len(rows) == 1
     assert (rows[0].public_id, rows[0].skipped) == ('s' * 22, False)
@@ -1045,9 +1074,9 @@ async def test_an_edit_waits_for_a_first_answer_and_drops_it_as_stale(
                 ReportRequestDTO(enabled=True),
             )
         )
-        await _until_one_waits_on_a_lock(async_engine)
-        await answer.commit()
-        edited = await asyncio.wait_for(edit, timeout=10)
+        async with _waiting_on_a_lock(async_engine, edit):
+            await answer.commit()
+            edited = await asyncio.wait_for(edit, timeout=10)
     assert edited.event_type is EventType.DENIED
     assert (edited.report_status, edited.report) == (ReportStatus.PENDING, None)
     assert await _reports(db_session) == []
@@ -1103,9 +1132,9 @@ async def test_an_edit_waits_for_an_answer_and_keeps_the_stage_it_chose(
                 ),
             )
         )
-        await _until_one_waits_on_a_lock(async_engine)
-        await answer.commit()
-        edited = await asyncio.wait_for(edit, timeout=10)
+        async with _waiting_on_a_lock(async_engine, edit):
+            await answer.commit()
+            edited = await asyncio.wait_for(edit, timeout=10)
     assert edited.report is not None
     assert (edited.report.stage_type, edited.report.notes) == (
         'final',
@@ -1196,9 +1225,9 @@ async def test_an_answer_to_a_stage_an_edit_retyped_meanwhile_is_dropped(
             commit=False,
         )
         answer = asyncio.create_task(write(writing))
-        await _until_one_waits_on_a_lock(async_engine)
-        await editing.commit()
-        await asyncio.wait_for(answer, timeout=10)
+        async with _waiting_on_a_lock(async_engine, answer):
+            await editing.commit()
+            await asyncio.wait_for(answer, timeout=10)
     assert await _reports(db_session) == []
     stored = await _event(db_session, 10)
     assert stored is not None
@@ -1262,9 +1291,9 @@ async def test_the_route_answers_404_for_an_event_deleted_while_it_waited(
         answer = asyncio.create_task(
             async_client.put(_report_url(10), json=INTERVIEW_REPORT)
         )
-        await _until_one_waits_on_a_lock(async_engine)
-        await deleting.commit()
-        response = await asyncio.wait_for(answer, timeout=10)
+        async with _waiting_on_a_lock(async_engine, answer):
+            await deleting.commit()
+            response = await asyncio.wait_for(answer, timeout=10)
     assert response.status_code == 404
     assert response.json()['code'] == 'EVT-1001'
     assert await _reports(db_session) == []
