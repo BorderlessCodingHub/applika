@@ -201,18 +201,14 @@ class TimelineReports:
         if self._pending is None:
             return
         event, content = self._pending
-        self.reports[event.id] = await self.answerer.write(
-            event, content, self.reports.get(event.id)
-        )
+        self.reports[event.id] = await self.answerer.write(event, content)
 
     async def write_own(
         self, event: TimelineEventModel, content: ReportContent | None
     ) -> None:
         if content is None:
             return
-        self.reports[event.id] = await self.answerer.write(
-            event, content, self.reports.get(event.id)
-        )
+        self.reports[event.id] = await self.answerer.write(event, content)
 
     async def drop_stale(self, event: TimelineEventModel) -> None:
         """Delete ``event``'s report when an edit changed its kind and sent
