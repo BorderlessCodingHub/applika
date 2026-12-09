@@ -709,6 +709,85 @@ async def _waiting_on_a_lock(
         await asyncio.gather(poller, task, return_exceptions=True)
 
 
+async def test_a_save_writes_the_callers_pending_rows_under_the_events_lock(
+    db_session: AsyncSession, async_engine, interview_reports_beta
+):
+    """``save`` locks the event before it writes what the caller left
+    unflushed on another row (here an earlier stage's ``occurred``). An
+    edit that holds the event's lock and then writes that other row goes
+    through, and the save follows it. Writing the pending row first would
+    hold it while waiting on the event: the two would deadlock (40P01, a
+    500)."""
+    await _seed(
+        db_session,
+        ts.event(10, occurred=True, event_date=date(2025, 12, 5)),
+        ts.event(11, occurred=False, event_date=date(2025, 12, 2)),
+    )
+    maker = async_sessionmaker(
+        bind=async_engine, expire_on_commit=False, autoflush=False
+    )
+    async with maker() as editing, maker() as writing:
+        earlier = await writing.get(TimelineEventModel, 11)
+        assert earlier is not None
+        earlier.occurred = True
+        held = await TimelineEventRepository(editing).get_by_id_and_user_id(
+            10, ts.APP_ID, ts.USER_ID, lock=True
+        )
+        assert held is not None
+        repo = StageReportRepository(writing)
+        saving = asyncio.create_task(
+            repo.save(
+                10, ts.USER_ID, await _interview(writing, 'final', 'Mine.')
+            )
+        )
+        async with _waiting_on_a_lock(async_engine, saving):
+            await editing.execute(
+                update(TimelineEventModel)
+                .where(TimelineEventModel.id == 11)
+                .values(observation='From the edit.')
+            )
+            await editing.commit()
+            saved = await asyncio.wait_for(saving, timeout=10)
+        assert saved is not None
+        await repo.commit()
+    stored = await _event(db_session, 11)
+    assert stored is not None
+    assert (stored.occurred, stored.observation) == (True, 'From the edit.')
+    rows = await _reports(db_session)
+    assert [(row.timeline_event_id, row.notes) for row in rows] == [
+        (10, 'Mine.')
+    ]
+
+
+async def test_a_pending_change_to_an_event_deleted_meanwhile_is_not_found(
+    db_session: AsyncSession, async_engine, interview_reports_beta
+):
+    """The caller changed the event on its session, not yet flushed, and
+    another session deleted the event and committed: the save is 404
+    EVT-1001 before it writes anything, never a write that finds no row
+    (``StaleDataError``, a 500)."""
+    await _seed(db_session, ts.event(10, occurred=True))
+    maker = async_sessionmaker(
+        bind=async_engine, expire_on_commit=False, autoflush=False
+    )
+    async with maker() as session:
+        event = await session.get(TimelineEventModel, 10)
+        assert event is not None
+        event.observation = 'Changed before the report.'
+        await db_session.execute(
+            delete(TimelineEventModel).where(TimelineEventModel.id == 10)
+        )
+        await db_session.commit()
+        repo = StageReportRepository(session)
+        with pytest.raises(ResourceNotFound) as caught:
+            await repo.save(
+                10, ts.USER_ID, await _interview(session, 'final', 'Mine.')
+            )
+        await repo.rollback()
+    assert caught.value.code == ErrorCode.EVT_EVENT_NOT_FOUND
+    assert await _reports(db_session) == []
+
+
 async def test_an_edit_and_a_first_report_on_one_stage_queue_on_the_event(
     db_session: AsyncSession, async_engine, interview_reports_beta
 ):
