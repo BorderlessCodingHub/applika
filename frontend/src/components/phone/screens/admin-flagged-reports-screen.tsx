@@ -132,9 +132,8 @@ export function AdminFlaggedReportsScreenView({
                         <button
                           type="button"
                           data-action="restore-report"
-                          aria-disabled={
-                            pending === report.public_id || undefined
-                          }
+                          // One ruling at a time: every row waits for it.
+                          aria-disabled={pending !== null || undefined}
                           onClick={() => {
                             if (!pending) onRestore(report);
                           }}
@@ -145,9 +144,7 @@ export function AdminFlaggedReportsScreenView({
                         <button
                           type="button"
                           data-action="remove-report"
-                          aria-disabled={
-                            pending === report.public_id || undefined
-                          }
+                          aria-disabled={pending !== null || undefined}
                           onClick={() => {
                             if (!pending) onAskRemove(report);
                           }}

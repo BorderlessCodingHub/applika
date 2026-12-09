@@ -1,6 +1,7 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useRef, useState, type RefObject } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 
@@ -15,6 +16,7 @@ import { chipClass } from "@/components/stage-report/report-ui";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
+  COMPANY_QUERY_KEY,
   COMPANY_REPORTS_PAGE,
   useCompanyReports,
 } from "@/hooks/use-company-reports";
@@ -29,17 +31,27 @@ import {
 import { cn } from "@/lib/utils";
 import type {
   CompanyProfile,
+  CompanyReportsPage,
   PublishedReport,
 } from "@/services/interfaces/i-company-service";
 
 type Layout = "phone" | "desktop";
+type Summary = Extract<CompanyProfile, { enough_reports: true }>["summary"];
+type ReportsQuery = ReturnType<typeof useCompanyReports>;
 
 /**
  * Below the floor (no board: the V2 empty-state pattern, the owner walks
- * it): the section says "Not enough reports yet" and why, and shows no
- * count, no summary and no report (R-016), for the authors too.
+ * it): the section says "Not enough reports yet" and why, the floor the
+ * API applies (`min_authors`) in its words, and shows no count, no summary
+ * and no report (R-016), for the authors too.
  */
-export function NotEnoughReports({ layout }: { layout: Layout }) {
+export function NotEnoughReports({
+  layout,
+  minAuthors,
+}: {
+  layout: Layout;
+  minAuthors: number;
+}) {
   const t = useTranslations("companyPage");
   return (
     <div
@@ -51,7 +63,7 @@ export function NotEnoughReports({ layout }: { layout: Layout }) {
     >
       <p className="text-base font-semibold">{t("notEnoughReports")}</p>
       <p className="max-w-[46ch] text-[13px] leading-[1.45] text-muted-foreground">
-        {t("notEnoughHint")}
+        {t("notEnoughHint", { count: minAuthors })}
       </p>
     </div>
   );
@@ -62,7 +74,9 @@ export function NotEnoughReports({ layout }: { layout: Layout }) {
  * R-015..R-018): the heading, then below the floor `NotEnoughReports`;
  * above it the summary, the stage and Outcomes filter, the reports newest
  * first four at a time, "No reports for this stage yet." for an empty one,
- * and the flag sheet.
+ * and the flag sheet. The floor is the profile's, or the list's when it
+ * says the company fell below it since (a flag hid a report): then the
+ * count, the summary and the cards all leave at once (R-016, R-019).
  */
 export function CompanyReports({
   companyId,
@@ -75,72 +89,99 @@ export function CompanyReports({
 }) {
   const t = useTranslations("companyPage");
   const headingId = useId();
+  const headingRef = useRef<HTMLHeadingElement>(null);
   const desktop = layout === "desktop";
+  const queryClient = useQueryClient();
+  const [stage, setStage] = useState<string | null>(null);
+  const reports = useCompanyReports(
+    profile.enough_reports ? companyId : null,
+    stage,
+  );
+  const listBelow = reports.data?.pages[0]?.enough_reports === false;
+  const above = profile.enough_reports && !listBelow ? profile : null;
+
+  const pickStage = (next: string | null) => {
+    setStage(next);
+    // The list of another stage is read anew: the count and the summary too.
+    void queryClient.invalidateQueries({
+      queryKey: COMPANY_QUERY_KEY.profile(companyId),
+    });
+  };
 
   return (
     <section
       aria-labelledby={headingId}
       data-slot="company-reports"
-      data-enough={profile.enough_reports}
+      data-enough={above !== null}
       className="flex flex-col gap-3.5"
     >
       <div>
         <h2
           id={headingId}
+          ref={headingRef}
+          tabIndex={-1}
           className={cn(
-            "font-bold tracking-[-0.01em]",
+            "font-bold tracking-[-0.01em] outline-none",
             desktop ? "text-[22px]" : "text-xl",
           )}
         >
           {t("reports")}
         </h2>
-        {profile.enough_reports ? (
+        {above ? (
           <p className="mt-0.5 text-[13px] leading-[1.45] text-muted-foreground">
-            {t("reportsSub", { count: profile.report_count })}
+            {t("reportsSub", { count: above.report_count })}
           </p>
         ) : null}
       </div>
-      {profile.enough_reports ? (
-        <AboveFloor companyId={companyId} profile={profile} layout={layout} />
+      {above ? (
+        <AboveFloor
+          companyId={companyId}
+          summary={above.summary}
+          layout={layout}
+          stage={stage}
+          onStageChange={pickStage}
+          reports={reports}
+          headingRef={headingRef}
+        />
       ) : (
-        <NotEnoughReports layout={layout} />
+        <NotEnoughReports layout={layout} minAuthors={profile.min_authors} />
       )}
     </section>
   );
 }
 
 function AboveFloor({
-  companyId,
-  profile,
+  summary,
   layout,
+  ...list
 }: {
   companyId: string;
-  profile: Extract<CompanyProfile, { enough_reports: true }>;
+  summary: Summary;
   layout: Layout;
+  stage: string | null;
+  onStageChange: (stage: string | null) => void;
+  reports: ReportsQuery;
+  headingRef: RefObject<HTMLHeadingElement | null>;
 }) {
   const desktop = layout === "desktop";
-  const summary = <ReportSummary summary={profile.summary} />;
-  const list = (
-    <ReportList
-      companyId={companyId}
-      layout={layout}
-      summary={profile.summary.stages}
-    />
+  const shown = <ReportSummary summary={summary} />;
+  const reportList = (
+    <ReportList {...list} layout={layout} summary={summary.stages} />
   );
 
   return desktop ? (
     <div className="flex flex-wrap items-start gap-6">
       <div className="flex min-w-0 flex-[1_1_300px] flex-col gap-4">
-        {summary}
+        {shown}
       </div>
       <div className="flex min-w-0 flex-[999_1_460px] flex-col gap-3.5">
-        {list}
+        {reportList}
       </div>
     </div>
   ) : (
     <>
-      {summary}
-      {list}
+      {shown}
+      {reportList}
     </>
   );
 }
@@ -149,21 +190,24 @@ function ReportList({
   companyId,
   layout,
   summary,
+  stage,
+  onStageChange,
+  reports,
+  headingRef,
 }: {
   companyId: string;
   layout: Layout;
-  summary: Extract<
-    CompanyProfile,
-    { enough_reports: true }
-  >["summary"]["stages"];
+  summary: Summary["stages"];
+  stage: string | null;
+  onStageChange: (stage: string | null) => void;
+  reports: ReportsQuery;
+  headingRef: RefObject<HTMLHeadingElement | null>;
 }) {
   const t = useTranslations("companyPage");
   const locale = useLocale();
   const desktop = layout === "desktop";
-  const [stage, setStage] = useState<string | null>(null);
   const [flagging, setFlagging] = useState<PublishedReport | null>(null);
   const stages = useReportStageTypes();
-  const reports = useCompanyReports(companyId, stage);
   const stageOf = useReportStage();
   const monthOf = useMonthWords();
 
@@ -175,8 +219,9 @@ function ReportList({
         ? t("outcomes")
         : localName(filter, locale);
 
-  const items = reports.data?.pages.flatMap((page) => page.items) ?? [];
-  const last = reports.data?.pages.at(-1);
+  const pages: CompanyReportsPage[] = reports.data?.pages ?? [];
+  const items = pages.flatMap((page) => page.items);
+  const last = pages.at(-1);
   const total = last && last.enough_reports ? last.total : items.length;
   const more = Math.min(
     COMPANY_REPORTS_PAGE,
@@ -204,7 +249,7 @@ function ReportList({
               type="button"
               data-filter={filter.key ?? "all"}
               aria-pressed={on}
-              onClick={() => setStage(filter.key)}
+              onClick={() => onStageChange(filter.key)}
               className={chipClass(on, "justify-center max-md:min-w-11")}
             >
               {label(filter)}
@@ -290,6 +335,7 @@ function ReportList({
         stage={flagging ? stageOf(flagging) : ""}
         month={flagging ? monthOf(flagging.month) : ""}
         onClose={() => setFlagging(null)}
+        fallbackFocus={headingRef}
       />
     </>
   );

@@ -43,7 +43,10 @@ function CompanyView() {
   const beta = useHasFeature("interview_reports").stage === "beta";
   const isPhone = useIsPhone();
 
-  if (!companyId || apiStatus(profile.error) === 404) {
+  // 404: private or unknown; 422: not an id at all (`?id=abc`). Either is
+  // an address that leads nowhere, not a load to try again.
+  const status = apiStatus(profile.error);
+  if (!companyId || status === 404 || status === 422) {
     return <NotFoundMessage variant="shell" />;
   }
   if (profile.isError) {

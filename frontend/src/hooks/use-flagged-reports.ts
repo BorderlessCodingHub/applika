@@ -16,6 +16,9 @@ export function useFlaggedReports(status: FlaggedReportsStatus) {
   return useQuery({
     queryKey: [...FLAGGED_REPORTS_QUERY_KEY, status],
     queryFn: () => services.admin.getFlaggedReports(status),
+    // Users flag at any time: every open of the queue, and every filter,
+    // reads it again.
+    staleTime: 0,
   });
 }
 

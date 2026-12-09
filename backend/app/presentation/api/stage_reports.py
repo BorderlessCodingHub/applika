@@ -111,12 +111,15 @@ async def get_company_profile(
     company_id: SnowflakeID, report_repo: StageReportRepositoryDp
 ):
     """The company's name and its reports' summary. Below the floor (the
-    visible reports of fewer than 3 different users) only
-    ``enough_reports: false``: no count, no summary, for every caller."""
+    visible reports of fewer than ``min_authors`` different users, 3 by
+    default) only ``enough_reports: false``: no count, no summary, for
+    every caller. ``min_authors`` is the floor, sent in both shapes."""
     profile = await GetCompanyProfileUseCase(report_repo).execute(company_id)
     if profile.summary is None or profile.report_count is None:
         return CompanyProfileBelowFloor.model_validate(
-            profile.model_dump(include={'id', 'name', 'url', 'enough_reports'})
+            profile.model_dump(
+                include={'id', 'name', 'url', 'enough_reports', 'min_authors'}
+            )
         )
     return CompanyProfileOut.model_validate(profile.model_dump())
 

@@ -14,15 +14,17 @@ import type { MyFeature } from "@/services/types/features";
 
 import { CompanyViewPage } from "./company-view-page";
 
-const { getProfile, listReports, flagReport, getMine, stageTypes } = vi.hoisted(
-  () => ({
+const { getProfile, listReports, flagReport, getMine, stageTypes, toast } =
+  vi.hoisted(() => ({
     getProfile: vi.fn(),
     listReports: vi.fn(),
     flagReport: vi.fn(),
     getMine: vi.fn(),
     stageTypes: vi.fn(),
-  }),
-);
+    toast: { success: vi.fn(), error: vi.fn() },
+  }));
+
+vi.mock("sonner", () => ({ toast }));
 
 vi.mock("next/navigation", async () => {
   const mod = await import("@/test/navigation");
@@ -50,6 +52,7 @@ const BELOW: CompanyProfile = {
   name: "Northwind Labs",
   url: "https://www.northwind.example/careers",
   enough_reports: false,
+  min_authors: 3,
 };
 
 const ABOVE: CompanyProfile = {
@@ -57,6 +60,7 @@ const ABOVE: CompanyProfile = {
   name: "Northwind Labs",
   url: "https://www.northwind.example/careers",
   enough_reports: true,
+  min_authors: 3,
   report_count: 6,
   summary: {
     stages: [
@@ -152,6 +156,30 @@ function notFound() {
   });
 }
 
+function notAnId() {
+  return new AxiosError("Unprocessable", "422", undefined, undefined, {
+    status: 422,
+    statusText: "Unprocessable Entity",
+    headers: {},
+    config: { headers: new AxiosHeaders() },
+    data: { detail: [], code: "GEN-1003" },
+  });
+}
+
+const BELOW_PAGE: CompanyReportsPage = { enough_reports: false, items: [] };
+
+async function reportsSection() {
+  const section = await screen.findByRole("region", {
+    name: "Interview reports",
+  });
+  await waitFor(() =>
+    expect(
+      section.querySelectorAll('[data-slot="company-report"]').length,
+    ).toBeGreaterThan(0),
+  );
+  return section;
+}
+
 /** Six reports in all: four, then two. A stage filter answers its own. */
 function serveReports() {
   listReports.mockImplementation(
@@ -205,6 +233,8 @@ beforeEach(async () => {
   getProfile.mockReset();
   listReports.mockReset();
   flagReport.mockReset();
+  toast.success.mockReset();
+  toast.error.mockReset();
   getMine.mockResolvedValue(REPORTS);
   stageTypes.mockResolvedValue(STAGES);
   const { setLocation } = await import("@/test/navigation");
@@ -229,6 +259,10 @@ describe("the company page below the floor", () => {
       within(phone).getByRole("heading", { level: 1, name: "Northwind Labs" }),
     ).toBeInTheDocument();
     expect(within(phone).getByText("Not enough reports yet")).toBeVisible();
+    // The floor the API applies, in its words: not a number of the web's.
+    expect(phone).toHaveTextContent(
+      "Reports show once 3 different candidates have shared one here",
+    );
     expect(phone).not.toHaveTextContent(/reports? from candidates/);
     expect(phone.querySelector('[data-slot="company-stages"]')).toBeNull();
     expect(listReports).not.toHaveBeenCalled();
@@ -260,7 +294,7 @@ describe("the company page below the floor", () => {
   });
 
   it("reads in Portuguese", async () => {
-    getProfile.mockResolvedValue(BELOW);
+    getProfile.mockResolvedValue({ ...BELOW, min_authors: 4 });
     await renderPhoneScreen("/companies/view", <CompanyViewPage />, {
       features: REPORTS,
       locale: "pt-BR",
@@ -270,6 +304,10 @@ describe("the company page below the floor", () => {
     ).toBeVisible();
     expect(
       screen.getByRole("heading", { level: 2, name: "Relatos de entrevista" }),
+    ).toBeInTheDocument();
+    // Another floor from the API, another number in the sentence.
+    expect(
+      screen.getByText(/quando 4 candidatos diferentes compartilharem um aqui/),
     ).toBeInTheDocument();
   });
 });
@@ -292,7 +330,9 @@ describe("the company page above the floor", () => {
         name: "Technical: 3.8 of 5 from 3 reports",
       }),
     ).toBeInTheDocument();
-    expect(within(section).getByLabelText("System design: 4 reports"));
+    expect(
+      within(section).getByLabelText("System design: 4 reports"),
+    ).toBeInTheDocument();
     expect(
       section.querySelector('[data-slot="company-ended"]'),
     ).toHaveTextContent(
@@ -431,8 +471,84 @@ describe("the company page above the floor", () => {
     await waitFor(() =>
       expect(section.querySelector('[data-report="pub-1"]')).toBeNull(),
     );
-    // The count keeps it (the floor never loses it).
+    // The count keeps it (the floor never loses it): the profile read
+    // again after the flag still says 6.
+    await waitFor(() => expect(getProfile).toHaveBeenCalledTimes(2));
     expect(section).toHaveTextContent("6 reports from candidates");
+    expect(toast.success).toHaveBeenCalledTimes(1);
+    // Its card is gone, ⋯ with it: focus goes to the section's heading.
+    await waitFor(() =>
+      expect(
+        within(section).getByRole("heading", {
+          level: 2,
+          name: "Interview reports",
+        }),
+      ).toHaveFocus(),
+    );
+  });
+
+  it("drops the count, the summary and the cards at once when a flag puts the company below the floor", async () => {
+    // A, B and C one report each; the third flag hides C's (R-019): two
+    // authors left. The list says so before the profile is read again.
+    getProfile.mockResolvedValue(ABOVE);
+    serveReports();
+    flagReport.mockResolvedValue(undefined);
+    const user = userEvent.setup();
+    await renderPhoneScreen("/companies/view", <CompanyViewPage />, {
+      features: REPORTS,
+    });
+    const section = await reportsSection();
+    expect(section).toHaveTextContent("6 reports from candidates");
+
+    listReports.mockResolvedValue(BELOW_PAGE);
+    await user.click(
+      within(
+        section.querySelector<HTMLElement>('[data-report="pub-1"]')!,
+      ).getByRole("button", { name: "Report options" }),
+    );
+    const sheet = await screen.findByRole("dialog", {
+      name: "Flag this report",
+    });
+    await user.click(within(sheet).getByLabelText("Offensive or abusive"));
+    await user.click(within(sheet).getByRole("button", { name: "Send flag" }));
+
+    expect(
+      await within(section).findByText("Not enough reports yet"),
+    ).toBeVisible();
+    expect(section).not.toHaveTextContent(/reports? from candidates/);
+    expect(section.querySelector('[data-slot="company-stages"]')).toBeNull();
+    expect(section.querySelector('[data-slot="company-filters"]')).toBeNull();
+    expect(
+      section.querySelectorAll('[data-slot="company-report"]'),
+    ).toHaveLength(0);
+    expect(
+      within(section).queryByText("No reports for this stage yet."),
+    ).not.toBeInTheDocument();
+    expect(section).toHaveAttribute("data-enough", "false");
+    // The profile is read again too.
+    await waitFor(() => expect(getProfile).toHaveBeenCalledTimes(2));
+  });
+
+  it("says Not enough reports yet when a stage's list finds the company below the floor", async () => {
+    getProfile.mockResolvedValue(ABOVE);
+    serveReports();
+    const user = userEvent.setup();
+    await renderPhoneScreen("/companies/view", <CompanyViewPage />, {
+      features: REPORTS,
+    });
+    const section = await reportsSection();
+    // Meanwhile a report was removed elsewhere: two authors left.
+    listReports.mockResolvedValue(BELOW_PAGE);
+    getProfile.mockResolvedValue(BELOW);
+    await user.click(within(section).getByRole("button", { name: "Outcomes" }));
+
+    expect(
+      await within(section).findByText("Not enough reports yet"),
+    ).toBeVisible();
+    expect(section).not.toHaveTextContent(/reports? from candidates/);
+    expect(section.querySelector('[data-slot="company-stages"]')).toBeNull();
+    // A filter change reads the profile again.
+    expect(getProfile).toHaveBeenCalledTimes(2);
   });
 
   it("says a refused flag once, inside the dialog, at md and up", async () => {
@@ -468,12 +584,140 @@ describe("the company page above the floor", () => {
     const dialog = await screen.findByRole("dialog", {
       name: "Flag this report",
     });
+    const listed = listReports.mock.calls.length;
     await user.click(within(dialog).getByLabelText("False or spam"));
     await user.click(within(dialog).getByRole("button", { name: "Send flag" }));
     expect(await within(dialog).findByRole("alert")).toHaveTextContent(
       "Report not found",
     );
     expect(flagReport).toHaveBeenCalledWith("pub-1", { reason: "false" });
+    // Said once: one alert on the page, no toast.
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(toast.error).not.toHaveBeenCalled();
+    // Nobody can see it any more: the list and the profile are read again,
+    // so the card that is gone leaves.
+    await waitFor(() =>
+      expect(listReports.mock.calls.length).toBeGreaterThan(listed),
+    );
+    await waitFor(() => expect(getProfile).toHaveBeenCalledTimes(2));
+  });
+
+  it("says its own words when the flag fails with no words of the API's", async () => {
+    getProfile.mockResolvedValue(ABOVE);
+    serveReports();
+    flagReport.mockRejectedValue(new Error("Network Error"));
+    const user = userEvent.setup();
+    await renderPhoneScreen("/companies/view", <CompanyViewPage />, {
+      features: REPORTS,
+    });
+    const section = await reportsSection();
+    await user.click(
+      within(
+        section.querySelector<HTMLElement>('[data-report="pub-1"]')!,
+      ).getByRole("button", { name: "Report options" }),
+    );
+    const sheet = await screen.findByRole("dialog", {
+      name: "Flag this report",
+    });
+    await user.click(within(sheet).getByLabelText("Something else"));
+    await user.click(within(sheet).getByRole("button", { name: "Send flag" }));
+    expect(await within(sheet).findByRole("alert")).toHaveTextContent(
+      "Couldn't send the flag. Try again.",
+    );
+  });
+
+  it("reads in Portuguese above the floor: the summary, the chips and Show more", async () => {
+    getProfile.mockResolvedValue(ABOVE);
+    serveReports();
+    await renderPhoneScreen("/companies/view", <CompanyViewPage />, {
+      features: REPORTS,
+      locale: "pt-BR",
+    });
+    const section = await screen.findByRole("region", {
+      name: "Relatos de entrevista",
+    });
+    await waitFor(() =>
+      expect(
+        section.querySelectorAll('[data-slot="company-report"]'),
+      ).toHaveLength(4),
+    );
+    expect(section).toHaveTextContent(
+      "6 relatos de candidatos · nunca mostra quem escreveu",
+    );
+    expect(
+      within(section).getByRole("img", {
+        name: "Técnica: 3,8 de 5 em 3 relatos",
+      }),
+    ).toBeInTheDocument();
+    // A matched suggestion in the reader's language.
+    expect(
+      within(section).getByLabelText("Design de sistemas: 4 relatos"),
+    ).toBeInTheDocument();
+    expect(
+      section.querySelector('[data-slot="company-ended"]'),
+    ).toHaveTextContent(/^Como terminou:/);
+    const filters = within(section).getByRole("group", {
+      name: "Filtrar relatos por etapa",
+    });
+    expect(
+      within(filters)
+        .getAllByRole("button")
+        .map((button) => button.textContent),
+    ).toEqual(["Todos", "Triagem", "Técnica", "Final", "Outro", "Resultados"]);
+    expect(
+      within(section).getByRole("button", { name: "Mostrar mais 2" }),
+    ).toBeInTheDocument();
+    const denied = section.querySelector('[data-report="pub-2"]')!;
+    expect(denied).toHaveTextContent("Recusa");
+    expect(denied).toHaveTextContent("out. de 2026");
+  });
+
+  it("reads the flag sheet in Portuguese", async () => {
+    getProfile.mockResolvedValue(ABOVE);
+    serveReports();
+    const user = userEvent.setup();
+    await renderPhoneScreen("/companies/view", <CompanyViewPage />, {
+      features: REPORTS,
+      locale: "pt-BR",
+    });
+    const section = await screen.findByRole("region", {
+      name: "Relatos de entrevista",
+    });
+    const card = await waitFor(() => {
+      const node = section.querySelector<HTMLElement>('[data-report="pub-1"]');
+      expect(node).not.toBeNull();
+      return node!;
+    });
+    await user.click(
+      within(card).getByRole("button", { name: "Opções do relato" }),
+    );
+    const sheet = await screen.findByRole("dialog", {
+      name: "Sinalizar este relato",
+    });
+    expect(sheet).toHaveAccessibleDescription(
+      "Técnica · nov. de 2026. O autor não fica sabendo quem sinalizou.",
+    );
+    expect(
+      within(sheet)
+        .getAllByRole("radio")
+        .map((radio) => radio.closest("label")?.textContent),
+    ).toEqual([
+      "Cita ou identifica alguém",
+      "Ofensivo ou abusivo",
+      "Falso ou spam",
+      "Não é sobre esta empresa",
+      "Outro motivo",
+    ]);
+    expect(
+      within(sheet).getByRole("textbox", { name: /Detalhes/ }),
+    ).toHaveAttribute("placeholder", "Qualquer coisa que nos ajude a decidir.");
+    expect(
+      within(sheet).getByRole("button", { name: "Enviar sinalização" }),
+    ).toHaveAttribute("aria-disabled", "true");
+    expect(
+      within(sheet).getByRole("button", { name: "Cancelar" }),
+    ).toBeInTheDocument();
   });
 });
 
@@ -496,5 +740,22 @@ describe("the company page's gate and address", () => {
     });
     expect(await screen.findByText("Oops! Page not found")).toBeVisible();
     expect(document.querySelector('[data-slot="phone-company"]')).toBeNull();
+  });
+
+  it("reads an id that is not one (422) like a mistyped address, with no Try again", async () => {
+    const { setLocation } = await import("@/test/navigation");
+    setLocation("/companies/view?id=abc");
+    getProfile.mockRejectedValue(notAnId());
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    await renderPhoneScreen("/companies/view", <CompanyViewPage />, {
+      features: REPORTS,
+      client,
+    });
+    expect(await screen.findByText("Oops! Page not found")).toBeVisible();
+    expect(
+      screen.queryByRole("button", { name: "Try again" }),
+    ).not.toBeInTheDocument();
   });
 });

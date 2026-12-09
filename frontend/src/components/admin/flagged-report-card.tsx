@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 
 import {
   useMonthWords,
+  useReportMeta,
   useReportStage,
 } from "@/components/company/report-card";
 import { useIntlLocale } from "@/i18n/intl-locale";
@@ -37,9 +38,10 @@ const STATE_CLASS: Record<FlaggedState, string> = {
 
 /**
  * One flagged report as an admin reviews it (R-020; no board, V2
- * patterns): its company, stage, difficulty, month, topics and notes, its
- * state, and each flag's reason, details and date, never who wrote or
- * flagged it. `actions` is the row's Restore and Remove.
+ * patterns): its company, stage, the meta line the company page's card
+ * shows (difficulty, and how an offer or a denial came), month, topics and
+ * notes, its state, and each flag's reason, details and date, never who
+ * wrote or flagged it. `actions` is the row's Restore and Remove.
  */
 export function FlaggedReportCard({
   report,
@@ -52,8 +54,8 @@ export function FlaggedReportCard({
 }) {
   const t = useTranslations("admin.flaggedReports");
   const tFlag = useTranslations("flagReport");
-  const tReport = useTranslations("stageReport");
   const stageOf = useReportStage();
+  const metaOf = useReportMeta();
   const monthOf = useMonthWords();
   const intl = useIntlLocale();
   const state = flaggedState(report);
@@ -92,11 +94,11 @@ export function FlaggedReportCard({
           {stageOf(report)}
         </span>
         {report.difficulty ? (
-          <span className="text-[13px] text-muted-foreground">
-            {tReport(`difficultyLevel.${report.difficulty}`)}
-            {" · "}
-            {report.difficulty}
-            {"/5"}
+          <span
+            data-slot="report-meta"
+            className="min-w-0 text-[13px] break-words text-muted-foreground"
+          >
+            {metaOf(report)}
           </span>
         ) : null}
         <span className="flex-1" />

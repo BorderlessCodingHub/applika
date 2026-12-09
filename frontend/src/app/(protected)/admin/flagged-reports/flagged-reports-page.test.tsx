@@ -10,13 +10,13 @@ import { renderInPortuguese } from "@/test/portuguese";
 
 import { FlaggedReportsPage } from "./flagged-reports-page";
 
-const { getFlaggedReports, resolveFlaggedReport, toastSuccess } = vi.hoisted(
-  () => ({
+const { getFlaggedReports, resolveFlaggedReport, toastSuccess, toastError } =
+  vi.hoisted(() => ({
     getFlaggedReports: vi.fn(),
     resolveFlaggedReport: vi.fn(),
     toastSuccess: vi.fn(),
-  }),
-);
+    toastError: vi.fn(),
+  }));
 
 vi.mock("@/services/services", () => ({
   services: {
@@ -29,7 +29,7 @@ vi.mock("@/services/services", () => ({
 }));
 
 vi.mock("sonner", () => ({
-  toast: { success: toastSuccess, error: vi.fn(), info: vi.fn() },
+  toast: { success: toastSuccess, error: toastError, info: vi.fn() },
 }));
 
 function flagged(fields: Partial<FlaggedReport> = {}): FlaggedReport {
@@ -83,6 +83,7 @@ beforeEach(() => {
   getFlaggedReports.mockReset().mockResolvedValue([flagged()]);
   resolveFlaggedReport.mockReset();
   toastSuccess.mockReset();
+  toastError.mockReset();
 });
 
 describe("admin Flagged reports at md and up (R-020)", () => {
@@ -105,6 +106,42 @@ describe("admin Flagged reports at md and up (R-020)", () => {
     expect(flags[0]).toHaveTextContent("Names the recruiter.");
     expect(flags[1]).toHaveTextContent("Offensive or abusive");
     expect(getFlaggedReports).toHaveBeenCalledWith("open");
+  });
+
+  it("shows an offer's or a denial's outcome line as the company page's card does", async () => {
+    getFlaggedReports.mockResolvedValue([
+      flagged({
+        public_id: "d",
+        kind: "denied",
+        stage_type: null,
+        stage_type_name_en: null,
+        stage_type_name_pt_br: null,
+        topics: [],
+        difficulty: 2,
+        how: "email",
+        feedback: "specific",
+      }),
+      flagged({
+        public_id: "o",
+        kind: "offer",
+        stage_type: null,
+        stage_type_name_en: null,
+        stage_type_name_pt_br: null,
+        topics: [],
+        difficulty: 3,
+        how: "call",
+        negotiation: "some",
+      }),
+    ]);
+    renderPage();
+    const [denied, offer] = await screen.findAllByRole("article");
+    expect(denied).toHaveTextContent("Denied");
+    expect(denied.querySelector('[data-slot="report-meta"]')).toHaveTextContent(
+      "Email · specific feedback · 2/5",
+    );
+    expect(offer.querySelector('[data-slot="report-meta"]')).toHaveTextContent(
+      "Call · some room to negotiate · 3/5",
+    );
   });
 
   it("filters Open, Hidden and All", async () => {
@@ -142,8 +179,23 @@ describe("admin Flagged reports at md and up (R-020)", () => {
     const confirm = await screen.findByRole("alertdialog", {
       name: "Remove this report?",
     });
+    // Asked first: nothing is removed until the admin confirms.
+    expect(resolveFlaggedReport).not.toHaveBeenCalledWith("pub-1", "remove");
     await user.click(within(confirm).getByRole("button", { name: "Remove" }));
     expect(resolveFlaggedReport).toHaveBeenLastCalledWith("pub-1", "remove");
+  });
+
+  it("says its own words when a ruling fails with no words of the API's", async () => {
+    const user = userEvent.setup();
+    resolveFlaggedReport.mockRejectedValue(new Error("Network Error"));
+    renderPage();
+    const card = await screen.findByRole("article");
+    await user.click(within(card).getByRole("button", { name: "Restore" }));
+    await waitFor(() =>
+      expect(toastError).toHaveBeenCalledWith(
+        "Couldn't save the review. Try again.",
+      ),
+    );
   });
 
   it("offers no action once a report is restored or removed", async () => {
@@ -202,12 +254,39 @@ describe("admin Flagged reports below md", () => {
     const sheet = await screen.findByRole("alertdialog", {
       name: "Remove this report?",
     });
+    expect(resolveFlaggedReport).not.toHaveBeenCalled();
     await user.click(within(sheet).getByRole("button", { name: "Remove" }));
     expect(resolveFlaggedReport).toHaveBeenCalledWith("pub-1", "remove");
     expect(await within(root).findByRole("alert")).toHaveTextContent(
       "This report's flags are already resolved",
     );
+    // Said once, in place: one alert, no toast.
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
     expect(toastSuccess).not.toHaveBeenCalled();
+    expect(toastError).not.toHaveBeenCalled();
+  });
+
+  it("holds every row while one ruling runs", async () => {
+    mockPhoneViewport();
+    const user = userEvent.setup();
+    getFlaggedReports.mockResolvedValue([
+      flagged({ public_id: "a" }),
+      flagged({ public_id: "b" }),
+    ]);
+    resolveFlaggedReport.mockReturnValue(new Promise(() => {}));
+    renderPage();
+    const [first, second] = await screen.findAllByRole("article");
+    await user.click(within(first).getByRole("button", { name: "Restore" }));
+    for (const card of [first, second]) {
+      for (const name of ["Restore", "Remove"]) {
+        expect(within(card).getByRole("button", { name })).toHaveAttribute(
+          "aria-disabled",
+          "true",
+        );
+      }
+    }
+    await user.click(within(second).getByRole("button", { name: "Restore" }));
+    expect(resolveFlaggedReport).toHaveBeenCalledTimes(1);
   });
 
   it("reads in Portuguese", async () => {
@@ -224,7 +303,9 @@ describe("admin Flagged reports below md", () => {
     expect(card).toHaveTextContent("Oculto");
     expect(card).toHaveTextContent("Cita ou identifica alguém");
     expect(card).toHaveTextContent("2 sinalizações");
-    expect(within(card).getByRole("button", { name: "Restaurar" }));
+    expect(
+      within(card).getByRole("button", { name: "Restaurar" }),
+    ).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: "Abertos" })).toBeChecked();
   });
 });

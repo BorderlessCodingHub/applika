@@ -35,7 +35,7 @@ def _rule(public_id: str, action: str) -> str:
 
 def _keys(value: Any) -> set[str]:
     if isinstance(value, dict):
-        found = set(value)
+        found = {str(key) for key in value}
         for item in value.values():
             found |= _keys(item)
         return found
@@ -162,6 +162,11 @@ async def test_restore_shows_it_again_but_not_to_its_flaggers(
     target, _ = await _seeded(db_session)
     for user_id in (USER_ID, A, C):
         await _flag(async_client, user_id, target)
+    # Three flags hid it for everyone, B too, who never flagged it.
+    async with as_user(B, 'author'):
+        hidden = await async_client.get(f'/companies/{COMPANY_ID}/reports')
+    assert hidden.json()['enough_reports'] is True
+    assert target not in {i['public_id'] for i in hidden.json()['items']}
 
     restored = await admin_client.post(_rule(target, 'restore'))
     assert restored.status_code == 200
@@ -211,6 +216,34 @@ async def test_remove_hides_it_for_good_and_keeps_it_stored(
     assert [(f.resolution, f.resolved_by) for f in flags] == [
         ('remove', ADMIN_ID)
     ]
+
+
+async def test_a_removal_can_put_the_company_back_below_the_floor(
+    async_client: AsyncClient,
+    admin_client: AsyncClient,
+    db_session: AsyncSession,
+    interview_reports_beta,
+):
+    """PRD 0024 edge case: three authors, one report each; removing one
+    leaves two, and the page says "Not enough reports yet" again."""
+    await add_users(db_session, A, B, C)
+    await enrol(db_session, C, INTERVIEW_REPORTS_FEATURE_ID)
+    await author(db_session, USER_ID)
+    target = (await author(db_session, A)).public_ids[0]
+    await author(db_session, B)
+    profile = f'/companies/{COMPANY_ID}/profile'
+    async with as_user(USER_ID, 'testuser'):
+        assert (await async_client.get(profile)).json()['report_count'] == 3
+    await _flag(async_client, C, target)
+    assert (await admin_client.post(_rule(target, 'remove'))).status_code == (
+        200
+    )
+    async with as_user(USER_ID, 'testuser'):
+        after = (await async_client.get(profile)).json()
+        listed = await async_client.get(f'/companies/{COMPANY_ID}/reports')
+    assert after['enough_reports'] is False
+    assert 'report_count' not in after
+    assert listed.json() == {'enough_reports': False, 'items': []}
 
 
 @pytest.mark.parametrize('first', ['restore', 'remove'])

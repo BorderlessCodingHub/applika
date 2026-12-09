@@ -27,6 +27,7 @@ const BELOW: CompanyProfile = {
   name: "Northwind Labs",
   url: "https://northwind.example",
   enough_reports: false,
+  min_authors: 3,
 };
 
 const ABOVE: CompanyProfile = {

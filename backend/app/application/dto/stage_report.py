@@ -103,12 +103,14 @@ class CompanySummaryDTO(BaseModel):
 
 
 class CompanyProfileDTO(BaseModel):
-    """``report_count`` and ``summary`` are ``None`` below the floor."""
+    """``report_count`` and ``summary`` are ``None`` below the floor.
+    ``min_authors``: the floor itself, the rule the page states."""
 
     id: int
     name: str
     url: str
     enough_reports: bool
+    min_authors: int
     report_count: int | None = None
     summary: CompanySummaryDTO | None = None
 

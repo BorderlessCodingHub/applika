@@ -8,6 +8,7 @@ import {
   type InfiniteData,
 } from "@tanstack/react-query";
 
+import { apiStatus } from "@/hooks/use-jobs";
 import { services } from "@/services/services";
 import type {
   CompanyReportsPage,
@@ -78,12 +79,52 @@ export interface FlagReportArgs {
 type ReportPages = InfiniteData<CompanyReportsPage, number>;
 
 /**
+ * `data` without the report `publicId`: its pages lose it and their
+ * `total` one, only when one of them held it (another stage's list, or
+ * one that never showed it, keeps its count).
+ */
+export function withoutReport(
+  data: ReportPages | undefined,
+  publicId: string,
+): ReportPages | undefined {
+  const held = data?.pages.some(
+    (page) =>
+      page.enough_reports &&
+      page.items.some((item) => item.public_id === publicId),
+  );
+  if (!data || !held) return data;
+  return {
+    ...data,
+    pages: data.pages.map((page) =>
+      page.enough_reports
+        ? {
+            ...page,
+            items: page.items.filter((item) => item.public_id !== publicId),
+            total: Math.max(0, page.total - 1),
+          }
+        : page,
+    ),
+  };
+}
+
+/**
  * Flags a report (`POST /stage-reports/{public_id}/flags`, R-018). The
  * flagger stops seeing it at once: it leaves every cached list of the
- * company now, and the lists re-read (the count and the summary keep it).
+ * company that held it now. Then the lists and the profile read again: a
+ * third flag can hide it for everyone and put the company below the floor
+ * (R-019). A report nobody can see any more (404 EVT-1018) re-reads them
+ * too, so the card that is gone leaves.
  */
 export function useFlagReport() {
   const queryClient = useQueryClient();
+  const reread = (companyId: string) => {
+    void queryClient.invalidateQueries({
+      queryKey: COMPANY_QUERY_KEY.reports(companyId),
+    });
+    void queryClient.invalidateQueries({
+      queryKey: COMPANY_QUERY_KEY.profile(companyId),
+    });
+  };
 
   return useMutation<void, unknown, FlagReportArgs>({
     mutationFn: ({ publicId, payload }) =>
@@ -91,25 +132,12 @@ export function useFlagReport() {
     onSuccess: (_answer, { companyId, publicId }) => {
       queryClient.setQueriesData<ReportPages>(
         { queryKey: COMPANY_QUERY_KEY.reports(companyId) },
-        (data) =>
-          data && {
-            ...data,
-            pages: data.pages.map((page) =>
-              page.enough_reports
-                ? {
-                    ...page,
-                    items: page.items.filter(
-                      (item) => item.public_id !== publicId,
-                    ),
-                    total: Math.max(0, page.total - 1),
-                  }
-                : page,
-            ),
-          },
+        (data) => withoutReport(data, publicId),
       );
-      void queryClient.invalidateQueries({
-        queryKey: COMPANY_QUERY_KEY.reports(companyId),
-      });
+      reread(companyId);
+    },
+    onError: (error, { companyId }) => {
+      if (apiStatus(error) === 404) reread(companyId);
     },
   });
 }

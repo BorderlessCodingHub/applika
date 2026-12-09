@@ -57,7 +57,7 @@ export function FlaggedReportsPage() {
       if (isPhone) setNotice({ tone: "status", text });
       else toast.success(text);
     } catch (error) {
-      const text = errorWords(error) || t("failed");
+      const text = errorWords(error, t("failed"));
       if (isPhone) setNotice({ tone: "alert", text });
       else toast.error(text);
     } finally {
@@ -190,7 +190,6 @@ export function FlaggedReportsPage() {
                         title={t("removeTitle")}
                         description={t("removeBody")}
                         confirmLabel={t("remove")}
-                        loading={pending === report.public_id}
                         onConfirm={() => void run(report, "remove")}
                       />
                     </div>
