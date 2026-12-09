@@ -17,18 +17,26 @@ legacy column in step with every write; this revision retires it.
 
 In this order, in one transaction:
 
-1. Drops the trigger ``trg_timeline_events_interview_type_sync`` and its
+1. Refuses, before it changes anything, when a row's legacy value is not
+   the one its key stands for (the expression the downgrade's refill
+   uses). Release A's trigger never writes such a row, with either image;
+   one written while the trigger was off (``session_replication_role =
+   replica`` during a restore, ``ALTER TABLE ... DISABLE TRIGGER``) would
+   lose its legacy value to a later rollback's refill. The error names the
+   count and the query that lists them; once each row's two columns agree,
+   the upgrade runs again.
+2. Drops the trigger ``trg_timeline_events_interview_type_sync`` and its
    function ``timeline_events_interview_type_sync()`` (``IF EXISTS``).
    Until this statement every write kept the legacy column and the key in
    step, so every row's key stands for its legacy value when the column
    retires: the key holds the data (release A copied it).
-2. Drops ``ck_timeline_events_interview_type`` (it would refuse every
+3. Drops ``ck_timeline_events_interview_type`` (it would refuse every
    interview the release B image writes from here, the legacy column left
    empty) and the partial unique index
    ``uq_timeline_events_one_initial_screening``. Their twins on the key,
    ``ck_timeline_events_interview_type_key`` and
    ``uq_timeline_events_one_initial_screening_key``, hold the same rules.
-3. Renames ``interview_type`` -> ``interview_type_old``, every value kept.
+4. Renames ``interview_type`` -> ``interview_type_old``, every value kept.
 
 ``upgrade()`` drops no column and no table: a trigger, a function, a CHECK
 and an index only. The PG type ``interview_type`` stays: the renamed column
@@ -164,15 +172,40 @@ DROP_LEGACY_CHECK_SQL = (
 )
 DROP_LEGACY_UNIQUE_SQL = f'DROP INDEX IF EXISTS {LEGACY_UNIQUE}'
 
+# A row whose legacy value does not stand for its key.
+LEGACY_DISAGREES = f'{LEGACY} IS DISTINCT FROM ({_legacy_of(KEY)})'
+
 # Every row whose legacy value does not stand for its key takes the one it
 # does: the events release B wrote or edited after the upgrade.
 REFILL_LEGACY_SQL = (
-    f'UPDATE {EVENTS} SET {LEGACY} = {_legacy_of(KEY)} '
-    f'WHERE {LEGACY} IS DISTINCT FROM ({_legacy_of(KEY)})'
+    f'UPDATE {EVENTS} SET {LEGACY} = {_legacy_of(KEY)} WHERE {LEGACY_DISAGREES}'
+)
+
+DISAGREEING_ROWS_SQL = (
+    f'SELECT id, {LEGACY}, {KEY} FROM {EVENTS} WHERE {LEGACY_DISAGREES}'
 )
 
 
+def _guard_legacy_agrees(bind: sa.engine.Connection) -> None:
+    """Refuse a row whose legacy value is not the one its key stands for:
+    the trigger never writes it, and a rollback's refill would overwrite
+    the legacy value kept in ``interview_type_old``."""
+    disagreeing = bind.execute(
+        sa.text(f'SELECT count(*) FROM {EVENTS} WHERE {LEGACY_DISAGREES}')
+    ).scalar_one()
+    if disagreeing > 0:
+        raise RuntimeError(
+            f'{disagreeing} {EVENTS} row(s) hold an {LEGACY} that is not the '
+            f'one their {KEY} stands for ({SYNC_TRIGGER} never writes that: '
+            'they were written while it was off). List them with: '
+            f'{DISAGREEING_ROWS_SQL}; make the two columns of each row '
+            'agree, then upgrade again'
+        )
+
+
 def upgrade() -> None:
+    _guard_legacy_agrees(op.get_bind())
+
     # The trigger first: from here nothing writes the legacy column.
     op.execute(DROP_SYNC_TRIGGER_SQL)
     op.execute(DROP_SYNC_FUNCTION_SQL)

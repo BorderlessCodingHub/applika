@@ -15,6 +15,9 @@ What is asserted here:
 
 * the upgrade keeps every value: the legacy one in ``interview_type_old``,
   the key unchanged, and every key stands for its legacy value;
+* the upgrade takes every row release A's trigger writes, by either image,
+  and refuses, changing nothing, a row whose legacy value its key does not
+  stand for (one written with the trigger off);
 * after it, release B writes the key alone (raw SQL and the running ORM
   model); the key's CHECK and the one-initial-screening index on the key
   still hold; the image before ADR-0029 can no longer write;
@@ -813,6 +816,159 @@ def test_a_second_round_trip_keeps_every_row(migration_db: str) -> None:
 
     assert _schema(migration_db) == first_schema
     assert _events(migration_db) == first_events
+
+
+# --------------------------------------------------------------------------
+# Guard: a legacy value its key does not stand for refuses the upgrade
+# --------------------------------------------------------------------------
+
+
+def _trigger_enabled(url: str) -> bool:
+    rows = _query(
+        url,
+        'SELECT tgenabled::text AS tgenabled FROM pg_trigger '
+        'WHERE tgname = :name',
+        {'name': SYNC_TRIGGER},
+    )
+    assert len(rows) == 1
+    return rows[0]['tgenabled'] == 'O'
+
+
+def test_the_upgrade_takes_every_row_release_a_trigger_writes(
+    migration_db: str,
+) -> None:
+    """At the parent both images write through the trigger: release B by
+    key (an admin's key, a retype, an interview turned into a denial), the
+    image before ADR-0029 by the legacy column (a retype, an interview
+    turned into a denial and back), and one statement that writes both
+    (the key wins). None of it is refused."""
+    _at_parent(migration_db)
+    _release_b_writes(migration_db)
+    _apply(
+        migration_db,
+        [
+            (
+                _OLD_IMAGE_INSERT_EVENT,
+                _old_image_event(
+                    OLD_IMAGE_ID,
+                    'interview',
+                    application_id=APP_B,
+                    interview_type='hiring_manager',
+                ),
+            ),
+            (
+                f'UPDATE {EVENTS} SET {LEGACY} = '
+                "'take_home'::interview_type WHERE id = :id",
+                {'id': INTERVIEW_IDS['final']},
+            ),
+            (
+                f"UPDATE {EVENTS} SET event_type = 'denied', {LEGACY} = NULL, "
+                "denied_reason = 'ghosted'::denied_reason WHERE id = :id",
+                {'id': INTERVIEW_IDS['cultural']},
+            ),
+            (
+                f"UPDATE {EVENTS} SET event_type = 'interview', "
+                f"{LEGACY} = 'technical'::interview_type, "
+                'denied_reason = NULL WHERE id = :id',
+                {'id': DENIED_ID},
+            ),
+            (
+                f"UPDATE {EVENTS} SET {LEGACY} = 'final'::interview_type, "
+                f'{KEY} = :key WHERE id = :id',
+                {'key': ADMIN_KEY, 'id': INTERVIEW_IDS['unknown']},
+            ),
+        ],
+    )
+    written = _events(migration_db)
+    assert written[INTERVIEW_IDS['final']][KEY] == 'take_home'
+    assert written[INTERVIEW_IDS['cultural']][KEY] is None
+    assert written[DENIED_ID][KEY] == 'technical'
+    assert written[INTERVIEW_IDS['unknown']][LEGACY] == 'unknown'
+
+    _upgrade(migration_db, REVISION)
+
+    assert _version(migration_db) == REVISION
+    events = _events(migration_db)
+    assert events == _renamed(written, LEGACY, LEGACY_OLD)
+    for row in events.values():
+        assert row[LEGACY_OLD] == _legacy_of(row[KEY])
+
+
+def test_the_upgrade_refuses_a_legacy_value_its_key_does_not_stand_for(
+    migration_db: str,
+) -> None:
+    """Two rows written with the trigger off: a ``technical`` key whose
+    legacy column reads ``final``, an admin's key whose legacy column reads
+    ``technical`` (the trigger writes ``unknown``). A rollback's refill
+    would overwrite the legacy value kept in ``interview_type_old``: the
+    upgrade refuses before it changes anything, names the count and the
+    query that lists them, and runs once the rows agree."""
+    _at_parent(migration_db)
+    _apply(
+        migration_db,
+        [
+            (f'ALTER TABLE {EVENTS} DISABLE TRIGGER {SYNC_TRIGGER}', {}),
+            (
+                f"UPDATE {EVENTS} SET {LEGACY} = 'final'::interview_type "
+                'WHERE id = :id',
+                {'id': INTERVIEW_IDS['technical']},
+            ),
+            (
+                f"UPDATE {EVENTS} SET {LEGACY} = 'technical'::interview_type "
+                'WHERE id = :id',
+                {'id': B_ADMIN_KEY_ID},
+            ),
+            (f'ALTER TABLE {EVENTS} ENABLE TRIGGER {SYNC_TRIGGER}', {}),
+        ],
+    )
+    parent_schema = _schema(migration_db)
+    seeded = _events(migration_db)
+    assert seeded[INTERVIEW_IDS['technical']][KEY] == 'technical'
+    assert seeded[B_ADMIN_KEY_ID][KEY] == ADMIN_KEY
+
+    with pytest.raises(RuntimeError) as caught:
+        _upgrade(migration_db, REVISION)
+
+    message = str(caught.value)
+    assert message.startswith(
+        f'2 {EVENTS} row(s) hold an {LEGACY} that is not the one their '
+        f'{KEY} stands for'
+    )
+    listing = message.split('List them with: ', 1)[1].split('; ', 1)[0]
+    assert {row['id'] for row in _query(migration_db, listing)} == {
+        INTERVIEW_IDS['technical'],
+        B_ADMIN_KEY_ID,
+    }
+    # Nothing changed: the parent's schema, the legacy column, the trigger
+    # (still on), the legacy CHECK and index, and every row.
+    assert _version(migration_db) == PARENT_REVISION
+    assert _schema(migration_db) == parent_schema
+    assert (EVENTS, LEGACY) in _column_types(migration_db)
+    assert (EVENTS, LEGACY_OLD) not in _column_types(migration_db)
+    assert (EVENTS, SYNC_TRIGGER) in _triggers(migration_db)
+    assert _trigger_enabled(migration_db)
+    assert _events(migration_db) == seeded
+
+    # Once each row's two columns agree, the upgrade runs.
+    _apply(
+        migration_db,
+        [
+            (
+                f'UPDATE {EVENTS} SET {KEY} = :key WHERE id = :id',
+                {'key': 'final', 'id': INTERVIEW_IDS['technical']},
+            ),
+            (
+                f'UPDATE {EVENTS} SET {KEY} = :key WHERE id = :id',
+                {'key': 'technical', 'id': B_ADMIN_KEY_ID},
+            ),
+        ],
+    )
+    _upgrade(migration_db, REVISION)
+
+    assert _version(migration_db) == REVISION
+    events = _events(migration_db)
+    assert events[INTERVIEW_IDS['technical']][LEGACY_OLD] == 'final'
+    assert events[B_ADMIN_KEY_ID][LEGACY_OLD] == 'technical'
 
 
 # --------------------------------------------------------------------------
