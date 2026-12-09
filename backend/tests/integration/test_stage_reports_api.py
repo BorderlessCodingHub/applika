@@ -619,6 +619,48 @@ async def test_an_answer_finds_the_row_another_answer_committed_first(
     assert (rows[0].skipped, rows[0].notes) == (False, 'Later answer.')
 
 
+async def test_a_save_keeps_the_callers_unflushed_change_to_the_event(
+    db_session: AsyncSession, async_engine, interview_reports_beta
+):
+    """``save`` reads the event afresh under its lock. A change the caller
+    made to that event on the same session and has not flushed yet (the
+    session does not autoflush) is written first and read back, never
+    thrown away by the fresh read."""
+    await _seed(db_session, ts.event(10, occurred=True))
+    maker = async_sessionmaker(
+        bind=async_engine, expire_on_commit=False, autoflush=False
+    )
+    async with maker() as session:
+        event = await session.get(TimelineEventModel, 10)
+        assert event is not None
+        event.observation = 'Changed before the report.'
+        repo = StageReportRepository(session)
+        saved = await repo.save(
+            10,
+            ts.USER_ID,
+            ReportContent(
+                kind='interview',
+                skipped=True,
+                report_stage_type_id=None,
+                stage_name=None,
+                topics=(),
+                difficulty=None,
+                notes=None,
+                how=None,
+                feedback=None,
+                negotiation=None,
+            ),
+        )
+        assert saved is not None
+        assert event.observation == 'Changed before the report.'
+        await repo.commit()
+    stored = await _event(db_session, 10)
+    assert stored is not None
+    assert stored.observation == 'Changed before the report.'
+    rows = await _reports(db_session)
+    assert [row.skipped for row in rows] == [True]
+
+
 async def _until_one_waits_on_a_lock(async_engine) -> None:
     """Return once a session of this database waits on a lock. One
     connection per look: within a transaction ``pg_stat_activity`` is a
