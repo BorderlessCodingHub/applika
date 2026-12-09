@@ -22,3 +22,12 @@ class PlatformInsightDTO(BaseModel):
     is_public: bool
     everyone: ReplyRateDTO | None = None
     you: ReplyRateDTO | None = None
+
+
+class PlatformInsightsDTO(BaseModel):
+    """The floors everyone's rate needs (the rule, not a count) and one
+    row per platform."""
+
+    min_applications: int
+    min_users: int
+    items: list[PlatformInsightDTO]

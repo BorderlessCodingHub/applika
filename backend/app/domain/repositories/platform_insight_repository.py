@@ -5,8 +5,9 @@ The constructor takes an ``AsyncSession``. One ``GROUP BY`` over
 user's applications, how many users sent them and how many got a reply,
 and the caller's own share of each, over every cycle. A reply is any
 timeline event on the application except a denial marked ghosted. The
-platforms are the public ones and the caller's private ones, each with at
-least one application. The floors are the use case's: this returns raw
+platforms are every public one and the caller's private ones, whether
+anyone applied there or not (all counts 0): which platforms are listed
+never says who used them. The floors are the use case's: this returns raw
 counts, never to a caller as is.
 """
 
@@ -72,11 +73,16 @@ class PlatformInsightRepository:
                 func.count(ApplicationModel.id).filter(own),
                 func.count(ApplicationModel.id).filter(own, REPLIED),
             )
-            .join(
+            # From the platforms the caller can see: one nobody applied
+            # through is a row of zeros, never left out.
+            .outerjoin(
                 ApplicationModel,
-                ApplicationModel.platform_id == PlatformModel.id,
+                sa.and_(
+                    ApplicationModel.platform_id == PlatformModel.id,
+                    NOT_DRAFT,
+                ),
             )
-            .where(NOT_DRAFT, visible_to(PlatformModel, user_id))
+            .where(visible_to(PlatformModel, user_id))
             .group_by(PlatformModel.id)
             .order_by(PlatformModel.name.asc(), PlatformModel.id.asc())
         )

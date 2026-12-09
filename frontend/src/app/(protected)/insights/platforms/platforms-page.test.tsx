@@ -1,10 +1,16 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { CycleProvider } from "@/contexts/cycle-context";
 import type { MyFeature } from "@/services/types/features";
-import type { PlatformInsight } from "@/services/types/statistics";
+import type {
+  PlatformInsight,
+  PlatformInsights,
+} from "@/services/types/statistics";
 import { renderPhonePage, renderPhoneScreen } from "@/test/phone-screens";
+import { renderInPortuguese } from "@/test/portuguese";
 
 import { PlatformsPage } from "./platforms-page";
 
@@ -59,10 +65,26 @@ const ROWS: PlatformInsight[] = [
     everyone: { applications: 95, replied: 21, rate: 0.22, users: 18 },
     you: null,
   },
+  // Every public platform is listed: one nobody applied through has no
+  // number at all (D12).
+  {
+    platform_id: "p5",
+    name: "Remotar",
+    is_public: true,
+    everyone: null,
+    you: null,
+  },
 ];
 
+/** The API's answer: its floors (here not the defaults) and the rows. */
+const ANSWER: PlatformInsights = {
+  min_applications: 30,
+  min_users: 6,
+  items: ROWS,
+};
+
 beforeEach(() => {
-  getPlatformInsights.mockReset().mockResolvedValue(ROWS);
+  getPlatformInsights.mockReset().mockResolvedValue(ANSWER);
   getMine.mockReset().mockResolvedValue(INSIGHTS);
 });
 
@@ -91,7 +113,14 @@ describe("Platforms below md (R-031..R-035)", () => {
         name: "Job platforms",
       }),
     ).toBeInTheDocument();
-    expect(order(screenRoot)).toEqual(["p2", "p4", "p1", "p3"]);
+    expect(order(screenRoot)).toEqual(["p2", "p4", "p1", "p3", "p5"]);
+
+    const nobody = screenRoot.querySelector<HTMLElement>(
+      '[data-platform="p5"]',
+    )!;
+    expect(nobody).toHaveTextContent("Not enough data yet");
+    expect(nobody).toHaveTextContent("You haven't applied here");
+    expect(nobody).not.toHaveTextContent(/\d/);
 
     const below = screenRoot.querySelector<HTMLElement>(
       '[data-platform="p3"]',
@@ -110,9 +139,12 @@ describe("Platforms below md (R-031..R-035)", () => {
     expect(linkedin).toHaveTextContent("1,240 apps · 230 people · 21 yours");
     expect(linkedin).toHaveTextContent("18%");
     expect(linkedin).toHaveTextContent("14%");
+    // The floors in the definition are the API's, not the web's.
     expect(
       within(screenRoot).getByText(/A reply is any interview, offer or denial/),
-    ).toBeVisible();
+    ).toHaveTextContent(
+      "Everyone's rate shows once a platform has 30 applications from at least 6 people.",
+    );
     // The back bar returns to Insights.
     expect(screen.getByRole("link", { name: "Insights" })).toHaveAttribute(
       "href",
@@ -122,7 +154,7 @@ describe("Platforms below md (R-031..R-035)", () => {
     await user.click(
       within(screenRoot).getByRole("radio", { name: "Most used by you" }),
     );
-    expect(order(screenRoot)).toEqual(["p1", "p2", "p3", "p4"]);
+    expect(order(screenRoot)).toEqual(["p1", "p2", "p3", "p4", "p5"]);
   });
 
   it("reads in Portuguese", async () => {
@@ -137,10 +169,18 @@ describe("Platforms below md (R-031..R-035)", () => {
       }),
     ).toBeInTheDocument();
     expect(
-      await screen.findByText("Ainda não há dados suficientes"),
+      (await screen.findAllByText("Ainda não há dados suficientes"))[0],
     ).toBeVisible();
-    expect(screen.getByText("Você não se candidatou aqui")).toBeVisible();
-    expect(screen.getByRole("radio", { name: "Mais usadas por você" }));
+    expect(screen.getAllByText("Você não se candidatou aqui")[0]).toBeVisible();
+    expect(
+      screen.getByRole("radio", { name: "Mais usadas por você" }),
+    ).toBeInTheDocument();
+    // Ghosted reads as the denied reason's own pt label.
+    expect(
+      screen.getByText(/exceto uma recusa marcada como Sem retorno\./),
+    ).toHaveTextContent(
+      "quando uma plataforma tem 30 candidaturas de pelo menos 6 pessoas",
+    );
   });
 
   it("is a page not found without platform_insights, and asks for nothing", async () => {
@@ -160,22 +200,76 @@ describe("Platforms at md and up (DeskPlatforms)", () => {
     viewport.setPhone(false);
 
     const table = await screen.findByRole("table");
-    await waitFor(() => expect(order(table)).toEqual(["p2", "p4", "p1", "p3"]));
+    await waitFor(() =>
+      expect(order(table)).toEqual(["p2", "p4", "p1", "p3", "p5"]),
+    );
     const below = table.querySelector<HTMLElement>('[data-platform="p3"]')!;
     expect(below).toHaveTextContent("Not enough data yet");
-    expect(within(below).getAllByRole("cell")[1]).toHaveTextContent("—");
+    // The sample cell: a dash the eye reads, words a screen reader reads.
+    const sample = within(below).getAllByRole("cell")[1];
+    expect(sample.querySelector('[aria-hidden="true"]')).toHaveTextContent("—");
+    expect(sample.querySelector(".sr-only")).toHaveTextContent(
+      "Not enough data yet",
+    );
+    const nobody = table.querySelector<HTMLElement>('[data-platform="p5"]')!;
+    expect(nobody).toHaveTextContent("You haven't applied here");
     expect(
       screen.getByRole("columnheader", { name: /Everyone's reply rate/ }),
     ).toHaveAttribute("aria-sort", "descending");
 
     await user.click(screen.getByRole("button", { name: /Your apps/ }));
-    expect(order(table)).toEqual(["p1", "p2", "p3", "p4"]);
+    expect(order(table)).toEqual(["p1", "p2", "p3", "p4", "p5"]);
     expect(
       screen.getByRole("columnheader", { name: /Your apps/ }),
     ).toHaveAttribute("aria-sort", "descending");
     expect(screen.getByRole("link", { name: "Insights" })).toHaveAttribute(
       "href",
       "/insights",
+    );
+  });
+
+  it("reads in Portuguese at md and up", async () => {
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    client.setQueryData(["user", "features"], INSIGHTS);
+    await renderInPortuguese(<PlatformsPage />, {
+      wrapper: ({ children }) => (
+        <QueryClientProvider client={client}>
+          <CycleProvider>{children}</CycleProvider>
+        </QueryClientProvider>
+      ),
+    });
+    const table = await screen.findByRole("table");
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Plataformas de vaga" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("columnheader", { name: /Taxa de resposta de todos/ }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /Suas candidaturas/ }),
+    ).toBeInTheDocument();
+    const linkedin = await waitFor(() => {
+      const node = table.querySelector<HTMLElement>('[data-platform="p1"]');
+      expect(node).not.toBeNull();
+      return node!;
+    });
+    expect(linkedin).toHaveTextContent("1.240 candidaturas · 230 pessoas");
+    expect(table.querySelector('[data-platform="p3"]')).toHaveTextContent(
+      "Ainda não há dados suficientes",
+    );
+    expect(table.querySelector('[data-platform="p4"]')).toHaveTextContent(
+      "Você não se candidatou aqui",
+    );
+    expect(screen.getByRole("link", { name: "Insights" })).toHaveAttribute(
+      "href",
+      "/insights",
+    );
+    expect(
+      screen.getByText(/exceto uma recusa marcada como Sem retorno/),
+    ).toHaveTextContent(
+      "quando uma plataforma tem 30 candidaturas de pelo menos 6 pessoas",
     );
   });
 });

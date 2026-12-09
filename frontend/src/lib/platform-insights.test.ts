@@ -44,7 +44,7 @@ describe("the Job platforms card's three (R-035)", () => {
       "Company website",
       "Referral",
     ]);
-    expect(picked.best).toBe(false);
+    expect(picked.pick).toBe("used");
   });
 
   it("takes the three best overall when the user used none", () => {
@@ -55,22 +55,46 @@ describe("the Job platforms card's three (R-035)", () => {
       "Company website",
       "Wellfound",
     ]);
-    expect(picked.best).toBe(true);
+    expect(picked.pick).toBe("best");
   });
 
   it("fills the rest with the best overall when the user used fewer than three", () => {
     const one = ROWS.map((r) =>
       r.name === "Programathor" ? r : { ...r, you: null },
     );
-    expect(names(cardPlatforms(one).rows)).toEqual([
+    const picked = cardPlatforms(one);
+    expect(names(picked.rows)).toEqual([
       "Programathor",
       "Referral",
       "Company website",
     ]);
+    // Its own subtitle: not "the platforms you use most" over rows the
+    // user never applied on.
+    expect(picked.pick).toBe("mixed");
+  });
+
+  it("never fills a row with a platform below the floor or one nobody used", () => {
+    // Every public platform is listed (D12): most have no number at all.
+    const sparse = [
+      row("Programathor", null, 0, 1),
+      row("Remotar", null, null),
+      row("Gupy", null, null),
+      row("Wellfound", 0.22, null),
+    ];
+    const picked = cardPlatforms(sparse);
+    expect(names(picked.rows)).toEqual(["Programathor", "Wellfound"]);
+    expect(picked.pick).toBe("mixed");
+
+    const used = cardPlatforms(sparse.filter((r) => r.name !== "Wellfound"));
+    expect(names(used.rows)).toEqual(["Programathor"]);
+    expect(used.pick).toBe("used");
+
+    const nothing = cardPlatforms([row("Remotar", null, null)]);
+    expect(nothing).toEqual({ rows: [], pick: "best" });
   });
 
   it("is empty with no platform", () => {
-    expect(cardPlatforms([])).toEqual({ rows: [], best: true });
+    expect(cardPlatforms([])).toEqual({ rows: [], pick: "best" });
   });
 });
 

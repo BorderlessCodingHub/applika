@@ -114,8 +114,8 @@ async def _apps(
     await session.commit()
 
 
-def _by_name(body: list[dict]) -> dict[str, dict]:
-    return {row['name']: row for row in body}
+def _by_name(body: dict) -> dict[str, dict]:
+    return {row['name']: row for row in body['items']}
 
 
 async def test_without_the_feature_the_route_is_unknown(
@@ -138,7 +138,7 @@ async def test_everyones_rate_needs_20_applications_from_5_users(
         await _apps(db_session, user_id, 2, event=EventType.INTERVIEW)
         await _apps(db_session, user_id, 2)
     await _apps(db_session, USER_ID, 4)
-    # Gupy: 19 applications from 6 users.
+    # Gupy: 19 applications from 7 users.
     for user_id in OTHERS:
         await _apps(db_session, user_id, 3, platform_id=GUPY)
     await _apps(db_session, USER_ID, 1, platform_id=GUPY)
@@ -174,20 +174,25 @@ async def test_30_applications_from_4_users_show_no_number(
     for user_id in OTHERS[:3]:
         await _apps(db_session, user_id, 2)
     body = (await async_client.get(URL)).json()
-    assert body == [
-        {
-            'platform_id': str(LINKEDIN),
-            'name': 'Linkedin',
-            'is_public': True,
-            'everyone': None,
-            'you': {
-                'applications': 24,
-                'replied': 24,
-                'rate': 1.0,
-                'users': None,
-            },
-        }
-    ]
+    assert body == {
+        # The floors the rate needs, the rule the page states.
+        'min_applications': 20,
+        'min_users': 5,
+        'items': [
+            {
+                'platform_id': str(LINKEDIN),
+                'name': 'Linkedin',
+                'is_public': True,
+                'everyone': None,
+                'you': {
+                    'applications': 24,
+                    'replied': 24,
+                    'rate': 1.0,
+                    'users': None,
+                },
+            }
+        ],
+    }
 
 
 async def test_a_reply_is_any_event_but_a_ghosted_denial(
@@ -211,7 +216,7 @@ async def test_a_reply_is_any_event_but_a_ghosted_denial(
         denied_reason=DeniedReason.GHOSTED,
     )
     await _apps(db_session, USER_ID, 1)
-    [row] = (await async_client.get(URL)).json()
+    [row] = (await async_client.get(URL)).json()['items']
     assert (row['you']['applications'], row['you']['replied']) == (7, 4)
 
 
@@ -226,28 +231,52 @@ async def test_drafts_never_count_and_archived_cycles_do(
         db_session, USER_ID, 3, event=EventType.INTERVIEW, cycle_id=cycle.id
     )
     await _apps(db_session, USER_ID, 4, is_draft=True)
-    [row] = (await async_client.get(URL)).json()
+    [row] = (await async_client.get(URL)).json()['items']
     assert (row['you']['applications'], row['you']['replied']) == (5, 5)
 
 
-async def test_public_platforms_and_only_the_users_own_private_ones(
+async def test_every_public_platform_and_only_the_users_own_private_ones(
     async_client: AsyncClient, db_session: AsyncSession, platform_insights_beta
 ):
+    """Every platform the user can see, whether anyone applied there or
+    not: a listed platform never says that someone used it."""
     await _users(db_session, *OTHERS)
     await _platforms(db_session)
     await _apps(db_session, USER_ID, 1, platform_id=MINE_PRIVATE)
     await _apps(db_session, OTHERS[0], 3, platform_id=THEIRS_PRIVATE)
     await _apps(db_session, OTHERS[1], 2, platform_id=GUPY)
+    # Drafts never count: LinkedIn stays a platform nobody applied through.
+    await _apps(db_session, OTHERS[2], 2, is_draft=True)
     body = (await async_client.get(URL)).json()
-    assert {(row['name'], row['is_public']) for row in body} == {
+    assert {(row['name'], row['is_public']) for row in body['items']} == {
         ('My referral', False),
         ('Gupy', True),
+        ('Linkedin', True),
     }
-    gupy = _by_name(body)['Gupy']
-    assert (gupy['everyone'], gupy['you']) == (None, None)
+    rows = _by_name(body)
+    # Used by someone else or by nobody: the same row, no number at all.
+    for name in ('Gupy', 'Linkedin'):
+        assert (rows[name]['everyone'], rows[name]['you']) == (None, None)
+    assert rows['My referral']['you']['applications'] == 1
     text = (await async_client.get(URL)).text
     for user_id in OTHERS:
         assert str(user_id) not in text
+    assert 'Their referral' not in text
+
+
+async def test_no_application_anywhere_still_lists_every_platform(
+    async_client: AsyncClient, db_session: AsyncSession, platform_insights_beta
+):
+    await _users(db_session, *OTHERS)
+    await _platforms(db_session)
+    body = (await async_client.get(URL)).json()
+    assert [row['name'] for row in body['items']] == [
+        'Gupy',
+        'Linkedin',
+        'My referral',
+    ]
+    for row in body['items']:
+        assert (row['everyone'], row['you']) == (None, None)
 
 
 async def test_an_admin_has_it_as_an_admin(

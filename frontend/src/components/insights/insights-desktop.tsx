@@ -35,7 +35,9 @@ export interface InsightsDesktopViewProps {
  * page", reversing PRD 0021 Q9): the sidebar page with h1 Insights, three
  * stat tiles (Success rate, Applications, Active) for the cycle the header
  * picks, the Job platforms card (`platform_insights` only) and the Funnel
- * card, the same rows the phone's Insights draws (`lib/insights.ts`).
+ * card, the same rows the phone's Insights draws (`lib/insights.ts`). When
+ * the cycle's stats fail, one alert with one Try again says so above the
+ * tiles; the tiles and the funnel, which rest on them, show a dash.
  */
 export function InsightsDesktopView({
   archived,
@@ -47,6 +49,8 @@ export function InsightsDesktopView({
   const tStats = useTranslations("dashboard.stats");
   const tDashboard = useTranslations("dashboard");
   const formatNumber = useFormatNumber();
+  // The funnel rests on the same stats: their failure is said once.
+  const statsError = summary.status === "error" ? summary : null;
 
   const tile = (
     slot: string,
@@ -72,7 +76,7 @@ export function InsightsDesktopView({
       ) : summary.status === "loading" ? (
         <Skeleton className="mt-2 h-10 w-24 rounded-lg" />
       ) : (
-        <LoadError message={summary.message} onRetry={summary.onRetry} />
+        <NoValue />
       )}
     </section>
   );
@@ -93,6 +97,14 @@ export function InsightsDesktopView({
         ) : null}
       </div>
 
+      {statsError ? (
+        <LoadError
+          message={statsError.message}
+          onRetry={statsError.onRetry}
+          className="mt-0 rounded-[20px] bg-surface p-5 shadow-card"
+        />
+      ) : null}
+
       <div className="grid grid-cols-3 gap-4">
         {tile(
           "insights-tile-rate",
@@ -110,7 +122,7 @@ export function InsightsDesktopView({
 
       <div className="flex flex-wrap items-start gap-4">
         <PlatformsCard layout="desktop" className="flex-[999_1_520px]" />
-        <FunnelCard funnel={funnel} />
+        <FunnelCard funnel={funnel} quiet={statsError !== null} />
       </div>
     </div>
   );
@@ -118,8 +130,11 @@ export function InsightsDesktopView({
 
 function FunnelCard({
   funnel,
+  quiet,
 }: {
   funnel: Load<readonly InsightsFunnelRow[]>;
+  /** The stats' failure is already said above the tiles. */
+  quiet: boolean;
 }) {
   const tPhone = useTranslations("phone.insights");
   const tStage = useTranslations("phone.pipeline.stage");
@@ -168,6 +183,8 @@ function FunnelCard({
         </div>
       ) : funnel.status === "loading" ? (
         <Skeleton className="mt-4 h-[176px] rounded-lg" />
+      ) : quiet ? (
+        <NoValue />
       ) : (
         <LoadError message={funnel.message} onRetry={funnel.onRetry} />
       )}
@@ -209,16 +226,35 @@ function Card({
   );
 }
 
+/** A value the failed stats could not give: a dash, no number. */
+function NoValue() {
+  return (
+    <p
+      aria-hidden="true"
+      data-slot="insights-no-value"
+      className="mt-1.5 font-numeric text-4xl font-bold text-muted-foreground"
+    >
+      —
+    </p>
+  );
+}
+
 function LoadError({
   message,
   onRetry,
+  className,
 }: {
   message: string;
   onRetry: () => void;
+  className?: string;
 }) {
   const t = useTranslations("platformInsights");
   return (
-    <div role="alert" className="mt-2 flex flex-col items-start gap-2">
+    <div
+      role="alert"
+      data-slot="insights-load-error"
+      className={cn("mt-2 flex flex-col items-start gap-2", className)}
+    >
       <p className="text-[13px] text-muted-foreground">{message}</p>
       <Button type="button" variant="secondary" size="sm" onClick={onRetry}>
         {t("retry")}

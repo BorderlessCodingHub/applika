@@ -45,22 +45,31 @@ export function sortPlatforms(
 }
 
 /**
+ * What the card shows: the platforms the user used most (`used`), those
+ * filled up with the best overall (`mixed`), or only the best overall
+ * because the user applied on none (`best`). Each says so in its subtitle.
+ */
+export type CardPick = "used" | "mixed" | "best";
+
+/**
  * The card's three platforms: the ones the user used most; when they used
  * none, the three best overall. Fewer than three used: the best overall
- * fill the rest, so the card always shows three when there are three.
+ * fill the rest. "Best" needs everyone's rate: a platform below the floor,
+ * or one nobody applied through, never fills a row.
  */
 export function cardPlatforms(rows: readonly PlatformInsight[]): {
   rows: PlatformInsight[];
-  /** The user applied on none: the card says it shows the best overall. */
-  best: boolean;
+  pick: CardPick;
 } {
   const used = sortPlatforms(
     rows.filter((row) => yourApplications(row) > 0),
     "mostUsed",
   ).slice(0, CARD_PLATFORMS);
-  const rest = sortPlatforms(
-    rows.filter((row) => !used.includes(row)),
+  const best = sortPlatforms(
+    rows.filter((row) => !used.includes(row) && row.everyone !== null),
     "best",
   ).slice(0, CARD_PLATFORMS - used.length);
-  return { rows: [...used, ...rest], best: used.length === 0 };
+  const pick: CardPick =
+    used.length === 0 ? "best" : best.length > 0 ? "mixed" : "used";
+  return { rows: [...used, ...best], pick };
 }

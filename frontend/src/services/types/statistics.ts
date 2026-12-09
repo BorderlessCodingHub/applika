@@ -73,9 +73,9 @@ export interface ReplyRate {
 
 /**
  * One job platform of `GET /insights/platforms` (`platform_insights`):
- * `everyone` is `null` below 20 applications from 5 different users (the
- * API sends no number at all); `you` is `null` when the user never applied
- * there. Best for everyone first.
+ * `everyone` is `null` below the floors (the API sends no number at all);
+ * `you` is `null` when the user never applied there. A platform nobody
+ * applied through is listed too, both `null`.
  */
 export interface PlatformInsight {
   platform_id: string;
@@ -83,4 +83,16 @@ export interface PlatformInsight {
   is_public: boolean;
   everyone: ReplyRate | null;
   you: ReplyRate | null;
+}
+
+/**
+ * `GET /insights/platforms`: the floors everyone's rate needs (20
+ * applications from 5 different users by default; the rule, never a count)
+ * and every public platform plus the user's private ones, best for
+ * everyone first.
+ */
+export interface PlatformInsights {
+  min_applications: number;
+  min_users: number;
+  items: PlatformInsight[];
 }

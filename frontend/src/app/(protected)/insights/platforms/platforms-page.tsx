@@ -31,7 +31,13 @@ function Platforms() {
   const isPhone = useIsPhone();
 
   const props = {
-    rows: query.data ? sortPlatforms(query.data, sort) : null,
+    rows: query.data ? sortPlatforms(query.data.items, sort) : null,
+    floors: query.data
+      ? {
+          applications: query.data.min_applications,
+          users: query.data.min_users,
+        }
+      : null,
     error: query.isError
       ? {
           message: errorWords(query.error),

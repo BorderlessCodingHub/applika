@@ -15,16 +15,29 @@ import type { UserSession } from "@/services/types/sessions";
 import type { User } from "@/services/types/users";
 import { mockPhoneViewport } from "@/test/phone";
 
-const { logout, setTheme, replace, fetchReports, listSessions, theme, mine } =
-  vi.hoisted(() => ({
-    logout: vi.fn(() => Promise.resolve()),
-    setTheme: vi.fn(),
-    replace: vi.fn(),
-    fetchReports: vi.fn(),
-    listSessions: vi.fn(),
-    theme: { resolved: "dark" as string | undefined },
-    mine: { features: [] as { key: string; stage: string }[] },
-  }));
+const {
+  logout,
+  setTheme,
+  replace,
+  fetchReports,
+  listSessions,
+  theme,
+  mine,
+  generalStats,
+  stepConversion,
+  platformInsights,
+} = vi.hoisted(() => ({
+  logout: vi.fn(() => Promise.resolve()),
+  setTheme: vi.fn(),
+  replace: vi.fn(),
+  fetchReports: vi.fn(),
+  listSessions: vi.fn(),
+  theme: { resolved: "dark" as string | undefined },
+  mine: { features: [] as { key: string; stage: string }[] },
+  generalStats: vi.fn(),
+  stepConversion: vi.fn(),
+  platformInsights: vi.fn(),
+}));
 
 let currentUser: User | null = null;
 
@@ -59,33 +72,9 @@ vi.mock("@/services/services", () => ({
     users: { getAgenda: () => Promise.resolve([]) },
     features: { getMine: () => Promise.resolve(mine.features) },
     statistics: {
-      getGeneralStats: () =>
-        Promise.resolve({
-          total_applications: 34,
-          success_rate: 5.9,
-          offers: 2,
-          denials: 9,
-          active: 12,
-        }),
-      getStepConversion: () =>
-        Promise.resolve([
-          {
-            event_type: "interview",
-            interview_type: "initial_screening",
-            conversion_rate: 50,
-            total_applications: 17,
-          },
-        ]),
-      getPlatformInsights: () =>
-        Promise.resolve([
-          {
-            platform_id: "p1",
-            name: "Gupy",
-            is_public: true,
-            everyone: null,
-            you: { applications: 3, replied: 1, rate: 1 / 3 },
-          },
-        ]),
+      getGeneralStats: (cycleId?: string | null) => generalStats(cycleId),
+      getStepConversion: (cycleId?: string | null) => stepConversion(cycleId),
+      getPlatformInsights: () => platformInsights(),
     },
   },
 }));
@@ -179,7 +168,57 @@ function renderAccount({
 const workspace = () => screen.getByRole("region", { name: "Workspace" });
 const accountGroup = () => screen.getByRole("region", { name: "Account" });
 
+/** The current cycle's stats, or the archived "Fall 2026" (`c2`)'s. */
+function serveStats() {
+  generalStats.mockReset();
+  generalStats.mockImplementation((cycleId?: string | null) =>
+    Promise.resolve(
+      cycleId === "c2"
+        ? {
+            total_applications: 40,
+            success_rate: 12.5,
+            offers: 5,
+            denials: 20,
+            active: 0,
+          }
+        : {
+            total_applications: 34,
+            success_rate: 5.9,
+            offers: 2,
+            denials: 9,
+            active: 12,
+          },
+    ),
+  );
+  stepConversion.mockReset();
+  stepConversion.mockImplementation((cycleId?: string | null) =>
+    Promise.resolve([
+      {
+        event_type: "interview",
+        interview_type: "initial_screening",
+        conversion_rate: cycleId === "c2" ? 25 : 50,
+        total_applications: cycleId === "c2" ? 10 : 17,
+      },
+    ]),
+  );
+  platformInsights.mockReset();
+  platformInsights.mockResolvedValue({
+    min_applications: 20,
+    min_users: 5,
+    items: [
+      {
+        platform_id: "p1",
+        name: "Gupy",
+        is_public: true,
+        everyone: null,
+        you: { applications: 3, replied: 1, rate: 1 / 3 },
+      },
+    ],
+  });
+}
+
 beforeEach(() => {
+  serveStats();
   logout.mockClear();
   setTheme.mockClear();
   replace.mockClear();
@@ -555,6 +594,70 @@ describe("the phone-only addresses at md and up", () => {
     );
     // No platform_insights: no Job platforms card, no request for it.
     expect(document.querySelector('[data-slot="platforms-card"]')).toBeNull();
+    expect(platformInsights).not.toHaveBeenCalled();
+  });
+
+  it("reads the tiles and the funnel of the cycle the header picks", async () => {
+    mine.features = [];
+    const user = userEvent.setup();
+    renderAccount({ path: "/insights", page: <InsightsRoute /> });
+    const page = document.querySelector<HTMLElement>(
+      '[data-slot="insights-desktop"]',
+    )!;
+    const tile = (name: string) => within(page).getByRole("region", { name });
+    const funnel = within(page).getByRole("region", { name: "Funnel" });
+    await waitFor(() => expect(tile("Applications")).toHaveTextContent("34"));
+    expect(generalStats).not.toHaveBeenCalledWith("c2");
+
+    // The header's cycle selector, as a user picks a past cycle.
+    const selector = screen
+      .getAllByRole("combobox")
+      .find((box) => box.textContent?.includes("Current Cycle"))!;
+    await user.click(selector);
+    await user.click(await screen.findByRole("option", { name: "Fall 2026" }));
+
+    await waitFor(() => expect(generalStats).toHaveBeenCalledWith("c2"));
+    expect(stepConversion).toHaveBeenCalledWith("c2");
+    await waitFor(() => expect(tile("Applications")).toHaveTextContent("40"));
+    expect(tile("Success rate")).toHaveTextContent("12.5%");
+    expect(tile("Active")).toHaveTextContent("0");
+    await waitFor(() =>
+      expect(
+        funnel.querySelector('[data-stage="screening"]'),
+      ).toHaveTextContent(/10\s*25%/),
+    );
+  });
+
+  it("says a failed load of the stats once, above the tiles, with one Try again", async () => {
+    mine.features = [];
+    generalStats.mockReset();
+    generalStats.mockRejectedValue(new Error("Network Error"));
+    const user = userEvent.setup();
+    renderAccount({ path: "/insights", page: <InsightsRoute /> });
+    const page = document.querySelector<HTMLElement>(
+      '[data-slot="insights-desktop"]',
+    )!;
+
+    const alert = await within(page).findByRole("alert");
+    expect(within(page).getAllByRole("alert")).toHaveLength(1);
+    expect(
+      within(page).getAllByRole("button", { name: "Try again" }),
+    ).toHaveLength(1);
+    // Above the tiles, which show no number.
+    const tiles = page.querySelector('[data-slot="insights-tile-rate"]')!;
+    expect(
+      alert.compareDocumentPosition(tiles) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(tiles).not.toHaveTextContent(/\d/);
+
+    serveStats();
+    await user.click(within(alert).getByRole("button", { name: "Try again" }));
+    await waitFor(() =>
+      expect(
+        within(page).getByRole("region", { name: "Applications" }),
+      ).toHaveTextContent("34"),
+    );
+    expect(within(page).queryByRole("alert")).toBeNull();
   });
 
   it("puts the Job platforms card on the desktop page with platform_insights", async () => {

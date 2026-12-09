@@ -10,16 +10,23 @@ import {
   PlatformLegend,
   PlatformRates,
 } from "@/components/insights/platform-rates";
+import { PhoneAlertCard } from "@/components/phone/phone-state-card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useHasFeature } from "@/hooks/use-features";
 import { usePlatformInsights } from "@/hooks/use-platform-insights";
 import { errorWords } from "@/lib/api-error-message";
-import { cardPlatforms } from "@/lib/platform-insights";
+import { cardPlatforms, type CardPick } from "@/lib/platform-insights";
 import { cn } from "@/lib/utils";
 import type { PlatformInsight } from "@/services/types/statistics";
 
 export const PLATFORMS_HREF = "/insights/platforms";
+
+const CARD_SUB: Record<CardPick, "cardSub" | "cardSubMixed" | "cardSubBest"> = {
+  used: "cardSub",
+  mixed: "cardSubMixed",
+  best: "cardSubBest",
+};
 
 export interface PlatformsCardViewProps {
   /** `null` while loading. */
@@ -75,13 +82,25 @@ export function PlatformsCardView({
             {beta ? <BetaBadge size="sm" /> : null}
           </div>
           <p className="mt-0.5 text-[13px] leading-[1.45] text-muted-foreground">
-            {picked?.best ? t("cardSubBest") : t("cardSub")}
+            {t(CARD_SUB[picked?.pick ?? "used"])}
           </p>
         </div>
         <PlatformLegend />
       </div>
 
-      {error ? (
+      {error && !desktop ? (
+        // The phone's failed-load card (its Try again is 44px tall), flush
+        // inside this card.
+        <PhoneAlertCard
+          data-slot="platforms-card-error"
+          className="bg-transparent p-0 shadow-none"
+          title={t("loadError")}
+          body={error.message}
+          retryLabel={t("retry")}
+          onRetry={error.onRetry}
+          retrying={error.retrying}
+        />
+      ) : error ? (
         <div
           role="alert"
           data-slot="platforms-card-error"
@@ -117,7 +136,7 @@ export function PlatformsCardView({
           data-slot="platforms-card-empty"
           className="text-[13px] text-muted-foreground"
         >
-          {t("empty")}
+          {t("cardEmpty")}
         </p>
       ) : (
         <ul className="m-0 flex list-none flex-col p-0">
@@ -218,7 +237,7 @@ function PlatformsCardData({
       layout={layout}
       beta={beta}
       className={className}
-      rows={query.data ?? null}
+      rows={query.data?.items ?? null}
       error={
         query.isError
           ? {
