@@ -11,7 +11,8 @@ export interface AdminPlatformStats {
   total_offers: number;
   total_denials: number;
   avg_applications_per_user: number;
-  global_success_rate: number;
+  /** Applications with an initial screening interview over all, a percentage. */
+  global_conversion_rate: number;
   new_users_7d: number;
   total_finalized: number;
   finalization_rate: number;

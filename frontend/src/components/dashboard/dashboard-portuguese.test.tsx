@@ -24,7 +24,7 @@ vi.mock("@/hooks/use-statistics", () => ({
       total_applications: 1234,
       offers: 2,
       denials: 3,
-      success_rate: 33.3,
+      conversion_rate: 33.3,
       active: 4,
     },
   }),
@@ -41,6 +41,11 @@ vi.mock("@/hooks/use-statistics", () => ({
   useModeStats: () => ({ isLoading: true, data: undefined }),
 }));
 
+// The Job platforms card draws only with `platform_insights`: not here.
+vi.mock("@/hooks/use-features", () => ({
+  useHasFeature: () => ({ has: false, stage: null }),
+}));
+
 vi.mock("@/contexts/cycle-context", () => ({
   useCycleContext: () => ({ selectedCycleId: null, isViewingPastCycle: true }),
 }));
@@ -54,7 +59,7 @@ describe("dashboard in Portuguese", () => {
     await renderInPortuguese(<StatCards />);
 
     expect(valueOf("Total")).toBe("1.234");
-    expect(valueOf("Taxa de sucesso")).toBe("33,3%");
+    expect(valueOf("Taxa de conversão")).toBe("33,3%");
     expect(valueOf("Ativas")).toBe("4");
     expect(valueOf("Ofertas")).toBe("2");
     expect(valueOf("Recusas")).toBe("3");
@@ -64,7 +69,7 @@ describe("dashboard in Portuguese", () => {
     render(<StatCards />);
 
     expect(valueOf("Total")).toBe("1234");
-    expect(valueOf("Success Rate")).toBe("33.3%");
+    expect(valueOf("Conversion Rate")).toBe("33.3%");
   });
 
   it("translates the page headings", async () => {
@@ -79,6 +84,10 @@ describe("dashboard in Portuguese", () => {
     expect(screen.getByText("Média de dias / etapa")).toBeVisible();
     expect(screen.getByText("Por plataforma")).toBeVisible();
     expect(screen.getByText("Ativas x passivas")).toBeVisible();
+    expect(
+      screen.getByRole("heading", { level: 2, name: "Funil de etapas" }),
+    ).toBeVisible();
+    expect(screen.getByText("Até onde suas candidaturas chegam")).toBeVisible();
   });
 
   it("shows platform names as sent, with Portuguese percentages", async () => {

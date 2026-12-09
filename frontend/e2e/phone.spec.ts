@@ -47,7 +47,7 @@ import {
  * signed-in describes, as the seeded users (`loginAs`, never Logout, never
  * `/__fake/reset`):
  * - `e2e-user` walks Today, the quick add, the Application screen, the
- *   Pipeline, the Agenda, Insights and the Account hub (Jobs and CVs, no
+ *   Pipeline, the Agenda and the Account hub (Jobs and CVs, no
  *   Admin; Light and back to Dark; Português (BR) and back to English); the
  *   applications it creates are deleted in `afterAll` through the API.
  * - `e2e-user` opens every account-area, job and CV board once, read-only:
@@ -536,15 +536,17 @@ test.describe("signed-in core screens below md", () => {
     await expect(tabBar(page).locator('[aria-current="page"]')).toHaveText(
       "Today",
     );
-    await expect(page.locator('[data-slot="today-stats"]')).toHaveAttribute(
-      "href",
-      "/insights",
-    );
+    // The numbers open nothing since Insights went (owner 2026-12-09); the
+    // rate is the conversion rate, and the funnel ends the board.
+    const stats = page.locator('[data-slot="today-stats"]');
+    await expect(stats).toContainText("Conversion");
+    await expect(stats).not.toHaveAttribute("href");
     await expect(
       page.getByRole("region", { name: "Needs your attention" }),
     ).toBeVisible();
     await expect(page.getByRole("region", { name: "Coming up" })).toBeVisible();
-    await expectPhoneTargets(page, 8);
+    await expect(page.getByRole("region", { name: "Funnel" })).toBeVisible();
+    await expectPhoneTargets(page, 6);
     await expectNoSidewaysScroll(page);
     await expectDocumentScrolls(page);
 
@@ -777,37 +779,34 @@ test.describe("signed-in core screens below md", () => {
     await expectNoSidewaysScroll(page);
   });
 
-  test("Insights: the cycle pill opens the cycle sheet", async ({ page }) => {
+  test("Insights is gone: /insights lands on Today, the funnel on the board", async ({
+    page,
+  }) => {
     await loginAs(page, "user");
     await page.goto("/insights");
 
+    await page.waitForURL("**/dashboard");
+    await expect(page.locator('[data-slot="phone-today"]')).toBeVisible();
     await expect(
       page.getByRole("heading", { level: 1, name: "Insights" }),
-    ).toBeVisible();
+    ).toHaveCount(0);
     await expect(
-      page.getByRole("region", { name: "Success rate" }),
+      tabBar(page).getByRole("link", { name: "Insights" }),
+    ).toHaveCount(0);
+    const funnel = page.getByRole("region", { name: "Funnel" });
+    await expect(funnel.locator("[data-stage]")).toHaveCount(4);
+    await expect(
+      funnel.getByText("How far your applications get"),
     ).toBeVisible();
-    await expectPhoneTargets(page, 6);
     await expectNoSidewaysScroll(page);
-
-    await page.locator('[data-action="choose-cycle"]').click();
-    const sheet = page.getByRole("dialog", { name: "Choose a cycle" });
-    await expect(sheet).toBeVisible();
-    await expect(
-      sheet.getByRole("radio", { name: "Current Cycle" }),
-    ).toBeChecked();
-    await page.keyboard.press("Escape");
-    await expect(sheet).toHaveCount(0);
   });
 
   test("the initials open the Account hub: Jobs and CVs, no Admin; Theme above Language; Light and back; Português (BR) and back", async ({
     page,
   }) => {
     await loginAs(page, "user");
-    await page.goto("/insights");
-    await expect(
-      page.getByRole("heading", { level: 1, name: "Insights" }),
-    ).toBeVisible();
+    await page.goto("/dashboard");
+    await expect(page.locator('[data-slot="phone-today"]')).toBeVisible();
     await page.locator('[data-slot="phone-avatar"]').click();
     await page.waitForURL("**/account");
 
@@ -872,7 +871,7 @@ test.describe("signed-in core screens below md", () => {
     await page.waitForURL("**/dashboard");
     await expect(
       page.getByRole("navigation", { name: "Principal" }).getByRole("link"),
-    ).toHaveText(["Hoje", "Funil", "Agenda", "Insights"]);
+    ).toHaveText(["Hoje", "Funil", "Agenda"]);
     await page.goto("/cycles");
     await expect(
       page.getByRole("heading", { level: 1, name: "Ciclos" }),
@@ -895,12 +894,7 @@ test.describe("signed-in core screens below md", () => {
       await page.setViewportSize({ width, height: 740 });
       await loginAs(page, "user");
 
-      for (const path of [
-        "/dashboard",
-        "/applications",
-        "/agenda",
-        "/insights",
-      ]) {
+      for (const path of ["/dashboard", "/applications", "/agenda"]) {
         await page.goto(path);
         await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
         await expect(tabBar(page)).toBeVisible();

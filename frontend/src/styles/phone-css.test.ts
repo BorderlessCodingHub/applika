@@ -251,7 +251,7 @@ describe("phone.css", () => {
   it("draws the tab bar, the FAB and the avatar at the boards' sizes", () => {
     expect(css).toMatch(/\.ph-tabbar\s*\{[^}]*height:\s*64px/);
     expect(css).toMatch(
-      /\.ph-tabbar\s*\{[^}]*grid-template-columns:\s*repeat\(4, minmax\(0, 1fr\)\)/,
+      /\.ph-tabbar\s*\{[^}]*grid-template-columns:\s*repeat\(3, minmax\(0, 1fr\)\)/,
     );
     expect(css).toMatch(/\.ph-fab\s*\{[^}]*height:\s*52px/);
     expect(css).toMatch(/\.ph-avatar\s*\{[^}]*width:\s*44px/);
@@ -623,7 +623,7 @@ describe("phone.css: the sign-in and public boards", () => {
 });
 
 // v2/Today, v2/Pipeline, v2/QuickAdd, v2/Application, v2/Schedule and
-// v2/Insights: each board's own classes, then what the app adds to them.
+// v2/Insights' funnel: each board's own classes, then what the app adds to them.
 const CORE_BOARDS = [
   // shared by these boards
   "ph-ghost",
@@ -651,7 +651,6 @@ const CORE_BOARDS = [
   "ph-stats",
   "ph-stats-num",
   "ph-stats-lbl",
-  "ph-stats-go",
   "ph-sec-head",
   "ph-sec-count",
   "ph-sec-link",
@@ -777,42 +776,14 @@ const CORE_BOARDS = [
   "ph-ag-icon",
   "ph-ag-open",
   "ph-ag-empty",
-  // v2/Insights
-  "ph-ins",
-  "ph-ins-head",
-  "ph-ins-cycle",
-  "ph-ins-hero",
-  "ph-ins-label",
-  "ph-ins-rate",
-  "ph-ins-meter",
-  "ph-ins-meter-fill",
-  "ph-ins-dl",
-  "ph-ins-stat",
-  "ph-ins-stat-label",
-  "ph-ins-stat-value",
-  "ph-ins-funnel",
-  "ph-ins-fn-head",
-  "ph-ins-fn-label",
-  "ph-ins-fn-n",
-  "ph-ins-fn-pct",
-  "ph-ins-track",
-  "ph-ins-fill",
-  "ph-ins-week-head",
-  "ph-ins-weeks",
-  "ph-ins-week",
-  "ph-ins-week-v",
-  "ph-ins-week-bar",
-  "ph-ins-days",
-  "ph-ins-day",
-  "ph-ins-day-label",
-  "ph-ins-day-value",
-  "ph-ins-mode",
-  "ph-ins-mode-a",
-  "ph-ins-mode-p",
-  "ph-ins-legend",
-  "ph-ins-key",
-  "ph-ins-swatch",
-  "ph-ins-key-n",
+  // v2/Insights' funnel, on Today
+  "ph-fn",
+  "ph-fn-head",
+  "ph-fn-label",
+  "ph-fn-n",
+  "ph-fn-pct",
+  "ph-fn-track",
+  "ph-fn-fill",
 ] as const;
 
 const CORE_ADAPTATIONS = [
@@ -827,12 +798,9 @@ const CORE_ADAPTATIONS = [
   "ph-ap-tile-row",
   "ph-ap-danger",
   "ph-ag-allday",
-  "ph-ins-archived",
-  "ph-ins-empty",
-  "ph-ins-cycle-name",
 ] as const;
 
-describe("phone.css: Today, Pipeline, QuickAdd, Application, Schedule, Insights", () => {
+describe("phone.css: Today, Pipeline, QuickAdd, Application, Schedule, funnel", () => {
   it.each([...CORE_BOARDS, ...CORE_ADAPTATIONS])("declares .%s", (name) => {
     expect(DECLARED.has(name), `.${name} is not declared`).toBe(true);
   });
@@ -875,7 +843,6 @@ describe("phone.css: Today, Pipeline, QuickAdd, Application, Schedule, Insights"
     expect(ruleBody(".ph-today-head .ph-today-h1")).toMatch(
       /-webkit-line-clamp:\s*2/,
     );
-    expect(ruleBody(".ph-ins-cycle-name")).toMatch(/text-overflow:\s*ellipsis/);
   });
 
   it("draws v2/QuickAdd's fields, chips and CTA at the board's sizes", () => {
@@ -901,7 +868,7 @@ describe("phone.css: Today, Pipeline, QuickAdd, Application, Schedule, Insights"
     expect(ruleBody(".ph-kv")).toMatch(/min-height:\s*52px/);
     // The boards' rows are content-box (52px and 44px plus their border).
     expect(css).toMatch(
-      /\.ph-kv-list > \.ph-kv,\s*\.ph-ins-days > \.ph-ins-day\s*\{[^}]*box-sizing:\s*content-box/,
+      /\.ph-kv-list > \.ph-kv\s*\{[^}]*box-sizing:\s*content-box/,
     );
   });
 
@@ -914,13 +881,11 @@ describe("phone.css: Today, Pipeline, QuickAdd, Application, Schedule, Insights"
     expect(icon).toMatch(/height:\s*44px/);
   });
 
-  it("draws v2/Insights' rate, weekly bars and day rows at the board's sizes", () => {
-    expect(ruleBody(".ph-ins-rate")).toMatch(/font-size:\s*52px/);
-    expect(ruleBody(".ph-ins-week-bar")).toMatch(/border-radius:\s*6px/);
-    expect(ruleBody(".ph-ins-week:last-child .ph-ins-week-bar")).toMatch(
-      /background:\s*var\(--primary\)/,
-    );
-    expect(ruleBody(".ph-ins-day")).toMatch(/min-height:\s*44px/);
+  it("draws v2/Insights' funnel bars at the board's sizes", () => {
+    const track = ruleBody(".ph-fn-track");
+    expect(track).toMatch(/height:\s*12px/);
+    expect(track).toMatch(/border-radius:\s*6px/);
+    expect(ruleBody(".ph-fn-fill")).toMatch(/background:\s*var\(--primary\)/);
   });
 });
 

@@ -453,7 +453,7 @@
       },
       "conversion": {
         "title": "Análise de conversão",
-        "description": "Veja em quais etapas você passa com mais frequência, a média de dias por etapa e sua taxa de sucesso geral."
+        "description": "Veja em quais etapas você passa com mais frequência, a média de dias por etapa e sua taxa de conversão geral."
       },
       "trends": {
         "title": "Tendências",
@@ -532,7 +532,7 @@
         "offers": "OFERTAS",
         "denials": "RECUSAS",
         "total": "TOTAL",
-        "successRate": "SUCESSO"
+        "conversionRate": "CONVERSÃO"
       },
       "steps": {
         "initialScreen": "Triagem",
@@ -566,8 +566,7 @@
     "profile": "Perfil",
     "admin": "Admin",
     "system": "Sistema",
-    "mcp": "Applika MCP",
-    "insights": "Insights"
+    "mcp": "Applika MCP"
   },
   "userMenu": {
     "open": "Abrir menu da conta",
@@ -809,7 +808,7 @@
       "fifty_apps": "50 candidaturas enviadas",
       "hundred_apps": "100 candidaturas enviadas",
       "first_offer": "Recebeu sua primeira oferta",
-      "high_rate": "Alcançou 20%+ de taxa de sucesso"
+      "high_rate": "Alcançou 20%+ de taxa de conversão"
     },
     "deleteAccount": {
       "title": "Excluir conta",
@@ -951,7 +950,12 @@
       "offers": "Ofertas",
       "denials": "Recusas",
       "total": "Total",
-      "successRate": "Taxa de sucesso"
+      "conversionRate": "Taxa de conversão"
+    },
+    "funnel": {
+      "title": "Funil de etapas",
+      "description": "Até onde suas candidaturas chegam",
+      "retry": "Tentar de novo"
     },
     "trend": {
       "title": "Tendência de candidaturas",
@@ -2199,7 +2203,7 @@
         "avg_apps": "Média / usuário",
         "offers": "Total de ofertas",
         "denials": "Total de recusas",
-        "success_rate": "Taxa de sucesso",
+        "conversion_rate": "Taxa de conversão",
         "finalization_rate": "Taxa de encerramento",
         "apps_30d": "Candidaturas (30 dias)"
       },
@@ -2562,7 +2566,6 @@
     "shell": {
       "today": "Hoje",
       "pipeline": "Funil",
-      "insights": "Insights",
       "add": "Adicionar",
       "account": "Conta",
       "back": "Voltar",
@@ -2598,7 +2601,7 @@
         "applied": "Enviada",
         "event": "Entrevista técnica",
         "eventTime": "sáb. 14:00",
-        "successRate": "Taxa de sucesso"
+        "conversionRate": "Taxa de conversão"
       },
       "features": {
         "track": {
@@ -2657,8 +2660,7 @@
       "stats": {
         "active": "Ativas",
         "offers": "Ofertas",
-        "success": "Sucesso",
-        "seeInsights": "Ver insights",
+        "conversion": "Conversão",
         "loading": "Carregando seus números"
       },
       "attention": {
@@ -2765,26 +2767,6 @@
       "alerts": "Alertas sonoros de {role} em {company}, 30, 15 e 5 minutos antes",
       "emptyDay": "Nada agendado neste dia.",
       "later": "Depois"
-    },
-    "insights": {
-      "chooseCycle": "Escolha um ciclo",
-      "successRate": "Taxa de sucesso",
-      "applications": "Candidaturas",
-      "funnel": "Funil de etapas",
-      "funnelSub": "Até onde suas candidaturas chegam",
-      "perWeek": "Candidaturas por semana",
-      "weeks": "{count, plural, =0 {# semanas} one {# semana} other {# semanas}}",
-      "weeklyChart": "{trend, select, rising {Candidaturas por semana subindo de {first} para {last}} falling {Candidaturas por semana caindo de {first} para {last}} other {Candidaturas por semana estáveis em {last}}}: {values}",
-      "stepDays": "Média de dias por etapa",
-      "step": {
-        "appliedToScreening": "Enviada → Triagem",
-        "screeningToTechnical": "Triagem → Técnica",
-        "technicalToOffer": "Técnica → Oferta"
-      },
-      "days": "{days, plural, =0 {# dias} one {# dia} other {# dias}}",
-      "noData": "Sem dados",
-      "mode": "Ativas x passivas",
-      "modeSub": "Você se candidatou x um recrutador entrou em contato"
     },
     "stageTitle": {
       "interview": {
@@ -3136,11 +3118,6 @@
     "empty": "Nenhuma plataforma de vaga ainda.",
     "loading": "Carregando as plataformas de vaga",
     "loadError": "Não foi possível carregar as plataformas de vaga.",
-    "retry": "Tentar de novo",
-    "crumb": "Insights"
-  },
-  "insightsDesktop": {
-    "title": "Insights",
-    "applications": "Candidaturas"
+    "retry": "Tentar de novo"
   }
 }

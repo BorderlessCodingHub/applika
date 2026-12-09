@@ -81,8 +81,8 @@ export function StatCards({ cycleId }: { cycleId?: string | null }) {
         loading={isLoading}
       />
       <StatCard
-        label={t("successRate")}
-        value={`${formatNumber(data?.success_rate ?? 0)}%`}
+        label={t("conversionRate")}
+        value={`${formatNumber(data?.conversion_rate ?? 0)}%`}
         colorKey="offers"
         loading={isLoading}
       />

@@ -9,8 +9,8 @@ import { expectNoSidewaysScroll } from "./support/phone";
  * R-018, R-020; ADR-0027 below md).
  *
  * Below md (ADR-0027, PRD 0021) a signed-in page renders in the phone shell:
- * no rail, no navigation menu, a bottom tab bar on Today, Pipeline, Agenda
- * and Insights, back bars elsewhere, and the Account hub behind the initials.
+ * no rail, no navigation menu, a bottom tab bar on Today, Pipeline and
+ * Agenda, back bars elsewhere, and the Account hub behind the initials.
  * It is EXERCISED at a phone viewport. `playwright.config.ts` ships a single
  * Desktop Chrome project, so the viewport is overridden per describe block
  * instead of adding a project. At md and up the shell is unchanged.
@@ -50,7 +50,6 @@ const PRIMARY_LABELS = [
   "Jobs",
   "CVs",
   "Agenda",
-  "Insights",
   "Reports",
   "Cycles",
   "Profile",
@@ -120,8 +119,10 @@ async function waitForStableBox(locator: Locator, label: string) {
     .toBe(true);
 }
 
-const TAB_LABELS = ["Today", "Pipeline", "Agenda", "Insights"];
-const TAB_HREFS = ["/dashboard", "/applications", "/agenda", "/insights"];
+// Insights left the tab bar on 2026-12-09 (owner: "move funnel insigts to
+// dashboard as a new panel and remove the page").
+const TAB_LABELS = ["Today", "Pipeline", "Agenda"];
+const TAB_HREFS = ["/dashboard", "/applications", "/agenda"];
 
 /** The bottom tab bar: below md it is the only "Primary" navigation. */
 const tabBar = (page: Page) =>
@@ -183,22 +184,20 @@ test.describe("below md the phone shell carries a bottom tab bar", () => {
       await expect(current).toHaveCount(1);
       await expect(current).toHaveText(label);
     }
-    await expect(
-      page.getByRole("heading", { name: "Insights", level: 1 }),
-    ).toBeVisible();
+    await expect(page).toHaveURL(/\/agenda$/);
   });
 
   test("the tab bar is reachable by keyboard and Enter follows a tab", async ({
     page,
   }) => {
-    await openPhone(page, "/insights");
-    await expect(
-      page.getByRole("heading", { name: "Insights", level: 1 }),
-    ).toBeVisible();
+    await openPhone(page, "/agenda");
+    await expect(tabBar(page).locator('[aria-current="page"]')).toHaveText(
+      "Agenda",
+    );
 
     const today = tabBar(page).getByRole("link", { name: "Today" });
     let reached = false;
-    for (let presses = 0; presses < 20 && !reached; presses++) {
+    for (let presses = 0; presses < 80 && !reached; presses++) {
       await page.keyboard.press("Tab");
       reached = await today.evaluate((el) => el === document.activeElement);
     }
@@ -212,12 +211,12 @@ test.describe("below md the phone shell carries a bottom tab bar", () => {
     }
     await page.keyboard.press("Shift+Tab");
     await expect(
-      tabBar(page).getByRole("link", { name: "Agenda" }),
+      tabBar(page).getByRole("link", { name: "Pipeline" }),
     ).toBeFocused();
     await page.keyboard.press("Enter");
-    await page.waitForURL("**/agenda");
+    await page.waitForURL("**/applications");
     await expect(tabBar(page).locator('[aria-current="page"]')).toHaveText(
-      "Agenda",
+      "Pipeline",
     );
   });
 
@@ -272,7 +271,7 @@ test.describe("below md the phone shell carries a bottom tab bar", () => {
     await notice.getByRole("button", { name: "Got it" }).click();
     await expect(notice).toBeHidden();
 
-    await expect.poll(topmostPerTab).toEqual(["tab", "tab", "tab", "tab"]);
+    await expect.poll(topmostPerTab).toEqual(["tab", "tab", "tab"]);
   });
 
   test("the initials open the Account hub, which goes Back to Today", async ({
@@ -457,7 +456,7 @@ test.describe("below md the phone shell carries a bottom tab bar", () => {
     await expect(banner).toBeVisible();
     await expectNoSidewaysScroll(page);
 
-    for (const path of ["/applications", "/agenda", "/insights", "/cvs/new"]) {
+    for (const path of ["/applications", "/agenda", "/cvs/new"]) {
       await page.goto(path);
       await expect(page.locator('[data-slot="phone-shell"]')).toBeVisible();
       await expect(page.locator('[data-slot="app-content"]')).not.toBeEmpty();

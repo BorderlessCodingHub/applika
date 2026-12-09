@@ -18,7 +18,8 @@ export type ProfileBadgeId = (typeof PROFILE_BADGE_IDS)[number];
 /** The general statistics the badges read (`GET /statistics`). */
 export interface ProfileBadgeStats {
   total_applications: number;
-  success_rate: number;
+  /** Applications with an initial screening interview over all, a percentage. */
+  conversion_rate: number;
   offers: number;
   denials: number;
 }
@@ -37,7 +38,10 @@ export function profileBadgeStates(
 ): ProfileBadgeState[] {
   const total = stats?.total_applications ?? 0;
   const offers = stats?.offers ?? 0;
-  const rate = stats?.success_rate ?? 0;
+  // "High rate" reads the conversion rate since the owner, 2026-12-09:
+  // "change seuccess rate to conversion rate, instead os using offer use
+  // initial screening interview".
+  const rate = stats?.conversion_rate ?? 0;
   const earned: Record<ProfileBadgeId, boolean> = {
     first_app: total >= 1,
     ten_apps: total >= 10,

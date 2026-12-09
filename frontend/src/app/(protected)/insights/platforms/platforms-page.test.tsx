@@ -145,10 +145,10 @@ describe("Platforms below md (R-031..R-035)", () => {
     ).toHaveTextContent(
       "Everyone's rate shows once a platform has 30 applications from at least 6 people.",
     );
-    // The back bar returns to Insights.
-    expect(screen.getByRole("link", { name: "Insights" })).toHaveAttribute(
+    // The back bar returns to Today, where the Job platforms card is.
+    expect(screen.getByRole("link", { name: "Today" })).toHaveAttribute(
       "href",
-      "/insights",
+      "/dashboard",
     );
 
     await user.click(
@@ -222,9 +222,10 @@ describe("Platforms at md and up (DeskPlatforms)", () => {
     expect(
       screen.getByRole("columnheader", { name: /Your apps/ }),
     ).toHaveAttribute("aria-sort", "descending");
-    expect(screen.getByRole("link", { name: "Insights" })).toHaveAttribute(
+    // The crumb returns to the dashboard, where the Job platforms card is.
+    expect(screen.getByRole("link", { name: "Dashboard" })).toHaveAttribute(
       "href",
-      "/insights",
+      "/dashboard",
     );
   });
 
@@ -262,9 +263,9 @@ describe("Platforms at md and up (DeskPlatforms)", () => {
     expect(table.querySelector('[data-platform="p4"]')).toHaveTextContent(
       "Você não se candidatou aqui",
     );
-    expect(screen.getByRole("link", { name: "Insights" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Painel" })).toHaveAttribute(
       "href",
-      "/insights",
+      "/dashboard",
     );
     expect(
       screen.getByText(/exceto uma recusa marcada como Sem retorno/),

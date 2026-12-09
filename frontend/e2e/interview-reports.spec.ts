@@ -910,10 +910,10 @@ test.describe("the company page, flags and platform insights", () => {
       // The absence checks wait for the user's features to be read, and
       // for them to leave both features out.
       let features = featuresRead(page);
-      await page.goto("/insights");
+      await page.goto("/dashboard");
       await expectNeither(await features);
       await expect(
-        page.getByRole("heading", { level: 1, name: "Insights" }),
+        page.getByRole("heading", { level: 1, name: "Dashboard" }),
       ).toBeVisible();
       await expect(page.getByRole("region", { name: "Funnel" })).toBeVisible();
       await expect(page.locator('[data-slot="platforms-card"]')).toHaveCount(0);
@@ -968,35 +968,40 @@ test.describe("the company page, flags and platform insights", () => {
     }
   });
 
-  test("Insights is a desktop page with the Job platforms card, and Platforms lists every platform", async ({
+  test("the dashboard carries the Funnel and the Job platforms card, and Platforms lists every platform", async ({
     page,
     request,
   }) => {
+    // The owner, 2026-12-09: "move funnel insigts to dashboard as a new
+    // panel and remove the page".
     await loginAs(page, "user");
     await page.goto("/insights");
+    await page.waitForURL("**/dashboard");
     await expect(
-      page.getByRole("heading", { level: 1, name: "Insights" }),
+      page.getByRole("heading", { level: 1, name: "Dashboard" }),
     ).toBeVisible();
-    expect(new URL(page.url()).pathname).toBe("/insights");
-    for (const name of ["Success rate", "Applications", "Active"]) {
-      await expect(
-        page.getByRole("region", { name, exact: true }),
-      ).toBeVisible();
-    }
-    await expect(page.getByRole("region", { name: "Funnel" })).toBeVisible();
+    await expect(page.getByText("Conversion Rate")).toBeVisible();
+    const funnel = page.getByRole("region", { name: "Funnel" });
+    await expect(funnel.locator("[data-stage]")).toHaveCount(4);
     const card = page.getByRole("region", { name: "Job platforms" });
     await expect(card).toBeVisible();
     await expect(
       page.getByRole("navigation", { name: "Primary" }).getByRole("link", {
         name: "Insights",
       }),
-    ).toHaveAttribute("aria-current", "page");
+    ).toHaveCount(0);
 
     await card.getByRole("link", { name: /^See all/ }).click();
     await page.waitForURL("**/insights/platforms");
     await expect(
       page.getByRole("heading", { level: 1, name: "Job platforms" }),
     ).toBeVisible();
+    // The crumb returns to the dashboard, where the card is.
+    await expect(
+      page
+        .locator('[data-slot="insights-platforms-desktop"]')
+        .getByRole("link", { name: "Dashboard" }),
+    ).toHaveAttribute("href", "/dashboard");
     const table = page.getByRole("table");
     await expect(table.locator("[data-platform]").first()).toBeVisible();
     // Every platform the user can see, used or not: the public ones and
@@ -1019,7 +1024,7 @@ test.describe("the company page, flags and platform insights", () => {
   test.describe("below md", () => {
     test.use({ viewport: PHONE });
 
-    test("the company page, Insights, Platforms and Flagged reports keep phone targets and scroll the document", async ({
+    test("the company page, Today's Job platforms card, Platforms and Flagged reports keep phone targets and scroll the document", async ({
       page,
     }) => {
       await loginAs(page, "user");
@@ -1064,7 +1069,7 @@ test.describe("the company page, flags and platform insights", () => {
       await sheet.getByRole("button", { name: "Cancel" }).click();
       await expect(sheet).toBeHidden();
 
-      await page.goto("/insights");
+      await page.goto("/dashboard");
       await expect(
         page.getByRole("region", { name: "Job platforms" }),
       ).toBeVisible();
@@ -1079,8 +1084,8 @@ test.describe("the company page, flags and platform insights", () => {
         page.getByRole("radio", { name: "Most used by you" }),
       ).toBeVisible();
       await expect(
-        page.getByRole("banner").getByRole("link", { name: "Insights" }),
-      ).toHaveAttribute("href", "/insights");
+        page.getByRole("banner").getByRole("link", { name: "Today" }),
+      ).toHaveAttribute("href", "/dashboard");
       await expectPhoneTargets(page, 3);
       await expectNoSidewaysScroll(page);
       await expectDocumentScrolls(page);
@@ -1161,8 +1166,8 @@ test.describe("the company page, flags and platform insights", () => {
   /**
    * The screens and the sheet this slice adds (R-037), each with the
    * headings and the surfaces its theme paints: the company page (its
-   * name and a report's card, then the flag sheet open), Insights' Job
-   * platforms card, Platforms, and the admin's Flagged reports.
+   * name and a report's card, then the flag sheet open), the dashboard's
+   * Job platforms card, Platforms, and the admin's Flagged reports.
    */
   function themedScreens(phone: boolean): Array<{
     role: SeededRole;
@@ -1195,7 +1200,7 @@ test.describe("the company page, flags and platform insights", () => {
       },
       {
         role: "user",
-        path: "/insights",
+        path: "/dashboard",
         paint: async (page) => {
           const card = page.getByRole("region", { name: "Job platforms" });
           return [

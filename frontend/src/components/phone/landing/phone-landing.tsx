@@ -132,13 +132,13 @@ export function PhoneLanding() {
               </div>
               <div>
                 <div className="ph-mono text-[20px] font-bold text-primary">
-                  {format.number(0.059, {
+                  {format.number(0.235, {
                     style: "percent",
                     minimumFractionDigits: 1,
                   })}
                 </div>
                 <div className="text-[12px] text-muted-foreground">
-                  {t("preview.successRate")}
+                  {t("preview.conversionRate")}
                 </div>
               </div>
             </div>

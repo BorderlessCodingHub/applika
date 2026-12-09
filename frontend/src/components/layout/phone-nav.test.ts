@@ -21,7 +21,6 @@ const BACK_BARS: [path: string, back: [href: string, label: string] | null][] =
     ["/dashboard", null],
     ["/applications", null],
     ["/agenda", null],
-    ["/insights", null],
     ["/welcome", null],
     ["/account", ["/dashboard", "Back"]],
     ["/jobs", ["/account", "Account"]],
@@ -45,6 +44,10 @@ const BACK_BARS: [path: string, back: [href: string, label: string] | null][] =
     ["/applications/cv", ["/applications", "Application"]],
     ["/applications/new-with-cv", ["/applications", "Applications"]],
     ["/reports/14", ["/reports", "Reports"]],
+    // The Job platforms card is on Today since the Insights tab went.
+    ["/insights/platforms", ["/dashboard", "Today"]],
+    // The old Insights address only redirects to Today.
+    ["/insights", ["/dashboard", "Back"]],
     ["/somewhere/else", ["/dashboard", "Back"]],
   ];
 

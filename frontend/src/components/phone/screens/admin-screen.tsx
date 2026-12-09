@@ -21,8 +21,8 @@ export interface AdminDashboardStats {
   active30d: number;
   new7d: number;
   applications: number;
-  /** A percentage, as `global_success_rate` sends it (6.8 is 6.8%). */
-  successRate: number;
+  /** A percentage, as `global_conversion_rate` sends it (6.8 is 6.8%). */
+  conversionRate: number;
   avgPerUser: number;
 }
 
@@ -110,11 +110,11 @@ export function AdminScreenView({
               {count(data.applications)}
             </PhoneStat>
             <PhoneStat
-              term={t("stats.success_rate")}
+              term={t("stats.conversion_rate")}
               mono
               valueClassName="ph-dd-num"
             >
-              {decimal(data.successRate)}%
+              {decimal(data.conversionRate)}%
             </PhoneStat>
             <PhoneStat
               term={t("stats.avg_apps")}
@@ -249,7 +249,7 @@ export function AdminScreen() {
         active30d: data.active_users_30d,
         new7d: data.new_users_7d,
         applications: data.total_applications,
-        successRate: data.global_success_rate,
+        conversionRate: data.global_conversion_rate,
         avgPerUser: data.avg_applications_per_user,
       }))}
       growth={mapLoad(fromQuery(growth), (points) =>

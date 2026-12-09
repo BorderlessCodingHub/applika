@@ -456,7 +456,7 @@ describe("Dashboard words in Portuguese", () => {
       "Média / usuário",
       "Total de ofertas",
       "Total de recusas",
-      "Taxa de sucesso",
+      "Taxa de conversão",
       "Taxa de encerramento",
       "Candidaturas (30 dias)",
     ]) {

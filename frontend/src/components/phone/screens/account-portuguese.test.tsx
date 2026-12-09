@@ -3,7 +3,6 @@ import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import AccountRoute from "@/app/(protected)/account/page";
-import InsightsRoute from "@/app/(protected)/insights/page";
 import { AppShell } from "@/components/layout/app-shell";
 import { navItemsFor } from "@/components/layout/nav";
 import { CycleProvider } from "@/contexts/cycle-context";
@@ -111,7 +110,7 @@ describe("phone shell in Portuguese", () => {
       within(nav)
         .getAllByRole("link")
         .map((tab) => tab.textContent),
-    ).toEqual(["Hoje", "Funil", "Agenda", "Insights"]);
+    ).toEqual(["Hoje", "Funil", "Agenda"]);
     expect(
       screen.getByRole("button", { name: "Adicionar" }),
     ).toBeInTheDocument();
@@ -126,20 +125,13 @@ describe("phone shell in Portuguese", () => {
     ["/applications/new-with-cv", "Candidaturas"],
     ["/admin/features/view", "Recursos"],
     ["/admin/supports", "Admin"],
+    ["/insights/platforms", "Hoje"],
   ])("names the back link on %s %s", async (path, label) => {
     await renderPhone(path);
 
     expect(
       within(screen.getByRole("banner")).getByRole("link"),
     ).toHaveAccessibleName(label);
-  });
-
-  it("titles Insights", async () => {
-    await renderPhone("/insights", <InsightsRoute />);
-
-    expect(
-      screen.getByRole("heading", { level: 1, name: "Insights" }),
-    ).toBeInTheDocument();
   });
 });
 
