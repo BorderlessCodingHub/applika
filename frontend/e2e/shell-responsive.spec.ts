@@ -50,6 +50,7 @@ const PRIMARY_LABELS = [
   "Jobs",
   "CVs",
   "Agenda",
+  "Insights",
   "Reports",
   "Cycles",
   "Profile",

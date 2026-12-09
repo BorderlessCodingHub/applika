@@ -35,7 +35,9 @@ export function useCompanyProfile(companyId: string | null) {
     queryKey: COMPANY_QUERY_KEY.profile(companyId ?? ""),
     queryFn: () => services.companies.getProfile(companyId as string),
     enabled: companyId !== null,
-    staleTime: 60 * 1000,
+    // Other users' reports move a company across the floor at any time:
+    // every page and row that opens reads it again.
+    staleTime: 0,
   });
 }
 
@@ -63,7 +65,7 @@ export function useCompanyReports(
       return loaded < last.total ? loaded : undefined;
     },
     enabled: companyId !== null,
-    staleTime: 60 * 1000,
+    staleTime: 0,
   });
 }
 
