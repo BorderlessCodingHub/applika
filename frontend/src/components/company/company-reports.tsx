@@ -97,7 +97,10 @@ export function CompanyReports({
     profile.enough_reports ? companyId : null,
     stage,
   );
-  const listBelow = reports.data?.pages[0]?.enough_reports === false;
+  // Any page read below the floor (a later "Show more" after a flag hid a
+  // report) drops the whole section, not only that page.
+  const listBelow =
+    reports.data?.pages.some((page) => !page.enough_reports) ?? false;
   const above = profile.enough_reports && !listBelow ? profile : null;
 
   const pickStage = (next: string | null) => {

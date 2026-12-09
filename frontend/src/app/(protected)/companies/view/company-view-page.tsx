@@ -49,7 +49,9 @@ function CompanyView() {
   if (!companyId || status === 404 || status === 422) {
     return <NotFoundMessage variant="shell" />;
   }
-  if (profile.isError) {
+  // A re-read that fails (a chip tap, a flag) keeps the page it already
+  // shows: only a first read that fails takes the whole page.
+  if (profile.isError && !profile.data) {
     return (
       <div
         role="alert"

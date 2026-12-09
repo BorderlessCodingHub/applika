@@ -1,5 +1,5 @@
 import { QueryClient } from "@tanstack/react-query";
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AxiosError, AxiosHeaders } from "axios";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -549,6 +549,129 @@ describe("the company page above the floor", () => {
     expect(section.querySelector('[data-slot="company-stages"]')).toBeNull();
     // A filter change reads the profile again.
     expect(getProfile).toHaveBeenCalledTimes(2);
+  });
+
+  it("says Not enough reports yet when a later page finds the company below the floor", async () => {
+    // Four on the first page; meanwhile a third flag hid a report, and Show
+    // more finds two authors left.
+    getProfile.mockResolvedValue(ABOVE);
+    listReports.mockImplementation((_id: string, params: { offset?: number }) =>
+      Promise.resolve(
+        (params.offset ?? 0) === 0
+          ? ({
+              enough_reports: true,
+              items: [report(1), report(2), report(3), report(4)],
+              total: 6,
+            } satisfies CompanyReportsPage)
+          : BELOW_PAGE,
+      ),
+    );
+    const user = userEvent.setup();
+    await renderPhoneScreen("/companies/view", <CompanyViewPage />, {
+      features: REPORTS,
+    });
+    const section = await reportsSection();
+    await user.click(
+      within(section).getByRole("button", { name: "Show 2 more" }),
+    );
+
+    expect(
+      await within(section).findByText("Not enough reports yet"),
+    ).toBeVisible();
+    expect(listReports).toHaveBeenLastCalledWith("c1", {
+      offset: 4,
+      limit: 4,
+    });
+    expect(section).not.toHaveTextContent(/reports? from candidates/);
+    expect(section.querySelector('[data-slot="company-stages"]')).toBeNull();
+    expect(section.querySelector('[data-slot="company-filters"]')).toBeNull();
+    expect(
+      section.querySelectorAll('[data-slot="company-report"]'),
+    ).toHaveLength(0);
+    expect(section).toHaveAttribute("data-enough", "false");
+  });
+
+  it("keeps the page when the profile fails to read again on a chip tap", async () => {
+    getProfile.mockResolvedValue(ABOVE);
+    serveReports();
+    const user = userEvent.setup();
+    await renderPhoneScreen("/companies/view", <CompanyViewPage />, {
+      features: REPORTS,
+    });
+    const section = await reportsSection();
+    getProfile.mockRejectedValue(new Error("Network Error"));
+    await user.click(within(section).getByRole("button", { name: "Outcomes" }));
+
+    await waitFor(() => expect(getProfile).toHaveBeenCalledTimes(2));
+    // The failed read has settled: the stage's list came after it.
+    await waitFor(() =>
+      expect(
+        screen
+          .getByRole("region", { name: "Interview reports" })
+          .querySelectorAll('[data-slot="company-report"]'),
+      ).toHaveLength(1),
+    );
+    // One more turn for the failed read to land: a page it took would be
+    // gone by then.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(
+      screen.queryByText("Couldn't load this company's reports."),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("region", { name: "Interview reports" }),
+    ).toHaveTextContent("6 reports from candidates");
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Northwind Labs" }),
+    ).toBeInTheDocument();
+  });
+
+  it("gives focus back to Flag when the dialog is cancelled at md and up", async () => {
+    getProfile.mockResolvedValue(ABOVE);
+    serveReports();
+    const user = userEvent.setup();
+    const { viewport } = renderPhonePage(<CompanyViewPage />, {
+      features: REPORTS,
+    });
+    viewport.setPhone(false);
+    const desk = await waitFor(() => {
+      const node = document.querySelector<HTMLElement>(
+        '[data-slot="company-desktop"]',
+      );
+      expect(node?.querySelector('[data-report="pub-1"]')).toBeTruthy();
+      return node!;
+    });
+    const flag = within(
+      desk.querySelector<HTMLElement>('[data-report="pub-1"]')!,
+    ).getByRole("button", { name: "Flag" });
+
+    await user.click(flag);
+    const dialog = await screen.findByRole("dialog", {
+      name: "Flag this report",
+    });
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(flag).toHaveFocus();
+
+    await user.click(flag);
+    await screen.findByRole("dialog", { name: "Flag this report" });
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(flag).toHaveFocus();
+
+    // Opened with the page itself focused (a mouse click on Safari or
+    // Firefox for macOS focuses no button): the reports heading takes it.
+    flag.blur();
+    expect(document.activeElement).toBe(document.body);
+    fireEvent.click(flag);
+    await screen.findByRole("dialog", { name: "Flag this report" });
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(
+      within(desk).getByRole("heading", {
+        level: 2,
+        name: "Interview reports",
+      }),
+    ).toHaveFocus();
   });
 
   it("says a refused flag once, inside the dialog, at md and up", async () => {
