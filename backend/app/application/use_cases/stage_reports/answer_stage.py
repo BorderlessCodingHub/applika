@@ -159,16 +159,14 @@ class StageAnswerer:
         )
 
     async def write(
-        self,
-        event: TimelineEventModel,
-        content: ReportContent,
-        existing: StageReportModel | None = None,
+        self, event: TimelineEventModel, content: ReportContent
     ) -> StageReportModel:
+        """Write ``content`` as ``event``'s report, replacing in place the
+        one the event holds when the write happens (read under the
+        event's lock, :meth:`StageReportRepository.save`)."""
         if not content.skipped and event.occurred is not True:
             event.occurred = True
-        return await self.report_repo.save(
-            event.id, event.user_id, content, existing
-        )
+        return await self.report_repo.save(event.id, event.user_id, content)
 
 
 def own_report(report: StageReportModel | None) -> OwnReportDTO | None:

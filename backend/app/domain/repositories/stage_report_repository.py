@@ -319,19 +319,21 @@ class StageReportRepository:
         timeline_event_id: int,
         user_id: int,
         content: ReportContent,
-        existing: StageReportModel | None,
     ) -> StageReportModel:
-        """Create the event's report, or replace ``existing`` in place
+        """Create the event's report, or replace the one it holds in place
         (its ``public_id`` kept). Flushes only: the caller commits.
 
         The event's row is locked first (``FOR NO KEY UPDATE``, what an
         UPDATE of it takes), before the report's row is created or
         rewritten: every writer locks the event, then the report, so an
         edit that wrote the event and an answer that will set its
-        ``occurred`` wait for each other in that one order. An event
+        ``occurred`` wait for each other in that one order. The report is
+        read afresh under that lock: a writer that waited writes over what
+        the one before it committed (its topics, a skip, or a row it
+        deleted), never over the row it read before it waited. An event
         deleted since it was read is 404 EVT-1001."""
         await self._lock_event(timeline_event_id)
-        report = existing
+        report = await self._held(timeline_event_id, user_id)
         if report is None:
             report = await self._claim(timeline_event_id, user_id, content)
         report.topics.clear()
@@ -355,6 +357,16 @@ class StageReportRepository:
         await self.session.flush()
         return report
 
+    async def _held(
+        self, timeline_event_id: int, user_id: int
+    ) -> StageReportModel | None:
+        return await self.session.scalar(
+            self._select().where(
+                StageReportModel.timeline_event_id == timeline_event_id,
+                StageReportModel.user_id == user_id,
+            )
+        )
+
     async def _claim(
         self, timeline_event_id: int, user_id: int, content: ReportContent
     ) -> StageReportModel:
@@ -376,12 +388,7 @@ class StageReportRepository:
                 constraint='uq_stage_reports_timeline_event_id'
             )
         )
-        report = await self.session.scalar(
-            self._select().where(
-                StageReportModel.timeline_event_id == timeline_event_id,
-                StageReportModel.user_id == user_id,
-            )
-        )
+        report = await self._held(timeline_event_id, user_id)
         assert report is not None
         return report
 
