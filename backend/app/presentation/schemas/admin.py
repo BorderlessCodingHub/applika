@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, StrictBool
+from pydantic import BaseModel, ConfigDict, Field, StrictBool
 
 from app.lib.types import SnowflakeID
 from app.presentation.schemas import BaseSchema
@@ -14,7 +14,15 @@ class AdminPlatformStatsSchema(BaseSchema):
     total_offers: int
     total_denials: int
     avg_applications_per_user: float
-    global_success_rate: float
+    global_success_rate: float = Field(
+        deprecated=True,
+        description='Offers over all applications, as a percentage. '
+        'Replaced by global_conversion_rate.',
+    )
+    global_conversion_rate: float = Field(
+        description='Applications with an initial screening interview over '
+        'all applications, as a percentage, one decimal.',
+    )
     new_users_7d: int
     total_finalized: int = 0
     finalization_rate: float = 0

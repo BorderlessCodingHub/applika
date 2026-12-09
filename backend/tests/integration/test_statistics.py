@@ -149,6 +149,8 @@ async def test_general_statistics(
     assert data['offers'] == 1, msg(1, data['offers'])
     assert data['denials'] == 1, msg(1, data['denials'])
     assert data['success_rate'] == 33.3
+    # Applications 1 and 2 carry an initial screening interview; 3 none.
+    assert data['conversion_rate'] == 66.7
     # AC23: application 1 is closed, 2 and 3 are open.
     assert data['active'] == 2, msg(2, data['active'])
 

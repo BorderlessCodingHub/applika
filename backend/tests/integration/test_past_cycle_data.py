@@ -92,16 +92,18 @@ async def _seed_and_archive(
     ]
     # Pad to 10 apps to meet minimum cycle requirement
     for i in range(4, 11):
-        old_apps.append(ApplicationModel(
-            id=i,
-            user_id=bd['user'].id,
-            platform_id=bd['plat_linkedin'].id,
-            company_id=None,
-            company_name=f'Filler Co {i}',
-            role='Engineer',
-            mode='active',
-            application_date=today - timedelta(days=15),
-        ))
+        old_apps.append(
+            ApplicationModel(
+                id=i,
+                user_id=bd['user'].id,
+                platform_id=bd['plat_linkedin'].id,
+                company_id=None,
+                company_name=f'Filler Co {i}',
+                role='Engineer',
+                mode='active',
+                application_date=today - timedelta(days=15),
+            )
+        )
     db_session.add_all(old_apps)
     await db_session.flush()
 
@@ -112,35 +114,43 @@ async def _seed_and_archive(
     }
     db_session.add_all([
         TimelineEventModel(
-            id=1, application_id=1, user_id=bd['user'].id,
-            event_date=today - timedelta(days=28), **screening,
+            id=1,
+            application_id=1,
+            user_id=bd['user'].id,
+            event_date=today - timedelta(days=28),
+            **screening,
         ),
         TimelineEventModel(
-            id=2, application_id=1, user_id=bd['user'].id,
+            id=2,
+            application_id=1,
+            user_id=bd['user'].id,
             event_type=EventType.OFFER,
             event_date=today - timedelta(days=15),
             **ts.offer_salary('3000'),
         ),
         TimelineEventModel(
-            id=3, application_id=2, user_id=bd['user'].id,
-            event_date=today - timedelta(days=22), **screening,
+            id=3,
+            application_id=2,
+            user_id=bd['user'].id,
+            event_date=today - timedelta(days=22),
+            **screening,
         ),
     ])
 
     # -- Reports for old cycle
-    db_session.add(_make_report(
-        id=1,
-        user_id=bd['user'].id,
-        report_day=1,
-        start_date=today - timedelta(days=30),
-        phase=1,
-    ))
+    db_session.add(
+        _make_report(
+            id=1,
+            user_id=bd['user'].id,
+            report_day=1,
+            start_date=today - timedelta(days=30),
+            phase=1,
+        )
+    )
     await db_session.commit()
 
     # -- Create cycle (archives current apps + reports)
-    resp = await async_client.post(
-        '/cycles', json={'name': 'Past Cycle Q4'}
-    )
+    resp = await async_client.post('/cycles', json={'name': 'Past Cycle Q4'})
     assert resp.status_code == 201, msg(201, resp.status_code)
     cycle_id = resp.json()['id']
 
@@ -157,13 +167,15 @@ async def _seed_and_archive(
             application_date=today - timedelta(days=2),
         ),
     ])
-    db_session.add(_make_report(
-        id=20,
-        user_id=bd['user'].id,
-        report_day=1,
-        start_date=today - timedelta(days=2),
-        phase=1,
-    ))
+    db_session.add(
+        _make_report(
+            id=20,
+            user_id=bd['user'].id,
+            report_day=1,
+            start_date=today - timedelta(days=2),
+            phase=1,
+        )
+    )
     await db_session.commit()
 
     return cycle_id
@@ -173,15 +185,14 @@ async def _seed_and_archive(
 # Applications filtered by cycle_id
 # ---------------------------------------------------------------------------
 
+
 async def test_past_cycle_applications(
     async_client: AsyncClient, db_session: AsyncSession
 ):
     cycle_id = await _seed_and_archive(async_client, db_session)
 
     # Past cycle should have 10 apps
-    resp = await async_client.get(
-        f'/applications?cycle_id={cycle_id}'
-    )
+    resp = await async_client.get(f'/applications?cycle_id={cycle_id}')
     assert resp.status_code == 200
     data = resp.json()
     assert len(data) == 10, msg(10, len(data))
@@ -201,6 +212,7 @@ async def test_past_cycle_applications(
 # Statistics filtered by cycle_id
 # ---------------------------------------------------------------------------
 
+
 async def test_past_cycle_general_statistics(
     async_client: AsyncClient, db_session: AsyncSession
 ):
@@ -211,9 +223,7 @@ async def test_past_cycle_general_statistics(
     )
     assert resp.status_code == 200
     data = resp.json()
-    assert data['total_applications'] == 10, msg(
-        10, data['total_applications']
-    )
+    assert data['total_applications'] == 10, msg(10, data['total_applications'])
 
     # Current cycle should have 1
     resp_current = await async_client.get('/applications/statistics')
@@ -254,9 +264,7 @@ async def test_past_cycle_conversion_rate(
     data = resp.json()
     stages = {(i['event_type'], i['interview_type']): i for i in data}
     assert len(data) == 9
-    assert stages[('interview', 'initial_screening')][
-        'total_applications'
-    ] == 2
+    assert stages[('interview', 'initial_screening')]['total_applications'] == 2
     assert stages[('interview', 'initial_screening')]['conversion_rate'] == 20.0
     assert stages[('offer', None)]['conversion_rate'] == 10.0
 
@@ -293,6 +301,8 @@ async def test_past_cycle_general_statistics_offers(
 
     assert (past['offers'], past['denials']) == (1, 0)
     assert past['success_rate'] == 10.0
+    # The cycle's initial screenings: applications 1 and 2.
+    assert past['conversion_rate'] == 20.0
 
 
 async def test_closed_application_swept_into_a_cycle_stays_closed(
@@ -362,6 +372,7 @@ async def test_past_cycle_trends(
 # Reports filtered by cycle_id
 # ---------------------------------------------------------------------------
 
+
 async def test_past_cycle_reports(
     async_client: AsyncClient, db_session: AsyncSession, reports_badge
 ):
@@ -390,6 +401,7 @@ async def test_past_cycle_reports(
 # Cycles list ordered by created_at DESC
 # ---------------------------------------------------------------------------
 
+
 async def test_cycles_ordered_by_creation_date(
     async_client: AsyncClient, db_session: AsyncSession
 ):
@@ -413,6 +425,7 @@ async def test_cycles_ordered_by_creation_date(
 # ---------------------------------------------------------------------------
 # Empty past cycle returns zero/empty data
 # ---------------------------------------------------------------------------
+
 
 async def test_nonexistent_cycle_returns_empty(
     async_client: AsyncClient, db_session: AsyncSession
