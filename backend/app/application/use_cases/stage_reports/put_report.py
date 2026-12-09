@@ -68,6 +68,9 @@ class PutStageReportUseCase:
         )
         try:
             report = await answerer.write(event, content)
+            # Checked against the event as locked above: its kind is the
+            # content's, so the write always lands.
+            assert report is not None
             await self.report_repo.commit()
         except Exception:
             await self.report_repo.rollback()

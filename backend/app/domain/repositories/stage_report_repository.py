@@ -14,7 +14,8 @@ two answers one after the other would (``uq_stage_reports_timeline_event_id``
 is never a 500). :meth:`StageReportRepository.save` locks the event's row
 before it writes the report's, whether it creates the report or replaces
 it: an edit of the event and a report that sets ``occurred`` queue on the
-event, never deadlock.
+event, never deadlock. It writes nothing when the event's type no longer
+gives the report's kind (an edit changed it after the report was checked).
 
 The company page (ADR-0029, the one exception to ADR-0004, content only)
 reads the *visible* reports of a public company: not skipped, not hidden
@@ -319,7 +320,7 @@ class StageReportRepository:
         timeline_event_id: int,
         user_id: int,
         content: ReportContent,
-    ) -> StageReportModel:
+    ) -> StageReportModel | None:
         """Create the event's report, or replace the one it holds in place
         (its ``public_id`` kept). Flushes only: the caller commits.
 
@@ -327,12 +328,17 @@ class StageReportRepository:
         UPDATE of it takes), before the report's row is created or
         rewritten: every writer locks the event, then the report, so an
         edit that wrote the event and an answer that will set its
-        ``occurred`` wait for each other in that one order. The report is
-        read afresh under that lock: a writer that waited writes over what
-        the one before it committed (its topics, a skip, or a row it
-        deleted), never over the row it read before it waited. An event
-        deleted since it was read is 404 EVT-1001."""
-        await self._lock_event(timeline_event_id)
+        ``occurred`` wait for each other in that one order. The event and
+        its report are read afresh under that lock: a writer that waited
+        writes over what the one before it committed (its topics, a skip,
+        or a row it deleted), never over the row it read before it waited.
+        ``None``, and nothing written, when the event's type no longer
+        gives ``content``'s kind: an edit turned it into another kind of
+        stage after ``content`` was checked, and that stage is asked anew.
+        An event deleted since it was read is 404 EVT-1001."""
+        event = await self._lock_event(timeline_event_id)
+        if event.event_type is None or event.event_type.value != content.kind:
+            return None
         report = await self._held(timeline_event_id, user_id)
         if report is None:
             report = await self._claim(timeline_event_id, user_id, content)
@@ -370,10 +376,12 @@ class StageReportRepository:
     async def _claim(
         self, timeline_event_id: int, user_id: int, content: ReportContent
     ) -> StageReportModel:
-        """The event's report row, made now as an empty skip, or the one a
-        concurrent first answer made a moment ago (``ON CONFLICT DO
-        NOTHING`` waits for it): :meth:`save` then writes into it. The
-        caller holds the event's lock."""
+        """The event's report row, made now as an empty skip: :meth:`save`
+        then writes into it. The caller holds the event's lock and found no
+        row under it, so no other writer can make one meanwhile; ``ON
+        CONFLICT DO NOTHING`` is defensive, for a writer that would insert
+        without that lock (none does): it waits for that row and writes
+        into it, never a 500."""
         await self.session.execute(
             insert(StageReportModel)
             .values(
@@ -392,14 +400,19 @@ class StageReportRepository:
         assert report is not None
         return report
 
-    async def _lock_event(self, timeline_event_id: int) -> None:
+    async def _lock_event(self, timeline_event_id: int) -> TimelineEventModel:
+        """The event, its row locked, read as it stands now (the session's
+        copy refreshed: its type and ``occurred`` are the committed ones);
+        404 EVT-1001 when it is gone."""
         locked = await self.session.scalar(
-            select(TimelineEventModel.id)
+            select(TimelineEventModel)
             .where(TimelineEventModel.id == timeline_event_id)
             .with_for_update(key_share=True)
+            .execution_options(populate_existing=True)
         )
         if locked is None:
             raise ResourceNotFound(EVENT_GONE, ErrorCode.EVT_EVENT_NOT_FOUND)
+        return locked
 
     async def delete(self, report: StageReportModel) -> None:
         """Delete ``report`` and its topics. Flushes only: the caller
