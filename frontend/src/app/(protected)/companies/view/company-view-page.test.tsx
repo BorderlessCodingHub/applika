@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { AxiosError, AxiosHeaders } from "axios";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { useCompanyProfile } from "@/hooks/use-company-reports";
 import { renderPhonePage, renderPhoneScreen } from "@/test/phone-screens";
 import type {
   CompanyProfile,
@@ -46,6 +47,12 @@ vi.mock("@/services/services", () => ({
 }));
 
 const REPORTS: MyFeature[] = [{ key: "interview_reports", stage: "beta" }];
+
+/** Reads the page's profile query beside it and says whether it failed. */
+function ProfileProbe() {
+  const { isError } = useCompanyProfile("c1");
+  return <output data-testid="profile-probe" data-error={String(isError)} />;
+}
 
 const BELOW: CompanyProfile = {
   id: "c1",
@@ -597,13 +604,14 @@ describe("the company page above the floor", () => {
     const user = userEvent.setup();
     await renderPhoneScreen("/companies/view", <CompanyViewPage />, {
       features: REPORTS,
+      extra: <ProfileProbe />,
     });
     const section = await reportsSection();
     getProfile.mockRejectedValue(new Error("Network Error"));
     await user.click(within(section).getByRole("button", { name: "Outcomes" }));
 
     await waitFor(() => expect(getProfile).toHaveBeenCalledTimes(2));
-    // The failed read has settled: the stage's list came after it.
+    // The stage's list came after the failed read.
     await waitFor(() =>
       expect(
         screen
@@ -611,9 +619,14 @@ describe("the company page above the floor", () => {
           .querySelectorAll('[data-slot="company-report"]'),
       ).toHaveLength(1),
     );
-    // One more turn for the failed read to land: a page it took would be
-    // gone by then.
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    // The failed read has rendered: the probe reads the page's own query,
+    // and re-renders with it, so a page it took would be gone by now.
+    await waitFor(() =>
+      expect(screen.getByTestId("profile-probe")).toHaveAttribute(
+        "data-error",
+        "true",
+      ),
+    );
     expect(
       screen.queryByText("Couldn't load this company's reports."),
     ).not.toBeInTheDocument();

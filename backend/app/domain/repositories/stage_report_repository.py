@@ -335,7 +335,12 @@ class StageReportRepository:
         ``None``, and nothing written, when the event's type no longer
         gives ``content``'s kind: an edit turned it into another kind of
         stage after ``content`` was checked, and that stage is asked anew.
-        An event deleted since it was read is 404 EVT-1001."""
+        An event deleted since it was read is 404 EVT-1001.
+
+        What the caller changed on this session and not yet flushed (the
+        session does not autoflush) is written once the event is locked,
+        never before, so the fresh read under the lock returns it instead
+        of throwing it away (:meth:`_lock_event`)."""
         event = await self._lock_event(timeline_event_id)
         if event.event_type is None or event.event_type.value != content.kind:
             return None
@@ -404,16 +409,31 @@ class StageReportRepository:
         """The event, its row locked, read as it stands now (the session's
         copy refreshed: its type and ``occurred`` are what the writer it
         waited for left, or what this transaction wrote); 404 EVT-1001 when
-        it is gone."""
-        locked = await self.session.scalar(
-            select(TimelineEventModel)
-            .where(TimelineEventModel.id == timeline_event_id)
-            .with_for_update(key_share=True)
-            .execution_options(populate_existing=True)
-        )
+        it is gone.
+
+        In this order: the lock, read on the id alone (the session's copy
+        and the caller's unflushed changes to it are left as they are), so
+        no row is written before the event is locked; then those changes,
+        to the event or to any other row, are written; then the event is
+        read back over the session's copy. A pending change to an event
+        deleted meanwhile is the 404, never a write that finds no row."""
+        with self.session.no_autoflush:
+            locked = await self.session.scalar(
+                select(TimelineEventModel.id)
+                .where(TimelineEventModel.id == timeline_event_id)
+                .with_for_update(key_share=True)
+            )
         if locked is None:
             raise ResourceNotFound(EVENT_GONE, ErrorCode.EVT_EVENT_NOT_FOUND)
-        return locked
+        await self.session.flush()
+        event = await self.session.scalar(
+            select(TimelineEventModel)
+            .where(TimelineEventModel.id == timeline_event_id)
+            .execution_options(populate_existing=True)
+        )
+        # Locked above: no other transaction can delete it meanwhile.
+        assert event is not None
+        return event
 
     async def delete(self, report: StageReportModel) -> None:
         """Delete ``report`` and its topics. Flushes only: the caller

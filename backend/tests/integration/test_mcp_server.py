@@ -13,6 +13,7 @@ token's life: 401 ``AUTH-1051`` + ``WWW-Authenticate``, 503 fail closed,
 end, refresh, the archived-cycle refusal and the ``cvs`` gate.
 """
 
+import asyncio
 import base64
 import copy
 import json
@@ -57,7 +58,7 @@ from app.application.use_cases.timeline_events.create import (
     CreateTimelineEventUseCase,
 )
 from app.config.settings import ACCESS_COOKIE_NAME, REFRESH_COOKIE_NAME, envs
-from app.core.enums import EventType, InterviewType
+from app.core.enums import DeniedReason, EventType, InterviewType
 from app.domain.models import (
     ApplicationModel,
     CompanyModel,
@@ -107,6 +108,7 @@ from tests.integration.mcp_client import (
     rpc,
     tool_names,
 )
+from tests.integration.test_stage_reports_api import _waiting_on_a_lock
 from tests.integration.test_tailored_cv_api import base_cv_payload
 from tests.sessions_seed import live_access_token, open_mcp_token, open_session
 
@@ -2164,6 +2166,75 @@ async def test_event_and_reports_roll_back_together(
     )
     assert len(events) == 1
     assert events[0].occurred is False
+
+
+async def test_a_pending_report_dropped_as_stale_is_named_pending_again(
+    mcp: AsyncClient, mcp_token_read_write, async_engine, interview_reports_beta
+):
+    """``add_timeline_event`` answers the last stage, an interview, with
+    ``pending_report``; an edit turned that interview into a denial and
+    committed before the answer was written. The answer is not written
+    and the event is added (the use case's own test, in
+    ``test_stage_reports_api.py``); the answer tells the AI app that the
+    stage, now a denial, still waits for its report."""
+    token = mcp_token_read_write.token
+    mine = await _seed(async_engine, USER.id)
+    await _set_occurred(async_engine, mine.event_id, True)
+    maker = async_sessionmaker(
+        bind=async_engine, expire_on_commit=False, autoflush=False
+    )
+    async with maker() as editing:
+        events = TimelineEventRepository(editing)
+        event = await events.get_by_id_and_user_id(
+            mine.event_id, mine.application_id, USER.id, lock=True
+        )
+        assert event is not None
+        # The edit has written the denial, not yet committed it.
+        await events.update(
+            event,
+            {
+                'event_type': EventType.DENIED,
+                'interview_type': None,
+                'denied_reason': DeniedReason.UNKNOWN,
+            },
+            commit=False,
+        )
+        adding = asyncio.create_task(
+            call(
+                mcp,
+                token,
+                'add_timeline_event',
+                {
+                    'application_id': str(mine.application_id),
+                    'event_type': 'interview',
+                    'interview_type': 'final',
+                    'event_date': '2025-12-09',
+                    'pending_report': {
+                        'event_id': str(mine.event_id),
+                        **REPORT,
+                    },
+                },
+            )
+        )
+        async with _waiting_on_a_lock(async_engine, adding):
+            await editing.commit()
+            answer = await asyncio.wait_for(adding, timeout=10)
+
+    body = _ok_nudged(answer)
+    _validates_output('add_timeline_event', answer)
+    assert body['report_status'] == 'not_yet'
+    assert _pending_ids(answer) == [str(mine.event_id)]
+    assert body['pending_reports'][0]['event_type'] == 'denied'
+    assert body['pending_reports'][0]['interview_type'] is None
+    nudge = answer['_meta']['applika.dev/reports']
+    assert nudge.startswith('Report pending: Denied, 2025-12-02')
+    assert await _rows(async_engine, StageReportModel) == []
+    events_now = await _rows(
+        async_engine,
+        TimelineEventModel,
+        TimelineEventModel.application_id == mine.application_id,
+    )
+    assert len(events_now) == 2
 
 
 @pytest.mark.parametrize(
