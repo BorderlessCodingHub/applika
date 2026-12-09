@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import {
   BarChart3,
   Building2,
+  Flag,
   FlaskConical,
   Globe,
   ListOrdered,
@@ -16,7 +17,7 @@ import { useTranslations } from "next-intl";
 
 import { cn } from "@/lib/utils";
 
-/** The eight sections, in order; the phone's admin header shows the same ones as chips. Interview types (ADR-0029) is admin only, not beta-gated. */
+/** The nine sections, in order; the phone's admin header shows the same ones as chips. Interview types and Flagged reports (ADR-0029) are admin only, not beta-gated. */
 export const ADMIN_TABS: readonly {
   href: string;
   label: AdminTab;
@@ -35,6 +36,7 @@ export const ADMIN_TABS: readonly {
     label: "interviewTypes",
     icon: ListOrdered,
   },
+  { href: "/admin/flagged-reports", label: "flaggedReports", icon: Flag },
 ];
 
 export type AdminTab =
@@ -45,7 +47,8 @@ export type AdminTab =
   | "jobs"
   | "features"
   | "reportWebhooks"
-  | "interviewTypes";
+  | "interviewTypes"
+  | "flaggedReports";
 
 export function AdminNav() {
   const pathname = usePathname();

@@ -153,9 +153,10 @@ describe("Admin section nav in Portuguese", () => {
       "Recursos",
       "Webhooks",
       "Tipos de entrevista",
+      "Sinalizações",
     ]);
-    // The eighth tab (ADR-0029) makes the row scroll sideways; Portuguese
-    // must still not run longer than the English row.
+    // The eighth and ninth tabs (ADR-0029) make the row scroll sideways;
+    // Portuguese must still not run longer than the English row.
     const english = ADMIN_TABS.map((tab) => en.admin.nav[tab.label]).join("");
     expect(labels.join("").length).toBeLessThanOrEqual(english.length);
     expect(within(nav).getByRole("link", { name: "Empresas" })).toHaveAttribute(
@@ -180,6 +181,7 @@ describe("Admin section nav in Portuguese", () => {
       "Features",
       "Report webhooks",
       "Interview types",
+      "Flagged reports",
     ]);
   });
 });

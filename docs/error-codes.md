@@ -18,20 +18,20 @@ is written `<name>`, and `<name>` is a key of `params`.
 | AUTH | Sign-in, sessions, tokens, GitHub restore, MCP tokens (and the retired CLI sign-in and device codes) | 52 |
 | USR | The signed-in user (`/users/me*`) and user lookups | 1 |
 | APP | Applications, drafts, finalize, reopen (and the retired compatibility step routes) | 14 |
-| EVT | Application timeline events and their stage reports | 17 |
+| EVT | Application timeline events and their stage reports | 18 |
 | CAT | Companies, platforms, supports | 5 |
 | CV | Master CVs, CV copies, fit, exports | 10 |
 | JOB | Jobs, dismissals, saved searches | 4 |
 | CYC | Cycles | 2 |
 | RPT | Reports and the membership badges they need | 8 |
 | FDB | Feedback (no error of its own yet) | 0 |
-| ADM | Every `/admin/*` route | 23 |
+| ADM | Every `/admin/*` route | 24 |
 
 ## Codes
 
 | code | status | detail (English) | params | description | raised by |
 |---|---|---|---|---|---|
-| GEN-1001 | 404 | `Not Found` | — | No route matches the path, or the route belongs to a beta feature the caller cannot see. Both answers are byte-equal (ADR-0018). An interview type or report stage type key with no row on an admin route answers the same. | router (unknown path); `require_feature`; `/admin/interview-types/{key}*`, `/admin/report-stage-types/{key}*` |
+| GEN-1001 | 404 | `Not Found` | — | No route matches the path, or the route belongs to a beta feature the caller cannot see. Both answers are byte-equal (ADR-0018). An interview type or report stage type key with no row on an admin route answers the same, and so does a company page of a private or unknown company. | router (unknown path); `require_feature`; `/admin/interview-types/{key}*`, `/admin/report-stage-types/{key}*`; `GET /companies/{company_id}/profile`, `GET /companies/{company_id}/reports` |
 | GEN-1002 | 405 | `Method Not Allowed` | — | The path exists but not for this HTTP method. The `Allow` header is kept. | router |
 | GEN-1003 | 422 | (FastAPI list of field errors) | — | The request failed validation. `detail` is the unchanged list of field errors; `NoInputEchoRoute` routes drop `input` from it. One code for every validation error. A timeline write or a close that sends `occurred`, `report` or `pending_report` without the interview reports feature answers it too, with the sentence `occurred, report and pending_report need the interview reports feature` (ADR-0018, a value the caller may not send). | every route; `NoInputEchoRoute`; timeline event create and update, finalize (`timeline_reports.py`) |
 | GEN-1004 | 429 | `Too many requests. Try again in <seconds> seconds.` | `seconds` | The API rate limit for the caller is spent (ADR-0015). `Retry-After` and the `X-RateLimit-*` headers are kept; `params.seconds` equals `Retry-After`. | `RateLimitMiddleware` |
@@ -123,6 +123,7 @@ is written `<name>`, and `<name>` is a key of `params`.
 | EVT-1015 | 422 | `pending_report.event_id names no stage of this application that is waiting for its report` | — | `pending_report` names an event that is not this application's, or whose report status is neither `pending` nor `not_yet`. | MCP `add_timeline_event`, `finalize_application` (`guard_last_stage.py`) |
 | EVT-1016 | 422 | `Incomplete or invalid report: <field>` | `field` | A report misses a field its kind needs, holds one out of range (topics 1 to 8 of 40 characters, difficulty 1 to 5, notes 1 to 1000 characters, a stage name of 40), names a value its kind does not take, or a skip carries content. `params.field` is the first field at fault. | `PUT /applications/{id}/timeline/{event_id}/report`; MCP `report` and `pending_report` (`validate_report.py`) |
 | EVT-1017 | 409 | `The last stage, <stage> (<date>), has no report yet. Report it or skip it before you continue.` | `stage`, `date` | With interview reports, adding an event or closing an open application while the last stage on the timeline has no answer (logged as not happened, or happened with neither a report nor a skip), and the call does not answer it. `params.stage` names it ("Technical interview", "Offer"), `params.date` is its `YYYY-MM-DD` date. Nothing is saved (R-028). The MCP tools add how to answer it in the same call: `Ask the user how it went and send it as pending_report in this call, or send pending_report with "skipped": true if they would rather not share it.` | `POST /applications/{id}/timeline`, `POST /applications/{id}/finalize`; MCP `add_timeline_event`, `finalize_application` (`guard_last_stage.py`) |
+| EVT-1018 | 404 | `Report not found` | — | The stage report's `public_id` names no report the caller can see on a company page: unknown, skipped, hidden by flags, removed, or at a company that is private, has none or is below the report floor. A report the caller already flagged answers 204 instead (a repeat flag). On the admin routes: no report has this `public_id`. | `POST /stage-reports/{public_id}/flags` (`flag_report.py`); `POST /admin/flagged-reports/{public_id}/restore`, `POST /admin/flagged-reports/{public_id}/remove` |
 | CAT-1001 | 404 | `Company not found` | — | The company does not exist or is not visible to the caller. | catalog resolve, drafts, admin company routes |
 | CAT-1002 | 404 | `Platform not found` | — | The platform does not exist or is not visible to the caller. | catalog resolve, draft from a job, admin platform routes |
 | CAT-1003 | 409 | `A platform with this name already exists: <name>` | `name` | The caller already sees a platform with this name, ignoring case. `params.name` is that platform's name. | `POST /platforms` |
@@ -175,3 +176,4 @@ is written `<name>`, and `<name>` is a key of `params`.
 | ADM-1021 | 409 | `A system type cannot be archived, deleted or remapped` | — | Archiving, restoring or deleting the system rows `unknown` (interview type) and `other` (report stage type), or making `unknown` pre-fill another stage. | `/admin/interview-types/{key}*`, `/admin/report-stage-types/{key}*` |
 | ADM-1022 | 409 | `An interview type pre-fills this stage type: remap it first` | — | Archiving a report stage type that an interview type, archived or not, pre-fills. | `POST /admin/report-stage-types/{key}/archive` |
 | ADM-1023 | 422 | `A stage type holds at most <max> suggested topics` | `max` | More than 12 suggested topics on a report stage type. `params.max` is the limit. | `POST /admin/report-stage-types`, `PATCH /admin/report-stage-types/{key}` |
+| ADM-1024 | 409 | `This report's flags are already resolved` | — | Restoring or removing a report with no open flag: an admin already restored or removed it (a removed report stays removed), or nobody flagged it since. | `POST /admin/flagged-reports/{public_id}/restore`, `POST /admin/flagged-reports/{public_id}/remove` |

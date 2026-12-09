@@ -5,6 +5,7 @@ import type {
   StepAvgDays,
   PlatformStat,
   ModeStat,
+  PlatformInsights,
 } from "@/services/types/statistics";
 
 export interface IStatisticsService {
@@ -14,4 +15,6 @@ export interface IStatisticsService {
   getStepAvgDays(cycleId?: string | null): Promise<StepAvgDays[]>;
   getPlatformStats(cycleId?: string | null): Promise<PlatformStat[]>;
   getModeStats(cycleId?: string | null): Promise<ModeStat>;
+  /** `GET /insights/platforms` (`platform_insights`): every cycle, all time. */
+  getPlatformInsights(): Promise<PlatformInsights>;
 }

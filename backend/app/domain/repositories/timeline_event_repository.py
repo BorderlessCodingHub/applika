@@ -93,20 +93,32 @@ class TimelineEventRepository:
         return list(result.all())
 
     async def get_by_id_and_user_id(
-        self, id: int, application_id: int, user_id: int
+        self,
+        id: int,
+        application_id: int,
+        user_id: int,
+        *,
+        lock: bool = False,
     ) -> TimelineEventModel | None:
         """One event, scoped to its application and its owner.
 
         ``None`` when the id does not exist, belongs to another application
         or to another user: the caller maps all three to the same 404.
+
+        ``lock``: the row is locked (``FOR NO KEY UPDATE``, what an UPDATE
+        of it takes) until the transaction ends, and read as the writer
+        it waited for left it.
         """
-        return await self.session.scalar(
-            select(TimelineEventModel).where(
-                TimelineEventModel.id == id,
-                TimelineEventModel.application_id == application_id,
-                TimelineEventModel.user_id == user_id,
-            )
+        stmt = select(TimelineEventModel).where(
+            TimelineEventModel.id == id,
+            TimelineEventModel.application_id == application_id,
+            TimelineEventModel.user_id == user_id,
         )
+        if lock:
+            stmt = stmt.with_for_update(key_share=True).execution_options(
+                populate_existing=True
+            )
+        return await self.session.scalar(stmt)
 
     async def has_initial_screening(
         self, application_id: int, exclude_id: int | None = None

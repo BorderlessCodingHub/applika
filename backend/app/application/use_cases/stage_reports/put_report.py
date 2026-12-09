@@ -27,8 +27,13 @@ from app.domain.repositories.timeline_event_repository import (
 
 class PutStageReportUseCase:
     """Order: the event, scoped to its application and its owner (404
-    EVT-1001 for a missing or foreign one, ADR-0004), then the report's
-    content (EVT-1013, EVT-1014, EVT-1016), then one write."""
+    EVT-1001 for a missing or foreign one, ADR-0004) and locked, then the
+    report's content (EVT-1013, EVT-1014, EVT-1016), then one write.
+
+    The event is locked before its type and its report are read: an
+    answer that waited on an edit checks itself against the event and the
+    report the edit committed (a kind the edit changed, a stage it
+    rewrote), not against what it read before it waited."""
 
     def __init__(
         self,
@@ -46,7 +51,7 @@ class PutStageReportUseCase:
         data: ReportInputDTO,
     ) -> OwnReportDTO:
         event = await self.timeline_event_repo.get_by_id_and_user_id(
-            event_id, application_id, user_id
+            event_id, application_id, user_id, lock=True
         )
         if event is None:
             raise ResourceNotFound(
@@ -62,7 +67,10 @@ class PutStageReportUseCase:
             event.event_type, event.interview_type, data, existing
         )
         try:
-            report = await answerer.write(event, content, existing)
+            report = await answerer.write(event, content)
+            # Checked against the event as locked above: its kind is the
+            # content's, so the write always lands.
+            assert report is not None
             await self.report_repo.commit()
         except Exception:
             await self.report_repo.rollback()

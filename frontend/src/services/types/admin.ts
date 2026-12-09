@@ -1,4 +1,8 @@
 import type { MembershipBadgeKey } from "@/services/types/users";
+import type {
+  FlagReason,
+  PublishedReport,
+} from "@/services/interfaces/i-company-service";
 
 export interface AdminPlatformStats {
   total_users: number;
@@ -312,3 +316,28 @@ export interface ReportStageTypeCreate {
 
 /** `PATCH /admin/report-stage-types/{key}`: `topics` replace the list. */
 export type ReportStageTypeUpdate = Partial<ReportStageTypeCreate>;
+
+// ── Flagged reports (ADR-0029, R-020) ───────────────────────────────────
+
+/** `open`: an open flag, not removed; `hidden`: hidden by flags; `all`: ever flagged. */
+export type FlaggedReportsStatus = "open" | "hidden" | "all";
+
+/** A flag, never who sent it; `resolution` is `null` while open. */
+export interface ReviewFlag {
+  reason: FlagReason;
+  details: string | null;
+  created_at: string;
+  resolution: "restore" | "remove" | null;
+}
+
+/**
+ * One row of `GET /admin/flagged-reports`: the report's company, content
+ * and flags, never its author or its flaggers. `hidden`: three open flags
+ * hid it; `removed`: an admin removed it for good.
+ */
+export interface FlaggedReport extends PublishedReport {
+  company: { id: string; name: string } | null;
+  hidden: boolean;
+  removed: boolean;
+  flags: ReviewFlag[];
+}

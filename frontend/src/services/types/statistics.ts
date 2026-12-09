@@ -59,3 +59,40 @@ export interface ModeStat {
   passive: number;
   active: number;
 }
+
+/**
+ * A reply rate of `GET /insights/platforms` (ADR-0029): `rate` is
+ * `replied / applications`, 0 to 1. `users` is set on everyone's rate only.
+ */
+export interface ReplyRate {
+  applications: number;
+  replied: number;
+  rate: number;
+  users?: number | null;
+}
+
+/**
+ * One job platform of `GET /insights/platforms` (`platform_insights`):
+ * `everyone` is `null` below the floors (the API sends no number at all);
+ * `you` is `null` when the user never applied there. A platform nobody
+ * applied through is listed too, both `null`.
+ */
+export interface PlatformInsight {
+  platform_id: string;
+  name: string;
+  is_public: boolean;
+  everyone: ReplyRate | null;
+  you: ReplyRate | null;
+}
+
+/**
+ * `GET /insights/platforms`: the floors everyone's rate needs (20
+ * applications from 5 different users by default; the rule, never a count)
+ * and every public platform plus the user's private ones, best for
+ * everyone first.
+ */
+export interface PlatformInsights {
+  min_applications: number;
+  min_users: number;
+  items: PlatformInsight[];
+}

@@ -9,9 +9,11 @@ tools refuse the same report with the same code. ``OwnReportDTO`` is the
 author's own view of a report.
 """
 
+from datetime import datetime
+
 from pydantic import BaseModel
 
-from app.core.enums import ReportKind
+from app.core.enums import FlagReason, FlagResolution, ReportKind
 
 
 class ReportInputDTO(BaseModel):
@@ -62,3 +64,105 @@ class OwnReportDTO(BaseModel):
     how: str | None = None
     feedback: str | None = None
     negotiation: str | None = None
+
+
+# --- the company page and moderation (ADR-0029) ------------------------------
+
+
+class StageSummaryDTO(BaseModel):
+    stage_type: str
+    name_en: str
+    name_pt_br: str
+    avg_difficulty: float
+    reports: int
+
+
+class TopicCountDTO(BaseModel):
+    """``label`` as a user wrote it; ``label_en`` and ``label_pt_br`` when
+    the topic matched a suggestion."""
+
+    label: str
+    label_en: str | None = None
+    label_pt_br: str | None = None
+    count: int
+
+
+class OutcomesDTO(BaseModel):
+    """Counts by value: how denials were told, the feedback they came
+    with, how offers came."""
+
+    denied_how: dict[str, int]
+    feedback: dict[str, int]
+    offer_how: dict[str, int]
+
+
+class CompanySummaryDTO(BaseModel):
+    stages: list[StageSummaryDTO]
+    top_topics: list[TopicCountDTO]
+    outcomes: OutcomesDTO
+
+
+class CompanyProfileDTO(BaseModel):
+    """``report_count`` and ``summary`` are ``None`` below the floor.
+    ``min_authors``: the floor itself, the rule the page states."""
+
+    id: int
+    name: str
+    url: str
+    enough_reports: bool
+    min_authors: int
+    report_count: int | None = None
+    summary: CompanySummaryDTO | None = None
+
+
+class PublishedReportDTO(BaseModel):
+    """A report as the company page shows it: no author, no event or
+    application, no role, no date but the month."""
+
+    public_id: str
+    kind: ReportKind
+    stage_type: str | None = None
+    stage_type_name_en: str | None = None
+    stage_type_name_pt_br: str | None = None
+    stage_name: str | None = None
+    topics: list[str] = []
+    difficulty: int | None = None
+    notes: str | None = None
+    how: str | None = None
+    feedback: str | None = None
+    negotiation: str | None = None
+    month: str
+
+
+class CompanyReportsDTO(BaseModel):
+    """``total`` is ``None`` below the floor, with no items."""
+
+    enough_reports: bool
+    items: list[PublishedReportDTO]
+    total: int | None = None
+
+
+class FlagInputDTO(BaseModel):
+    reason: FlagReason
+    details: str | None = None
+
+
+class ReviewFlagDTO(BaseModel):
+    """A flag as an admin reviews it: never who sent it."""
+
+    reason: FlagReason
+    details: str | None = None
+    created_at: datetime
+    resolution: FlagResolution | None = None
+
+
+class FlaggedCompanyDTO(BaseModel):
+    id: int
+    name: str
+
+
+class FlaggedReportDTO(PublishedReportDTO):
+    company: FlaggedCompanyDTO | None = None
+    hidden: bool
+    removed: bool
+    flags: list[ReviewFlagDTO]

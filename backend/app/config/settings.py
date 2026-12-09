@@ -146,6 +146,18 @@ class Settings(BaseSettings):
     JOBS_SCRAPERS: str = 'himalayas,remoteok'
     JOBS_FIXTURE_PATH: str | None = None
 
+    # Cross-user floors (ADR-0029). A company's stage reports, their
+    # summary and their count are sent only once its visible reports come
+    # from ``REPORT_MIN_AUTHORS`` different users; open flags from
+    # ``REPORT_HIDE_FLAGS`` different users hide a report. A platform's
+    # reply rate across users is sent only when it rests on
+    # ``INSIGHTS_MIN_APPLICATIONS`` applications from ``INSIGHTS_MIN_USERS``
+    # different users.
+    REPORT_MIN_AUTHORS: int = Field(default=3, ge=1)
+    REPORT_HIDE_FLAGS: int = Field(default=3, ge=1)
+    INSIGHTS_MIN_APPLICATIONS: int = Field(default=20, ge=1)
+    INSIGHTS_MIN_USERS: int = Field(default=5, ge=1)
+
     @model_validator(mode='after')
     def _no_fixture_scraper_in_prod(self) -> 'Settings':
         if self.ENVIRONMENT == 'PROD' and 'fixture' in self.jobs_scrapers:

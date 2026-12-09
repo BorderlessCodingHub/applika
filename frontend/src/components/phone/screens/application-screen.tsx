@@ -23,6 +23,7 @@ import { isAxiosError } from "axios";
 import { toast } from "sonner";
 import { getDisplayTime } from "@/components/agenda/agenda-view";
 import { ApplicationFormSheet } from "@/components/applications/application-form-sheet";
+import { CompanyReportsLink } from "@/components/company/company-reports-link";
 import { formatSalary } from "@/components/applications/application-format";
 import { PhoneChromeless } from "@/components/layout/phone-shell";
 import { PhoneGroup, PhoneGroupRow } from "@/components/phone/phone-group";
@@ -166,6 +167,12 @@ export interface ApplicationScreenViewProps {
   onReport?: (eventId: string) => void;
   /** The user has the reports feature: a never-asked stage can be reported. */
   reportsEnabled?: boolean;
+  /**
+   * The company's reports row under the head (AppTimeline, R-014):
+   * `CompanyReportsLink`, which renders nothing without the feature or a
+   * public company.
+   */
+  companyRow?: ReactNode;
   /** "Pipeline": the list on this same route (`replaceState`), never a navigation. */
   onBack: () => void;
   /** Opens today's `ApplicationFormSheet`. */
@@ -192,6 +199,7 @@ export function ApplicationScreenView({
   archived,
   onReport,
   reportsEnabled = false,
+  companyRow,
   onBack,
   onEdit,
   cvHref,
@@ -291,6 +299,7 @@ export function ApplicationScreenView({
               onAddToCalendar={onAddToCalendar}
               onReport={onReport}
               reportsEnabled={reportsEnabled}
+              companyRow={companyRow}
             />
           ) : (
             <p
@@ -450,6 +459,7 @@ function ApplicationBody({
   onAddToCalendar,
   onReport,
   reportsEnabled = false,
+  companyRow,
 }: {
   data: ApplicationScreenData;
   now: Date;
@@ -460,6 +470,7 @@ function ApplicationBody({
   onReport?: (eventId: string) => void;
   /** The user has the reports feature: a never-asked stage can be reported. */
   reportsEnabled?: boolean;
+  companyRow?: ReactNode;
 }) {
   const t = useTranslations("phone.application");
   const tStage = useTranslations("phone.pipeline.stage");
@@ -525,6 +536,8 @@ function ApplicationBody({
           </p>
         ) : null}
       </div>
+
+      {companyRow}
 
       <section aria-label={t("progress")} data-slot="application-progress">
         <ol className="ph-ap-steps">
@@ -841,6 +854,14 @@ export function ApplicationScreen({
         timeline={timeline}
         archived={isViewingPastCycle}
         reportsEnabled={hasReports}
+        companyRow={
+          app ? (
+            <CompanyReportsLink
+              companyId={app.company_id}
+              applicationId={app.id}
+            />
+          ) : null
+        }
         onReport={(eventId) => {
           const event = events?.find((item) => item.id === eventId);
           if (event) setReportTarget(toTimelineEventView(event));

@@ -2,10 +2,18 @@ import {
   expect,
   test,
   type APIRequestContext,
+  type Locator,
   type Page,
+  type Response,
 } from "@playwright/test";
 
-import { apiUrl, authCookieHeader, loginAs } from "./support/auth";
+import {
+  apiUrl,
+  authCookieHeader,
+  loginAs,
+  seededUserId,
+  type SeededRole,
+} from "./support/auth";
 import {
   PHONE,
   expectDocumentScrolls,
@@ -37,7 +45,7 @@ const DESK_KEY = `e2e_pairing_${STAMP}`;
 const PHONE_NAME = `E2E whiteboard ${STAMP}`;
 const PHONE_KEY = `e2e_whiteboard_${STAMP}`;
 
-function headers(role: "user" | "admin") {
+function headers(role: SeededRole) {
   return {
     Cookie: authCookieHeader(role),
     "Content-Type": "application/json",
@@ -618,4 +626,616 @@ test.describe("stage reports below md", () => {
     }
     expect(await statuses(request, appId)).toEqual(["not_yet"]);
   });
+});
+
+// ---------------------------------------------------------------------------
+// The company page, its report floor, flags and the admin's Flagged reports
+// (ADR-0029, PRD 0024 R-014..R-020, R-031..R-037). e2e-user and e2e-admin
+// have interview_reports (the seed; an admin has it as an admin); e2e-discord
+// is put on its list here and taken off afterwards. e2e-user has
+// platform_insights too.
+// ---------------------------------------------------------------------------
+
+test.describe("the company page, flags and platform insights", () => {
+  const COMPANY = `E2E Reports Inc ${STAMP}`;
+  const NOTES: Record<"user" | "admin" | "discord", string> = {
+    user: `Two interviewers, 90 minutes ${STAMP}.`,
+    admin: `A take-home with a short call ${STAMP}.`,
+    discord: `They asked about my salary range ${STAMP}.`,
+  };
+  const created: Array<{ role: SeededRole; id: string }> = [];
+  let companyId = "";
+  // Three days ago: the only date a report shows is its month.
+  const DAY = new Date(Date.now() - 3 * 86_400_000);
+  const MONTH = new Intl.DateTimeFormat("en", {
+    month: "short",
+    year: "numeric",
+  }).format(new Date(DAY.getFullYear(), DAY.getMonth(), 1));
+  const ISO_DAY = `${DAY.getFullYear()}-${String(DAY.getMonth() + 1).padStart(2, "0")}-${String(DAY.getDate()).padStart(2, "0")}`;
+
+  async function report(request: APIRequestContext, role: SeededRole) {
+    const supports = await request.get(apiUrl("/supports"), {
+      headers: headers(role),
+    });
+    const platformId = (
+      (await supports.json()) as { platforms: Array<{ id: string }> }
+    ).platforms[0].id;
+    const app = await request.post(apiUrl("/applications"), {
+      headers: headers(role),
+      data: {
+        company: companyId,
+        platform_id: platformId,
+        role: `Secret role of ${role} ${STAMP}`,
+        mode: "active",
+        application_date: new Date(Date.now() - 10 * 86_400_000)
+          .toISOString()
+          .slice(0, 10),
+      },
+    });
+    expect(app.ok(), await app.text()).toBeTruthy();
+    const appId = ((await app.json()) as { id: string }).id;
+    created.push({ role, id: appId });
+    const event = await request.post(
+      apiUrl(`/applications/${appId}/timeline`),
+      {
+        headers: headers(role),
+        data: {
+          event_type: "interview",
+          interview_type: "technical",
+          event_date: ISO_DAY,
+          occurred: true,
+        },
+      },
+    );
+    expect(event.ok(), await event.text()).toBeTruthy();
+    const eventId = ((await event.json()) as { id: string }).id;
+    const shared = await request.put(
+      apiUrl(`/applications/${appId}/timeline/${eventId}/report`),
+      {
+        headers: headers(role),
+        data: {
+          topics: ["System design"],
+          difficulty: 3,
+          notes: NOTES[role as keyof typeof NOTES],
+        },
+      },
+    );
+    expect(shared.ok(), await shared.text()).toBeTruthy();
+    return appId;
+  }
+
+  /** The next read of the user's features, as the page asks for it. */
+  function featuresRead(page: Page) {
+    return page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname.endsWith("/users/me/features") &&
+        response.request().method() === "GET",
+    );
+  }
+
+  /** The features read holds neither interview_reports nor insights. */
+  async function expectNeither(read: Response) {
+    const body = (await read.json()) as { features: Array<{ key: string }> };
+    const keys = body.features.map((feature) => feature.key);
+    expect(keys).not.toContain("interview_reports");
+    expect(keys).not.toContain("platform_insights");
+  }
+
+  async function setReportsListed(request: APIRequestContext, on: boolean) {
+    const path = apiUrl(
+      `/admin/features/interview_reports/users/${seededUserId("discord")}`,
+    );
+    const response = on
+      ? await request.put(path, { headers: headers("admin") })
+      : await request.delete(path, { headers: headers("admin") });
+    expect(response.ok(), await response.text()).toBeTruthy();
+  }
+
+  test.beforeAll(async ({ request }) => {
+    const company = await request.post(apiUrl("/admin/companies"), {
+      headers: headers("admin"),
+      data: { name: COMPANY, url: `https://reports-${STAMP}.example` },
+    });
+    expect(company.ok(), await company.text()).toBeTruthy();
+    companyId = ((await company.json()) as { id: string }).id;
+    await setReportsListed(request, true);
+  });
+
+  test.afterAll(async ({ request }) => {
+    for (const { role, id } of created) {
+      await request.delete(apiUrl(`/applications/${id}`), {
+        headers: headers(role),
+      });
+    }
+    if (companyId) {
+      await request.delete(apiUrl(`/admin/companies/${companyId}`), {
+        headers: headers("admin"),
+      });
+    }
+    await setReportsListed(request, false);
+  });
+
+  test("Not enough reports yet until three users report, then the reports with their month only, and a flag hides one for its flagger", async ({
+    page,
+    request,
+  }) => {
+    await report(request, "user");
+    await loginAs(page, "user");
+    await page.goto(`/companies/view?id=${companyId}`);
+    await expect(
+      page.getByRole("heading", { level: 1, name: COMPANY }),
+    ).toBeVisible();
+    const section = page.getByRole("region", { name: "Interview reports" });
+    await expect(section.getByText("Not enough reports yet")).toBeVisible();
+    await expect(section).not.toContainText("from candidates");
+    await expect(page.locator('[data-slot="company-report"]')).toHaveCount(0);
+
+    // The application's company row says the same, never a count (R-014).
+    await page.goto("/applications");
+    await page
+      .getByText(`Secret role of user ${STAMP}`, { exact: true })
+      .click();
+    const row = page.locator('[data-slot="company-reports-link"]');
+    await expect(row).toContainText("Not enough reports yet");
+    await expect(row).toContainText(`${COMPANY} page`);
+
+    // A second user reports: two authors are still below the floor, the
+    // authors included (PRD 0024 edge case). Read afresh, not the page the
+    // first author's read left in the cache: a reload, and the API's own
+    // answer checked.
+    await report(request, "admin");
+    await row.click();
+    await page.waitForURL(/\/companies\/view\?/);
+    const twoAuthors = page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname.endsWith(
+          `/companies/${companyId}/profile`,
+        ) && response.request().method() === "GET",
+    );
+    await page.reload();
+    const below = (await (await twoAuthors).json()) as {
+      enough_reports: boolean;
+      report_count?: number;
+    };
+    expect(below.enough_reports).toBe(false);
+    expect(below).not.toHaveProperty("report_count");
+    await expect(section.getByText("Not enough reports yet")).toBeVisible();
+    await expect(section).not.toContainText("from candidates");
+    const cards = page.locator('[data-slot="company-report"]');
+    await expect(cards).toHaveCount(0);
+
+    // A third: every visible report shows at once (R-016).
+    await report(request, "discord");
+    await page.reload();
+    await expect(section).toContainText("3 reports from candidates");
+    await expect(cards).toHaveCount(3);
+    for (const card of await cards.all()) {
+      // The month, and nothing finer: never the day.
+      await expect(card.locator('[data-slot="report-month"]')).toHaveText(
+        MONTH,
+      );
+    }
+    for (const role of ["user", "admin", "discord"] as const) {
+      await expect(section).toContainText(NOTES[role]);
+    }
+    // Never the author, the role or the exact date.
+    await expect(page.locator("main")).not.toContainText("Secret role");
+    await expect(page.locator("main")).not.toContainText(ISO_DAY);
+    await expect(page.locator("main")).not.toContainText("e2e-");
+    await expect(
+      section.getByRole("img", {
+        name: /^Technical: 3(\.0)? of 5 from 3 reports$/,
+      }),
+    ).toBeVisible();
+
+    // A user flags one: it leaves their list at once; the count keeps it.
+    const target = cards.filter({ hasText: NOTES.discord });
+    await target.getByRole("button", { name: "Flag" }).click();
+    const dialog = page.getByRole("dialog", { name: "Flag this report" });
+    await expect(
+      dialog.getByRole("button", { name: "Send flag" }),
+    ).toHaveAttribute("aria-disabled", "true");
+    await dialog.getByText("False or spam", { exact: true }).click();
+    await dialog.getByRole("textbox", { name: /Details/ }).fill("Made up.");
+    await dialog.getByRole("button", { name: "Send flag" }).click();
+    await expect(dialog).toBeHidden({ timeout: 15_000 });
+    await expect(page.getByText("Thanks — we'll review it")).toBeVisible();
+    await expect(cards).toHaveCount(2);
+    await expect(section).not.toContainText(NOTES.discord);
+    // Its card and Flag are gone: focus waits on the section's heading.
+    await expect(
+      section.getByRole("heading", { level: 2, name: "Interview reports" }),
+    ).toBeFocused();
+    // Read again from the API: the flagger still does not see it, and the
+    // count keeps it (one flag never hides a report for everyone).
+    await page.reload();
+    await expect(cards).toHaveCount(2);
+    await expect(section).not.toContainText(NOTES.discord);
+    await expect(section).toContainText("3 reports from candidates");
+
+    // The company row now says the count.
+    await page.goto("/applications");
+    await page
+      .getByText(`Secret role of user ${STAMP}`, { exact: true })
+      .click();
+    await expect(row).toContainText("3 interview reports");
+  });
+
+  test("an admin reviews the flagged report and restores it", async ({
+    page,
+  }) => {
+    await loginAs(page, "admin");
+    await page.goto("/admin/flagged-reports");
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Flagged reports" }),
+    ).toBeVisible();
+    const card = page
+      .locator('[data-slot="flagged-report"]')
+      .filter({ hasText: NOTES.discord });
+    await expect(card).toContainText(COMPANY);
+    await expect(card).toContainText("Open");
+    await expect(card).toContainText("False or spam");
+    await expect(card).toContainText("Made up.");
+    await expect(card).not.toContainText("e2e-");
+    await card.getByRole("button", { name: "Restore" }).click();
+    await expect(
+      page.getByText("Report restored: it shows on the company page again."),
+    ).toBeVisible();
+    await page
+      .getByRole("group", { name: "Show" })
+      .getByRole("button", { name: "All" })
+      .click();
+    await expect(card).toContainText("Restored");
+    await expect(card.getByRole("button", { name: "Restore" })).toHaveCount(0);
+  });
+
+  test("a user off both beta lists gets page not found, and sees no card and no company row", async ({
+    page,
+    request,
+  }) => {
+    // e2e-discord reported above; the seed leaves it off platform_insights.
+    await setReportsListed(request, false);
+    try {
+      await loginAs(page, "discord");
+      for (const path of [
+        `/companies/view?id=${companyId}`,
+        "/insights/platforms",
+      ]) {
+        await page.goto(path);
+        await expect(
+          page.getByText("Oops! Page not found"),
+          path,
+        ).toBeVisible();
+      }
+      // The absence checks wait for the user's features to be read, and
+      // for them to leave both features out.
+      let features = featuresRead(page);
+      await page.goto("/insights");
+      await expectNeither(await features);
+      await expect(
+        page.getByRole("heading", { level: 1, name: "Insights" }),
+      ).toBeVisible();
+      await expect(page.getByRole("region", { name: "Funnel" })).toBeVisible();
+      await expect(page.locator('[data-slot="platforms-card"]')).toHaveCount(0);
+      features = featuresRead(page);
+      await page.goto("/applications");
+      await expectNeither(await features);
+      await page
+        .getByText(`Secret role of discord ${STAMP}`, { exact: true })
+        .click();
+      await expect(
+        page.getByRole("button", { name: /add event/i }).first(),
+      ).toBeVisible();
+      await expect(
+        page.locator('[data-slot="company-reports-link"]'),
+      ).toHaveCount(0);
+      // The API is the rule: both routes are unknown to it.
+      for (const path of [
+        `/companies/${companyId}/profile`,
+        "/insights/platforms",
+      ]) {
+        const response = await request.get(apiUrl(path), {
+          headers: headers("discord"),
+        });
+        expect(response.status(), path).toBe(404);
+      }
+    } finally {
+      await setReportsListed(request, true);
+    }
+  });
+
+  test("the new screens and the flag sheet draw in dark and in light at md and up", async ({
+    page,
+  }) => {
+    const html = page.locator("html");
+    const toggle = page
+      .locator("header")
+      .first()
+      .getByRole("button", { name: "Toggle theme", exact: true });
+    for (const screen of themedScreens(false)) {
+      await loginAs(page, screen.role);
+      await page.goto(screen.path);
+      await expect(html, screen.path).toHaveClass(/\bdark\b/);
+      const dark = await screen.paint(page);
+      await toggle.click();
+      await expect(html, screen.path).not.toHaveClass(/\bdark\b/);
+      try {
+        expectNewPaint(await screen.paint(page), dark, screen.path);
+      } finally {
+        await toggle.click();
+        await expect(html, screen.path).toHaveClass(/\bdark\b/);
+      }
+    }
+  });
+
+  test("Insights is a desktop page with the Job platforms card, and Platforms lists every platform", async ({
+    page,
+    request,
+  }) => {
+    await loginAs(page, "user");
+    await page.goto("/insights");
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Insights" }),
+    ).toBeVisible();
+    expect(new URL(page.url()).pathname).toBe("/insights");
+    for (const name of ["Success rate", "Applications", "Active"]) {
+      await expect(
+        page.getByRole("region", { name, exact: true }),
+      ).toBeVisible();
+    }
+    await expect(page.getByRole("region", { name: "Funnel" })).toBeVisible();
+    const card = page.getByRole("region", { name: "Job platforms" });
+    await expect(card).toBeVisible();
+    await expect(
+      page.getByRole("navigation", { name: "Primary" }).getByRole("link", {
+        name: "Insights",
+      }),
+    ).toHaveAttribute("aria-current", "page");
+
+    await card.getByRole("link", { name: /^See all/ }).click();
+    await page.waitForURL("**/insights/platforms");
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Job platforms" }),
+    ).toBeVisible();
+    const table = page.getByRole("table");
+    await expect(table.locator("[data-platform]").first()).toBeVisible();
+    // Every platform the user can see, used or not: the public ones and
+    // their own.
+    const supports = await request.get(apiUrl("/supports"), {
+      headers: headers("user"),
+    });
+    expect(supports.ok(), await supports.text()).toBeTruthy();
+    const visible = ((await supports.json()) as { platforms: unknown[] })
+      .platforms.length;
+    expect(visible).toBeGreaterThan(3);
+    await expect(table.locator("[data-platform]")).toHaveCount(visible);
+    // No platform has 20 applications from 5 users on the e2e stack.
+    await expect(table).toContainText("Not enough data yet");
+    await expect(
+      page.getByText(/A reply is any interview, offer or denial/),
+    ).toBeVisible();
+  });
+
+  test.describe("below md", () => {
+    test.use({ viewport: PHONE });
+
+    test("the company page, Insights, Platforms and Flagged reports keep phone targets and scroll the document", async ({
+      page,
+    }) => {
+      await loginAs(page, "user");
+      await page.goto(`/companies/view?id=${companyId}`);
+      await expect(
+        page.getByRole("heading", { level: 1, name: COMPANY }),
+      ).toBeVisible();
+      await expect(page.locator('[data-slot="phone-company"]')).toBeVisible();
+      await expect(page.locator('[data-slot="company-report"]')).toHaveCount(2);
+      await expect(
+        page.getByRole("banner").getByRole("link", { name: "Application" }),
+      ).toBeVisible();
+      await expectPhoneTargets(page, 6);
+      await expectNoSidewaysScroll(page);
+      await expectDocumentScrolls(page);
+
+      // The ⋯ opens the flag sheet as a bottom sheet.
+      await page
+        .locator('[data-slot="company-report"]')
+        .first()
+        .getByRole("button", { name: "Report options" })
+        .click();
+      const sheet = page.getByRole("dialog", { name: "Flag this report" });
+      await expect(sheet).toHaveAttribute("data-slot", "phone-sheet");
+      // The five reasons are labels around hidden radios, which the
+      // page-wide check does not measure: each is measured here, with
+      // Cancel and Send flag, in the sheet, 44px each way.
+      const sheetTargets = sheet.locator(
+        "label[data-reason], button[data-action]",
+      );
+      await expect(sheetTargets).toHaveCount(7);
+      for (const target of await sheetTargets.all()) {
+        const box = await target.boundingBox();
+        const name = (await target.textContent())?.trim();
+        expect(box, name).not.toBeNull();
+        expect(box!.height, name).toBeGreaterThanOrEqual(44);
+        expect(box!.width, name).toBeGreaterThanOrEqual(44);
+      }
+      // And no control on the page is under 44px while the sheet is open.
+      await expectPhoneTargets(page, 2);
+      await expectNoSidewaysScroll(page);
+      await sheet.getByRole("button", { name: "Cancel" }).click();
+      await expect(sheet).toBeHidden();
+
+      await page.goto("/insights");
+      await expect(
+        page.getByRole("region", { name: "Job platforms" }),
+      ).toBeVisible();
+      await expectPhoneTargets(page, 6);
+      await expectNoSidewaysScroll(page);
+
+      await page.goto("/insights/platforms");
+      await expect(
+        page.getByRole("heading", { level: 1, name: "Job platforms" }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("radio", { name: "Most used by you" }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("banner").getByRole("link", { name: "Insights" }),
+      ).toHaveAttribute("href", "/insights");
+      await expectPhoneTargets(page, 3);
+      await expectNoSidewaysScroll(page);
+      await expectDocumentScrolls(page);
+
+      await loginAs(page, "admin");
+      await page.goto("/admin/flagged-reports");
+      await expect(
+        page.getByRole("heading", { level: 1, name: "Flagged reports" }),
+      ).toBeVisible();
+      await page.getByRole("radio", { name: "All" }).click();
+      await expect(
+        page
+          .locator('[data-slot="flagged-report"]')
+          .filter({ hasText: NOTES.discord }),
+      ).toContainText("Restored");
+      await expectPhoneTargets(page, 6);
+      await expectNoSidewaysScroll(page);
+      await expectDocumentScrolls(page);
+    });
+
+    test("the new screens and the flag sheet draw in dark and in light below md", async ({
+      page,
+    }) => {
+      const html = page.locator("html");
+      const screens = themedScreens(true);
+      const dark: Paint[][] = [];
+      for (const screen of screens) {
+        await loginAs(page, screen.role);
+        await page.goto(screen.path);
+        await expect(html, screen.path).toHaveClass(/\bdark\b/);
+        dark.push(await screen.paint(page));
+      }
+
+      // The phone's theme switch lives in the Account hub.
+      await page.goto("/account");
+      const theme = page.getByRole("radiogroup", { name: "Theme" });
+      await theme.getByRole("radio", { name: "Light", exact: true }).click();
+      await expect(html).not.toHaveClass(/\bdark\b/);
+      try {
+        for (const [index, screen] of screens.entries()) {
+          await loginAs(page, screen.role);
+          await page.goto(screen.path);
+          await expect(html, screen.path).not.toHaveClass(/\bdark\b/);
+          expectNewPaint(await screen.paint(page), dark[index], screen.path);
+          await expectNoSidewaysScroll(page);
+        }
+      } finally {
+        await page.goto("/account");
+        await theme.getByRole("radio", { name: "Dark", exact: true }).click();
+        await expect(html).toHaveClass(/\bdark\b/);
+      }
+    });
+  });
+
+  /** A theme's paint: a heading's text colour and a surface's background. */
+  type Paint = { text: string; surface: string };
+
+  async function paintOf(heading: Locator, surface: Locator): Promise<Paint> {
+    await expect(heading).toBeVisible();
+    await expect(surface).toBeVisible();
+    return {
+      text: await heading.evaluate((el) => getComputedStyle(el).color),
+      surface: await surface.evaluate(
+        (el) => getComputedStyle(el).backgroundColor,
+      ),
+    };
+  }
+
+  /** Each heading and surface a screen paints, changed by the theme. */
+  function expectNewPaint(light: Paint[], dark: Paint[], where: string) {
+    expect(light, where).toHaveLength(dark.length);
+    light.forEach((paint, index) => {
+      expect(paint.text, where).not.toBe(dark[index].text);
+      expect(paint.surface, where).not.toBe(dark[index].surface);
+    });
+  }
+
+  /**
+   * The screens and the sheet this slice adds (R-037), each with the
+   * headings and the surfaces its theme paints: the company page (its
+   * name and a report's card, then the flag sheet open), Insights' Job
+   * platforms card, Platforms, and the admin's Flagged reports.
+   */
+  function themedScreens(phone: boolean): Array<{
+    role: SeededRole;
+    path: string;
+    paint: (page: Page) => Promise<Paint[]>;
+  }> {
+    return [
+      {
+        role: "user",
+        path: `/companies/view?id=${companyId}`,
+        paint: async (page) => {
+          // The page first: its heading and a report's card.
+          const card = page.locator('[data-slot="company-report"]').first();
+          const onPage = await paintOf(
+            page.getByRole("heading", { level: 1, name: COMPANY }),
+            card,
+          );
+          await card
+            .getByRole("button", { name: phone ? "Report options" : "Flag" })
+            .click();
+          const sheet = page.getByRole("dialog", { name: "Flag this report" });
+          const inSheet = await paintOf(
+            sheet.getByRole("heading", { name: "Flag this report" }),
+            sheet,
+          );
+          await sheet.getByRole("button", { name: "Cancel" }).click();
+          await expect(sheet).toBeHidden();
+          return [onPage, inSheet];
+        },
+      },
+      {
+        role: "user",
+        path: "/insights",
+        paint: async (page) => {
+          const card = page.getByRole("region", { name: "Job platforms" });
+          return [
+            await paintOf(
+              card.getByRole("heading", { name: "Job platforms" }),
+              card,
+            ),
+          ];
+        },
+      },
+      {
+        role: "user",
+        path: "/insights/platforms",
+        paint: async (page) => [
+          await paintOf(
+            page.getByRole("heading", { level: 1, name: "Job platforms" }),
+            phone
+              ? page.locator(
+                  '[data-slot="phone-insights-platforms"] ul.ph-card-lg',
+                )
+              : page.locator(
+                  '[data-slot="insights-platforms-desktop"] div:has(> table)',
+                ),
+          ),
+        ],
+      },
+      {
+        role: "admin",
+        path: "/admin/flagged-reports",
+        paint: async (page) => [
+          await paintOf(
+            page.getByRole("heading", { level: 1, name: "Flagged reports" }),
+            page
+              .locator(
+                '[data-slot="flagged-report"], [data-slot="flagged-empty"]',
+              )
+              .first(),
+          ),
+        ],
+      },
+    ];
+  }
 });

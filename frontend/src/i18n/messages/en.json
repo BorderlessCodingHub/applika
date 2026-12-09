@@ -180,6 +180,7 @@
     "EVT-1015": "pending_report.event_id names no stage of this application that is waiting for its report",
     "EVT-1016": "Incomplete or invalid report: {field}",
     "EVT-1017": "The last stage, {stage} ({date}), has no report yet. Report it or skip it before you continue.",
+    "EVT-1018": "Report not found",
     "CAT-1001": "Company not found",
     "CAT-1002": "Platform not found",
     "CAT-1003": "A platform with this name already exists: {name}",
@@ -232,6 +233,7 @@
     "ADM-1021": "A system type cannot be archived, deleted or remapped",
     "ADM-1022": "An interview type pre-fills this stage type: remap it first",
     "ADM-1023": "A stage type holds at most {max} suggested topics",
+    "ADM-1024": "This report's flags are already resolved",
     "unknown": "Something went wrong"
   },
   "timeline": {
@@ -564,7 +566,8 @@
     "profile": "Profile",
     "admin": "Admin",
     "system": "System",
-    "mcp": "Applika MCP"
+    "mcp": "Applika MCP",
+    "insights": "Insights"
   },
   "userMenu": {
     "open": "Open account menu",
@@ -2171,7 +2174,8 @@
       "jobs": "Jobs",
       "features": "Features",
       "reportWebhooks": "Report webhooks",
-      "interviewTypes": "Interview types"
+      "interviewTypes": "Interview types",
+      "flaggedReports": "Flagged reports"
     },
     "time": {
       "today": "today",
@@ -2513,6 +2517,44 @@
           "topicBoth": "Fill in both labels, or remove the topic.",
           "topicTooLong": "Use at most 40 characters."
         }
+      }
+    },
+    "flaggedReports": {
+      "title": "Flagged reports",
+      "subtitle": "Reports users flagged on company pages. You see the company, the report and the reasons, never who wrote or flagged it.",
+      "filterLabel": "Show",
+      "filter": {
+        "open": "Open",
+        "hidden": "Hidden",
+        "all": "All"
+      },
+      "count": "{count, plural, one {# report} other {# reports}}",
+      "empty": {
+        "open": "No report waits for review.",
+        "hidden": "No report is hidden by flags.",
+        "all": "Nobody has flagged a report yet."
+      },
+      "state": {
+        "open": "Open",
+        "hidden": "Hidden",
+        "restored": "Restored",
+        "removed": "Removed"
+      },
+      "noCompany": "No company",
+      "flags": "{count, plural, one {# flag} other {# flags}}",
+      "restore": "Restore",
+      "remove": "Remove",
+      "removeTitle": "Remove this report?",
+      "removeBody": "It leaves the company page for good and stays stored. Its author is not told.",
+      "restored": "Report restored: it shows on the company page again.",
+      "removedToast": "Report removed for good.",
+      "failed": "Couldn't save the review. Try again.",
+      "loading": "Loading the flagged reports",
+      "loadError": "Couldn't load the flagged reports.",
+      "retry": "Try again",
+      "resolution": {
+        "restore": "restored",
+        "remove": "removed"
       }
     }
   },
@@ -3003,5 +3045,102 @@
     "addReport": "Add report",
     "reportAfterAll": "Report it after all",
     "viewReport": "View or edit your report"
+  },
+  "companyPage": {
+    "reports": "Interview reports",
+    "reportsSub": "{count, plural, one {# report from candidates} other {# reports from candidates}} · never shows who wrote them",
+    "notEnoughReports": "Not enough reports yet",
+    "notEnoughHint": "Reports show once {count, plural, one {# candidate has} other {# different candidates have}} shared one here, so nobody can tell who wrote them. Yours are kept until then.",
+    "stagesTitle": "How hard each stage is",
+    "stagesHint": "Average difficulty out of 5 · number of reports",
+    "stageAria": "{stage}: {average} of 5 from {count, plural, one {# report} other {# reports}}",
+    "topicsTitle": "Topics that came up",
+    "topicAria": "{topic}: {count, plural, one {# report} other {# reports}}",
+    "ended": "How it ended:",
+    "endedDenied": "{count, plural, one {# denied} other {# denied}}",
+    "endedDeniedDetail": "({specific} with specific feedback, {noAnswer} no answer)",
+    "endedOffers": "{count, plural, one {# offer} other {# offers}}",
+    "endedNone": "No offer or denial reported yet",
+    "filterLabel": "Filter reports by stage",
+    "all": "All",
+    "outcomes": "Outcomes",
+    "emptyStage": "No reports for this stage yet.",
+    "showMore": "Show {count} more",
+    "loadingMore": "Loading more…",
+    "difficultyMeta": "{level} · {value}/5",
+    "outcomeMeta": "{how} · {detail} · {value}/5",
+    "feedbackMeta": "{feedback, select, specific {specific feedback} generic {generic feedback} other {no feedback}}",
+    "negotiationMeta": "{negotiation, select, yes {room to negotiate} some {some room to negotiate} no {no room to negotiate} other {didn't try to negotiate}}",
+    "reportOptions": "Report options",
+    "flag": "Flag",
+    "loading": "Loading the company's reports",
+    "loadError": "Couldn't load this company's reports.",
+    "retry": "Try again",
+    "crumbApplications": "Applications",
+    "crumbCompany": "Company",
+    "visit": "Company website",
+    "linkCount": "{count, plural, one {# interview report} other {# interview reports}}",
+    "linkFrom": "From candidates · {company} page",
+    "linkPage": "{company} page"
+  },
+  "flagReport": {
+    "title": "Flag this report",
+    "sub": "{stage} · {month}. Its author is not told who flagged it.",
+    "reasonLabel": "What's wrong?",
+    "reason": {
+      "identifies": "It names or identifies someone",
+      "abusive": "Offensive or abusive",
+      "false": "False or spam",
+      "other_company": "Not about this company",
+      "other": "Something else"
+    },
+    "details": "Details",
+    "optional": "(optional)",
+    "detailsPlaceholder": "Anything that helps us decide.",
+    "cancel": "Cancel",
+    "send": "Send flag",
+    "sending": "Sending…",
+    "missing": "Choose what's wrong",
+    "sent": "Thanks — we'll review it",
+    "sentHint": "The report is hidden for you meanwhile.",
+    "failed": "Couldn't send the flag. Try again."
+  },
+  "platformInsights": {
+    "title": "Job platforms",
+    "cardSub": "Response rate on the platforms you use most",
+    "cardSubBest": "Response rate on the best platforms on Applika",
+    "cardSubMixed": "Response rate on the platforms you use, then the best on Applika",
+    "cardEmpty": "No platform has enough data to compare yet.",
+    "everyone": "Everyone on Applika",
+    "you": "You, all cycles",
+    "allShort": "All",
+    "youShort": "You",
+    "yourApps": "{count, plural, one {# application of yours} other {# applications of yours}}",
+    "seeAll": "See all {count, plural, one {# platform} other {# platforms}}",
+    "notEnough": "Not enough data yet",
+    "notApplied": "You haven't applied here",
+    "allAria": "{name}, everyone: {rate}",
+    "youAria": "{name}, you: {rate} from {count, plural, one {# application} other {# applications}}",
+    "pageSub": "How often each platform gets a reply, for everyone on Applika and for you.",
+    "sortLabel": "Sort platforms",
+    "sortBest": "Best for everyone",
+    "sortMostUsed": "Most used by you",
+    "replyDefinition": "A reply is any interview, offer or denial, except a denial marked Ghosted. Everyone's rate shows once a platform has {apps, plural, one {# application} other {# applications}} from at least {people, plural, one {# person} other {# people}}. Your rate counts every cycle; drafts never count.",
+    "sample": "{apps, plural, one {# app} other {# apps}} · {people, plural, one {# person} other {# people}}",
+    "sampleYours": "{count} yours",
+    "colPlatform": "Platform",
+    "colEveryone": "Everyone's reply rate",
+    "colSample": "Sample",
+    "colYou": "Your reply rate",
+    "colApps": "Your apps",
+    "empty": "No job platforms yet.",
+    "loading": "Loading the job platforms",
+    "loadError": "Couldn't load the job platforms.",
+    "retry": "Try again",
+    "crumb": "Insights"
+  },
+  "insightsDesktop": {
+    "title": "Insights",
+    "applications": "Applications"
   }
 }

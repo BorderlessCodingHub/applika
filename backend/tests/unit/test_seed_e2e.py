@@ -462,7 +462,12 @@ class FakeFeature:
         self.id = feature_id
 
 
-FEATURE_IDS = {'jobs': 77, 'cvs': 88, 'interview_reports': 99}
+FEATURE_IDS = {
+    'jobs': 77,
+    'cvs': 88,
+    'interview_reports': 99,
+    'platform_insights': 111,
+}
 
 
 class FakeFeatureRepository:
@@ -512,6 +517,7 @@ async def test_reset_beta_features_puts_jobs_and_cvs_back_in_a_known_state(
         ('get_by_key', 'jobs'),
         ('get_by_key', 'cvs'),
         ('get_by_key', 'interview_reports'),
+        ('get_by_key', 'platform_insights'),
         ('set_stage', 77, FeatureStage.BETA),
         ('add_user', 77, 11, 22),
         ('remove_user', 77, 33),
@@ -521,6 +527,9 @@ async def test_reset_beta_features_puts_jobs_and_cvs_back_in_a_known_state(
         ('set_stage', 99, FeatureStage.BETA),
         ('add_user', 99, 11, 22),
         ('remove_user', 99, 33),
+        ('set_stage', 111, FeatureStage.BETA),
+        ('add_user', 111, 11, 22),
+        ('remove_user', 111, 33),
         ('clear_opt_outs', 22),
     ]
 
@@ -531,6 +540,7 @@ async def test_reset_beta_features_puts_jobs_and_cvs_back_in_a_known_state(
         ('jobs', '641001baff09'),
         ('cvs', 'f28e3d9705dd'),
         ('interview_reports', '8064c71d218a'),
+        ('platform_insights', '8064c71d218a'),
     ],
 )
 async def test_reset_beta_features_fails_loudly_without_a_feature_row(

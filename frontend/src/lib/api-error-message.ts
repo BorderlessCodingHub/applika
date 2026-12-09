@@ -76,3 +76,16 @@ export function unknownErrorMessage(): string {
 export function apiErrorMessage(data: unknown, fallback?: string): string {
   return serverErrorMessage(data) ?? fallback ?? unknownErrorMessage();
 }
+
+/**
+ * Any thrown error's words: the API's by code or `detail`, else `fallback`
+ * (the caller's own sentence, "Couldn't send the flag."), else the generic
+ * line.
+ */
+export function errorWords(error: unknown, fallback?: string): string {
+  const data =
+    typeof error === "object" && error !== null && "response" in error
+      ? (error as { response?: { data?: unknown } }).response?.data
+      : undefined;
+  return apiErrorMessage(data, fallback);
+}
