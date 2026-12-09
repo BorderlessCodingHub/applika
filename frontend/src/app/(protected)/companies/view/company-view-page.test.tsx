@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { AxiosError, AxiosHeaders } from "axios";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { COMPANY_QUERY_KEY } from "@/hooks/use-company-reports";
 import { renderPhonePage, renderPhoneScreen } from "@/test/phone-screens";
 import type {
   CompanyProfile,
@@ -595,15 +596,19 @@ describe("the company page above the floor", () => {
     getProfile.mockResolvedValue(ABOVE);
     serveReports();
     const user = userEvent.setup();
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
     await renderPhoneScreen("/companies/view", <CompanyViewPage />, {
       features: REPORTS,
+      client,
     });
     const section = await reportsSection();
     getProfile.mockRejectedValue(new Error("Network Error"));
     await user.click(within(section).getByRole("button", { name: "Outcomes" }));
 
     await waitFor(() => expect(getProfile).toHaveBeenCalledTimes(2));
-    // The failed read has settled: the stage's list came after it.
+    // The stage's list came after the failed read.
     await waitFor(() =>
       expect(
         screen
@@ -611,9 +616,13 @@ describe("the company page above the floor", () => {
           .querySelectorAll('[data-slot="company-report"]'),
       ).toHaveLength(1),
     );
-    // One more turn for the failed read to land: a page it took would be
+    // The failed read has landed in the cache: a page it took would be
     // gone by then.
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await waitFor(() =>
+      expect(
+        client.getQueryState(COMPANY_QUERY_KEY.profile("c1"))?.status,
+      ).toBe("error"),
+    );
     expect(
       screen.queryByText("Couldn't load this company's reports."),
     ).not.toBeInTheDocument();
