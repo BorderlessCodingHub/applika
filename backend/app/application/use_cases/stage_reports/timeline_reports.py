@@ -6,6 +6,13 @@ then the event, then its own report. Every check runs before the first
 write, every write only flushes, and the use case commits once, so the
 event and its reports are stored together or not at all.
 
+Each answer is written under its event's lock, the event and its report
+read afresh there (:meth:`StageReportRepository.save`). An earlier stage
+that a concurrent edit turned into another kind (an interview into an
+offer or a denial, or back) after this write checked its answer keeps no
+answer from it: the stage is asked anew, and the write itself goes on, as
+if the edit had come just after it.
+
 Without ``interview_reports`` a write carries none of it: ``occurred``,
 ``report`` and ``pending_report`` are refused with 422 GEN-1003 (a value
 the caller may not send, ADR-0018), nothing is guarded and ``occurred``
@@ -200,15 +207,21 @@ class TimelineReports:
     async def write_pending(self) -> None:
         if self._pending is None:
             return
-        event, content = self._pending
-        self.reports[event.id] = await self.answerer.write(event, content)
+        await self._write(*self._pending)
 
     async def write_own(
         self, event: TimelineEventModel, content: ReportContent | None
     ) -> None:
         if content is None:
             return
-        self.reports[event.id] = await self.answerer.write(event, content)
+        await self._write(event, content)
+
+    async def _write(
+        self, event: TimelineEventModel, content: ReportContent
+    ) -> None:
+        report = await self.answerer.write(event, content)
+        if report is not None:
+            self.reports[event.id] = report
 
     async def drop_stale(self, event: TimelineEventModel) -> None:
         """Delete ``event``'s report when an edit changed its kind and sent

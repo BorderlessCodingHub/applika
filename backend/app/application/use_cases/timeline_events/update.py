@@ -55,7 +55,10 @@ class UpdateTimelineEventUseCase:
     reads pending again and is asked anew. Without it, the edit never
     touches the event's report: a user who lost the feature keeps their
     shared reports. The event and its report are written in one
-    transaction. Logged as ``timeline_event.updated``.
+    transaction. The event's row is locked before it is read, and so
+    before its reports are: an edit and an answer to the same stage (the
+    report route, another edit) queue on the event, and each decides from
+    what the one before it committed. Logged as ``timeline_event.updated``.
     """
 
     def __init__(
@@ -88,7 +91,7 @@ class UpdateTimelineEventUseCase:
         ensure_mutable(application)
 
         event = await self.timeline_event_repo.get_by_id_and_user_id(
-            event_id, application_id, user_id
+            event_id, application_id, user_id, lock=True
         )
         if event is None:
             raise ResourceNotFound(

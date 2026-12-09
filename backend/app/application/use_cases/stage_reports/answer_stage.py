@@ -160,13 +160,18 @@ class StageAnswerer:
 
     async def write(
         self, event: TimelineEventModel, content: ReportContent
-    ) -> StageReportModel:
+    ) -> StageReportModel | None:
         """Write ``content`` as ``event``'s report, replacing in place the
         one the event holds when the write happens (read under the
-        event's lock, :meth:`StageReportRepository.save`)."""
+        event's lock, :meth:`StageReportRepository.save`, which refreshes
+        ``event``). ``None``, and ``event`` left as it is, when the event's
+        kind under that lock is no longer ``content``'s."""
+        report = await self.report_repo.save(event.id, event.user_id, content)
+        if report is None:
+            return None
         if not content.skipped and event.occurred is not True:
             event.occurred = True
-        return await self.report_repo.save(event.id, event.user_id, content)
+        return report
 
 
 def own_report(report: StageReportModel | None) -> OwnReportDTO | None:
