@@ -91,10 +91,18 @@ export function FlagReportSheet(props: FlagReportSheetProps) {
               : null;
         }}
         onCloseAutoFocus={(event) => {
-          // Flag stays on a cancel; a sent flag took its card away.
+          // No Radix trigger opened this dialog, so focus is placed here.
+          // A cancel gives it back to the Flag button that opened it. A sent
+          // flag took that card away, and a mouse click on Safari or Firefox
+          // for macOS leaves the page itself as the opener: then the
+          // reports heading takes it.
           const target = opener.current;
           opener.current = null;
-          if (target?.isConnected) return;
+          if (target && target !== document.body && target.isConnected) {
+            event.preventDefault();
+            target.focus();
+            return;
+          }
           const fallback = props.fallbackFocus?.current;
           if (!fallback) return;
           event.preventDefault();
