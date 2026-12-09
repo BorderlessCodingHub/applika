@@ -584,7 +584,7 @@ async def test_two_first_answers_at_once_store_one_report(
             feedback=None,
             negotiation=None,
         )
-        saved = await repo.save(10, ts.USER_ID, content, existing=None)
+        saved = await repo.save(10, ts.USER_ID, content)
         await repo.commit()
         assert saved.public_id == 'w' * 22
     rows = await _reports(db_session)
@@ -593,9 +593,11 @@ async def test_two_first_answers_at_once_store_one_report(
 
 
 async def _until_one_waits_on_a_lock(async_engine) -> None:
-    """Return once a session of this database waits on a lock."""
-    async with async_engine.connect() as conn:
-        for _ in range(200):
+    """Return once a session of this database waits on a lock. One
+    connection per look: within a transaction ``pg_stat_activity`` is a
+    snapshot taken at its first read, and never shows a later wait."""
+    for _ in range(200):
+        async with async_engine.connect() as conn:
             waiting = await conn.scalar(
                 text(
                     'SELECT count(*) FROM pg_stat_activity WHERE '
@@ -603,9 +605,9 @@ async def _until_one_waits_on_a_lock(async_engine) -> None:
                     'AND datname = current_database()'
                 )
             )
-            if waiting:
-                return
-            await asyncio.sleep(0.025)
+        if waiting:
+            return
+        await asyncio.sleep(0.025)
     raise AssertionError('no session ever waited on a lock')
 
 
@@ -656,7 +658,7 @@ async def test_an_edit_and_a_first_report_on_one_stage_queue_on_the_event(
         )
         await _until_one_waits_on_a_lock(async_engine)
         edit_reports = StageReportRepository(editing)
-        await edit_reports.save(10, ts.USER_ID, skip, existing=None)
+        await edit_reports.save(10, ts.USER_ID, skip)
         await edit_reports.commit()
         shared = await asyncio.wait_for(put, timeout=10)
     rows = await _reports(db_session)
@@ -674,9 +676,10 @@ async def test_an_edit_and_a_replacing_answer_on_one_stage_queue_on_the_event(
     """A Not yet stage already answered with a skip: an edit that writes
     the event, then the stage's report (the MCP edit with fields and a
     report), and another report that replaces the skip (and sets
-    ``occurred``) at the same moment. The replacing answer locks the event before it
-    rewrites the report's row, so it waits for the edit: no deadlock, and
-    the later answer replaces the earlier in place."""
+    ``occurred``) at the same moment. The replacing answer locks the
+    event before it reads the event and its report, so it waits for the
+    edit: no deadlock, and the later answer replaces the edit's in place,
+    every column and topic of it."""
     await _seed(
         db_session, ts.event(10, interview_type='technical', occurred=False)
     )
@@ -714,8 +717,10 @@ async def test_an_edit_and_a_replacing_answer_on_one_stage_queue_on_the_event(
         edit_reports = StageReportRepository(editing)
         event = await events.get_by_id_and_user_id(10, ts.APP_ID, ts.USER_ID)
         assert event is not None
+        # The edit read its timeline's reports, then wrote the event, not
+        # yet its answer.
         held = (await edit_reports.for_events([10], ts.USER_ID))[10]
-        # The edit has written the event, not yet its answer.
+        assert held.skipped is True
         await events.update(
             event, {'observation': 'Panel of three.'}, commit=False
         )
@@ -731,18 +736,174 @@ async def test_an_edit_and_a_replacing_answer_on_one_stage_queue_on_the_event(
             )
         )
         await _until_one_waits_on_a_lock(async_engine)
-        await edit_reports.save(10, ts.USER_ID, edited, existing=held)
+        await edit_reports.save(10, ts.USER_ID, edited)
         await edit_reports.commit()
         shared = await asyncio.wait_for(put, timeout=10)
     rows = await _reports(db_session)
     assert len(rows) == 1
     assert (rows[0].public_id, rows[0].skipped) == ('s' * 22, False)
-    # The report came second: it replaced the edit's answer in place.
-    assert rows[0].notes == INTERVIEW_REPORT['notes']
+    # The report came second: it replaced the edit's answer in place,
+    # every column and every topic, nothing of the edit's left beside it.
+    assert (rows[0].notes, rows[0].difficulty) == (
+        INTERVIEW_REPORT['notes'],
+        4,
+    )
+    # Checked against the edit's committed report, as if it came after it:
+    # a replacing report that names no stage keeps the one the report
+    # holds (R-012), the edit's Final, not the Technical a first report
+    # on this stage would take.
+    assert await _stage_key(db_session, rows[0]) == 'final'
+    assert await _topics(db_session, rows[0].id) == [
+        (0, 'System design'),
+        (1, 'SQL'),
+        (2, 'Kafka'),
+    ]
     assert shared.public_id == 's' * 22
+    assert shared.topics == ['System design', 'SQL', 'Kafka']
     stored = await _event(db_session, 10)
     assert stored is not None
     assert (stored.occurred, stored.observation) == (True, 'Panel of three.')
+
+
+SKIP = ReportContent(
+    kind='interview',
+    skipped=True,
+    report_stage_type_id=None,
+    stage_name=None,
+    topics=(),
+    difficulty=None,
+    notes=None,
+    how=None,
+    feedback=None,
+    negotiation=None,
+)
+
+
+async def _stage_key(
+    db_session: AsyncSession, report: StageReportModel
+) -> str | None:
+    if report.report_stage_type_id is None:
+        return None
+    return await db_session.scalar(
+        select(ReportStageTypeModel.key).where(
+            ReportStageTypeModel.id == report.report_stage_type_id
+        )
+    )
+
+
+async def _topics(
+    db_session: AsyncSession, report_id: int
+) -> list[tuple[int, str]]:
+    rows = await db_session.execute(
+        select(StageReportTopicModel.position, StageReportTopicModel.label)
+        .where(StageReportTopicModel.stage_report_id == report_id)
+        .order_by(StageReportTopicModel.position)
+    )
+    return [(position, label) for position, label in rows.all()]
+
+
+async def test_a_skip_written_after_a_concurrent_report_stores_the_skip(
+    async_client: AsyncClient,
+    db_session: AsyncSession,
+    async_engine,
+    interview_reports_beta,
+):
+    """A writer read the stage's skip, then another shared a report and
+    committed before this writer took the event's lock (the timeline
+    edit reads its reports before it writes the event): the skip lands
+    on the row as it now stands, the report's topics and words gone."""
+    await _seed(
+        db_session, ts.event(10, interview_type='technical', occurred=True)
+    )
+    db_session.add(
+        StageReportModel(
+            timeline_event_id=10,
+            user_id=ts.USER_ID,
+            public_id='k' * 22,
+            kind='interview',
+            skipped=True,
+        )
+    )
+    await db_session.commit()
+    maker = async_sessionmaker(
+        bind=async_engine, expire_on_commit=False, autoflush=False
+    )
+    async with maker() as late:
+        repo = StageReportRepository(late)
+        # The late writer's view: the skip, read before the other answer.
+        held = (await repo.for_events([10], ts.USER_ID))[10]
+        assert held.skipped is True
+        shared = await async_client.put(_report_url(10), json=INTERVIEW_REPORT)
+        assert shared.status_code == 200, shared.text
+        saved = await repo.save(10, ts.USER_ID, SKIP)
+        await repo.commit()
+        assert saved.public_id == 'k' * 22
+    rows = await _reports(db_session)
+    assert len(rows) == 1
+    assert (rows[0].public_id, rows[0].skipped) == ('k' * 22, True)
+    assert (rows[0].notes, rows[0].difficulty) == (None, None)
+    assert rows[0].report_stage_type_id is None
+    assert await _topics(db_session, rows[0].id) == []
+
+
+async def test_a_write_after_a_concurrent_delete_makes_the_row_anew(
+    db_session: AsyncSession, async_engine, interview_reports_beta
+):
+    """A writer read the stage's report, then an edit that changed the
+    event's kind deleted it and committed: the write makes the row anew
+    (a new ``public_id``), never a 500 on a row that is gone."""
+    await _seed(
+        db_session, ts.event(10, interview_type='technical', occurred=True)
+    )
+    db_session.add(
+        StageReportModel(
+            timeline_event_id=10,
+            user_id=ts.USER_ID,
+            public_id='g' * 22,
+            kind='interview',
+            skipped=True,
+        )
+    )
+    await db_session.commit()
+    maker = async_sessionmaker(
+        bind=async_engine, expire_on_commit=False, autoflush=False
+    )
+    async with maker() as late:
+        repo = StageReportRepository(late)
+        held = (await repo.for_events([10], ts.USER_ID))[10]
+        assert held.public_id == 'g' * 22
+        await db_session.execute(
+            delete(StageReportModel).where(
+                StageReportModel.timeline_event_id == 10
+            )
+        )
+        await db_session.commit()
+        content = ReportContent(
+            kind='interview',
+            skipped=False,
+            report_stage_type_id=await late.scalar(
+                select(ReportStageTypeModel.id).where(
+                    ReportStageTypeModel.key == 'final'
+                )
+            ),
+            stage_name=None,
+            topics=(('SQL', None), ('Kafka', None)),
+            difficulty=3,
+            notes='Written after the delete.',
+            how=None,
+            feedback=None,
+            negotiation=None,
+        )
+        saved = await repo.save(10, ts.USER_ID, content)
+        await repo.commit()
+        assert saved.public_id != 'g' * 22
+    rows = await _reports(db_session)
+    assert len(rows) == 1
+    assert (rows[0].skipped, rows[0].notes) == (
+        False,
+        'Written after the delete.',
+    )
+    assert await _topics(db_session, rows[0].id) == [(0, 'SQL'), (1, 'Kafka')]
 
 
 async def test_an_answer_whose_event_left_meanwhile_is_not_found(
@@ -771,9 +932,35 @@ async def test_an_answer_whose_event_left_meanwhile_is_not_found(
             negotiation=None,
         )
         with pytest.raises(ResourceNotFound) as caught:
-            await repo.save(10, ts.USER_ID, content, existing=None)
+            await repo.save(10, ts.USER_ID, content)
         await repo.rollback()
     assert caught.value.code == ErrorCode.EVT_EVENT_NOT_FOUND
+    assert await _reports(db_session) == []
+
+
+async def test_the_route_answers_404_for_an_event_deleted_while_it_waited(
+    async_client: AsyncClient,
+    db_session: AsyncSession,
+    async_engine,
+    interview_reports_beta,
+):
+    """The event's delete is in flight when the answer arrives: the
+    answer waits on the event's row, then finds it gone. The route says
+    404 EVT-1001, never a foreign-key 500."""
+    await _seed(db_session, ts.event(10, occurred=True))
+    maker = async_sessionmaker(bind=async_engine, expire_on_commit=False)
+    async with maker() as deleting:
+        await deleting.execute(
+            delete(TimelineEventModel).where(TimelineEventModel.id == 10)
+        )
+        answer = asyncio.create_task(
+            async_client.put(_report_url(10), json=INTERVIEW_REPORT)
+        )
+        await _until_one_waits_on_a_lock(async_engine)
+        await deleting.commit()
+        response = await asyncio.wait_for(answer, timeout=10)
+    assert response.status_code == 404
+    assert response.json()['code'] == 'EVT-1001'
     assert await _reports(db_session) == []
 
 
