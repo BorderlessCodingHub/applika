@@ -21,7 +21,7 @@ vi.mock("@/hooks/use-statistics", () => ({
       total_applications: 10,
       offers: 2,
       denials: 3,
-      success_rate: 20,
+      conversion_rate: 20,
       active: 4,
     },
   }),
@@ -38,5 +38,13 @@ describe("StatCards (AC4, AC23)", () => {
     expect(valueOf("Denials")).toBe("3");
     expect(valueOf("Total")).toBe("10");
     expect(valueOf("Active")).toBe("4");
+  });
+
+  it("shows the API's conversion rate (initial screening over all), never a success rate", () => {
+    // The owner, 2026-12-09: "change seuccess rate to conversion rate,
+    // instead os using offer use initial screening interview".
+    render(<StatCards />);
+    expect(valueOf("Conversion Rate")).toBe("20%");
+    expect(screen.queryByText(/Success/)).toBeNull();
   });
 });

@@ -18,7 +18,7 @@ describe("profileBadgeStates", () => {
     const at = (total: number) =>
       earned({
         total_applications: total,
-        success_rate: 0,
+        conversion_rate: 0,
         offers: 0,
         denials: 0,
       });
@@ -37,7 +37,7 @@ describe("profileBadgeStates", () => {
     expect(
       earned({
         total_applications: 4,
-        success_rate: 25,
+        conversion_rate: 25,
         offers: 1,
         denials: 0,
       }),
@@ -45,7 +45,7 @@ describe("profileBadgeStates", () => {
     expect(
       earned({
         total_applications: 5,
-        success_rate: 20,
+        conversion_rate: 20,
         offers: 1,
         denials: 0,
       }),

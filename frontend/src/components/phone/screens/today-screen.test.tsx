@@ -11,6 +11,8 @@ import { PickPastCycle, SAM, renderPhoneScreen } from "@/test/phone-screens";
 const mocks = vi.hoisted(() => ({
   getApplications: vi.fn(),
   getGeneralStats: vi.fn(),
+  getStepConversion: vi.fn(),
+  getPlatformInsights: vi.fn(),
   getAgenda: vi.fn(),
   ics: vi.fn(),
   toastSuccess: vi.fn(),
@@ -33,7 +35,11 @@ vi.mock("next/navigation", async () => {
 vi.mock("@/services/services", () => ({
   services: {
     applications: { getApplications: mocks.getApplications },
-    statistics: { getGeneralStats: mocks.getGeneralStats },
+    statistics: {
+      getGeneralStats: mocks.getGeneralStats,
+      getStepConversion: mocks.getStepConversion,
+      getPlatformInsights: mocks.getPlatformInsights,
+    },
     users: { getAgenda: mocks.getAgenda },
     cycles: { getCycles: () => Promise.resolve([]) },
     features: { getMine: mocks.getMine },
@@ -102,7 +108,7 @@ function agendaItem(overrides: Partial<AgendaStep>): AgendaStep {
 
 const STATS: GeneralStats = {
   total_applications: 34,
-  success_rate: 5.9,
+  conversion_rate: 5.9,
   offers: 2,
   denials: 9,
   active: 12,
@@ -141,6 +147,39 @@ beforeEach(() => {
     }),
   ]);
   mocks.getGeneralStats.mockReset().mockResolvedValue(STATS);
+  mocks.getStepConversion.mockReset().mockResolvedValue([
+    {
+      event_type: "interview",
+      interview_type: "initial_screening",
+      conversion_rate: 50,
+      total_applications: 17,
+    },
+    {
+      event_type: "interview",
+      interview_type: "technical",
+      conversion_rate: 26.5,
+      total_applications: 9,
+    },
+    {
+      event_type: "offer",
+      interview_type: null,
+      conversion_rate: 5.9,
+      total_applications: 2,
+    },
+  ]);
+  mocks.getPlatformInsights.mockReset().mockResolvedValue({
+    min_applications: 20,
+    min_users: 5,
+    items: [
+      {
+        platform_id: "p1",
+        name: "Gupy",
+        is_public: true,
+        everyone: null,
+        you: { applications: 3, replied: 1, rate: 1 / 3, users: null },
+      },
+    ],
+  });
   mocks.getAgenda.mockReset().mockResolvedValue([
     agendaItem({}),
     agendaItem({
@@ -268,17 +307,72 @@ describe("TodayScreen", () => {
     ).toBeNull();
   });
 
-  it("leads the three numbers to Insights", async () => {
+  it("shows active, offers and the conversion rate, with nothing to open", async () => {
     await renderToday();
 
-    const stats = await screen.findByRole("link", { name: /Active/ });
-    expect(stats).toHaveAttribute("href", "/insights");
-    expect(stats).toHaveTextContent("12");
-    expect(stats).toHaveTextContent("2");
-    expect(stats).toHaveTextContent("5.9%");
+    const stats = await waitFor(() => {
+      const row = document.querySelector<HTMLElement>(
+        '[data-slot="today-stats"]',
+      );
+      expect(row).not.toBeNull();
+      return row!;
+    });
+    expect(stats.tagName).toBe("DIV");
+    expect(within(stats).queryByRole("link")).toBeNull();
+    expect(stats).toHaveTextContent("12Active");
+    expect(stats).toHaveTextContent("2Offers");
+    expect(stats).toHaveTextContent("5.9%Conversion");
+    expect(screen.queryByRole("link", { name: /insights/i })).toBeNull();
+  });
+
+  it("draws the current cycle's funnel after Coming up", async () => {
+    await renderToday();
+
+    const funnel = screen.getByRole("region", { name: "Funnel" });
+    expect(funnel).toHaveTextContent("How far your applications get");
+    await waitFor(() =>
+      expect(
+        funnel.querySelector('[data-stage="screening"]'),
+      ).toHaveTextContent(/Screening\s*17\s*50%/),
+    );
+    const rows = [...funnel.querySelectorAll<HTMLElement>("[data-stage]")];
+    expect(rows.map((row) => row.dataset.stage)).toEqual([
+      "applied",
+      "screening",
+      "technical",
+      "offer",
+    ]);
+    expect(rows[0]).toHaveTextContent(/Applied\s*34\s*100%/);
+    expect(rows[2]).toHaveTextContent(/Technical\s*9\s*26%/);
+    expect(rows[3]).toHaveTextContent(/Offer\s*2\s*6%/);
+    expect(mocks.getStepConversion).toHaveBeenCalledWith(null);
+    const upcoming = screen.getByRole("region", { name: "Coming up" });
     expect(
-      within(stats).getByRole("img", { name: "See insights" }),
-    ).toBeInTheDocument();
+      upcoming.compareDocumentPosition(funnel) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("draws no Job platforms card without platform_insights", async () => {
+    await renderToday();
+    await screen.findByRole("region", { name: "Funnel" });
+    expect(document.querySelector('[data-slot="platforms-card"]')).toBeNull();
+    expect(mocks.getPlatformInsights).not.toHaveBeenCalled();
+  });
+
+  it("shows the Job platforms card, phone layout, below the funnel", async () => {
+    mocks.getMine.mockResolvedValue([
+      { key: "platform_insights", stage: "beta" },
+    ]);
+    await renderToday();
+
+    const card = await screen.findByRole("region", { name: "Job platforms" });
+    expect(card).toHaveAttribute("data-layout", "phone");
+    await waitFor(() => expect(card).toHaveTextContent("Gupy"));
+    const funnel = screen.getByRole("region", { name: "Funnel" });
+    expect(
+      funnel.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
   it("lists the quiet open applications, most days first, with Log update and Close it", async () => {
@@ -527,10 +621,17 @@ describe("TodayScreen", () => {
     mocks.getGeneralStats.mockRejectedValueOnce(new Error("down"));
     await renderToday();
 
-    const retry = await screen.findByRole("button", { name: "Retry" });
-    await user.click(retry);
+    // The numbers and the funnel rest on the same stats: each says so.
+    const retries = await screen.findAllByRole("button", { name: "Retry" });
+    expect(retries).toHaveLength(2);
+    await user.click(retries[0]);
     await waitFor(() =>
-      expect(screen.getByRole("link", { name: /Active/ })).toBeInTheDocument(),
+      expect(
+        document.querySelector('[data-slot="today-stats"]'),
+      ).toHaveTextContent("Active"),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "Retry" })).toBeNull(),
     );
   });
 });

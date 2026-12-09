@@ -36,12 +36,15 @@ function tab(href: keyof typeof PHONE_TAB_ICONS, key: string): PhoneTabRoot {
   };
 }
 
-/** Today, Pipeline, Agenda, Insights: the four screens with the tab bar. */
+/**
+ * Today, Pipeline, Agenda: the three screens with the tab bar. Insights left
+ * it on 2026-12-09 (owner: "move funnel insigts to dashboard as a new panel
+ * and remove the page"); its Funnel and Job platforms card are on Today.
+ */
 export const TAB_ROOTS: readonly PhoneTabRoot[] = [
   tab("/dashboard", "phone.shell.today"),
   tab("/applications", "phone.shell.pipeline"),
   tab("/agenda", "nav.agenda"),
-  tab("/insights", "phone.shell.insights"),
 ];
 
 export function isTabRoot(pathname: string): boolean {
@@ -66,7 +69,6 @@ export const PHONE_SCREEN_PATHS: ReadonlySet<string> = new Set([
   "/applications",
   "/agenda",
   "/account",
-  "/insights",
   "/welcome",
   "/profile",
   "/cycles",
@@ -138,7 +140,8 @@ const BOARD_PARENTS: Readonly<Record<string, PhoneBack>> = {
   // CompanyReports: back to the application it was opened from
   // (`PhoneBackHref`, `?focus=<id>`), else the Pipeline.
   "/companies/view": back("/applications", "phone.shell.application"),
-  "/insights/platforms": back("/insights", "phone.shell.insights"),
+  // The Job platforms card's "See all": back to Today, where the card is.
+  "/insights/platforms": back("/dashboard", "phone.shell.today"),
 };
 
 /** Screens the Account hub opens: their boards return to it. */
@@ -155,7 +158,7 @@ const ACCOUNT_CHILDREN: readonly string[] = [
 const NO_TOP_BAR: readonly string[] = ["/welcome"];
 
 /**
- * The back bar for `pathname`, or `null` on a screen without one (the four
+ * The back bar for `pathname`, or `null` on a screen without one (the three
  * tab roots, which carry the tab bar, and Welcome).
  */
 export function phoneBackFor(pathname: string): PhoneBack | null {

@@ -1,13 +1,15 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { ChevronRight, Clock } from "lucide-react";
+import { Clock } from "lucide-react";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { getDisplayTime } from "@/components/agenda/agenda-view";
+import { PlatformsCard } from "@/components/insights/platforms-card";
 import { PhoneAvatar } from "@/components/phone/phone-avatar";
 import { OpensOnCurrentCycle } from "@/components/phone/current-cycle-links";
+import { PhoneFunnelCard } from "@/components/phone/phone-funnel-card";
 import { PhoneCalendarPlus } from "@/components/phone/phone-icons";
 import {
   PhoneLoadable,
@@ -15,16 +17,21 @@ import {
   PhoneSkeletonCard,
   type PhoneLoad,
 } from "@/components/phone/phone-load";
-import { fromQuery, mapLoad } from "@/components/phone/phone-query-load";
+import {
+  bothLoad,
+  fromQuery,
+  mapLoad,
+} from "@/components/phone/phone-query-load";
 import { PhoneTimelineDialog } from "@/components/phone/phone-timeline-dialog";
 import { useAuth } from "@/contexts/auth-context";
 import { useApplications } from "@/hooks/use-applications";
 import { useInterviewTypeCatalog } from "@/hooks/use-interview-types";
 import { useMinuteClock } from "@/hooks/use-minute-clock";
-import { useGeneralStats } from "@/hooks/use-statistics";
+import { useGeneralStats, useStepConversion } from "@/hooks/use-statistics";
 import { useAgenda } from "@/hooks/use-user";
 import { useFormatNumber } from "@/i18n/format-number";
 import { genAgendaStepIcsFile } from "@/lib/calendar";
+import { funnel as funnelRows, type FunnelRow } from "@/lib/funnel";
 import {
   agendaDay,
   agendaTimeToStart,
@@ -74,8 +81,8 @@ export interface TodayAgenda {
 export interface TodayStats {
   active: number;
   offers: number;
-  /** A percentage, as `GeneralStats.success_rate` sends it (5.9 is 5.9%). */
-  successRate: number;
+  /** A percentage, as `GeneralStats.conversion_rate` sends it (5.9 is 5.9%). */
+  conversionRate: number;
 }
 
 export interface TodayAttentionItem {
@@ -94,6 +101,10 @@ export interface TodayScreenViewProps {
   initials: string;
   agenda: PhoneLoad<TodayAgenda>;
   stats: PhoneLoad<TodayStats>;
+  /** The current cycle's funnel: Applied, Screening, Technical, Offer. */
+  funnel: PhoneLoad<readonly FunnelRow[]>;
+  /** The "Job platforms" card under the funnel (`platform_insights` only). */
+  platforms?: ReactNode;
   /** Always the current cycle's open applications, most days first. */
   attention: PhoneLoad<readonly TodayAttentionItem[]>;
   /** Opens today's `TimelineEventDialog` in add mode. */
@@ -113,6 +124,8 @@ export function TodayScreenView({
   initials,
   agenda,
   stats,
+  funnel,
+  platforms,
   attention,
   onLogUpdate,
   onCloseApplication,
@@ -159,7 +172,7 @@ export function TodayScreenView({
           </PhoneSkeleton>
         }
       >
-        {(data) => <StatsLink stats={data} />}
+        {(data) => <StatsRow stats={data} />}
       </PhoneLoadable>
 
       <section aria-labelledby={attentionId} data-slot="today-attention">
@@ -234,6 +247,10 @@ export function TodayScreenView({
           }
         </PhoneLoadable>
       </section>
+
+      <PhoneFunnelCard funnel={funnel} />
+
+      {platforms}
     </div>
   );
 }
@@ -311,14 +328,15 @@ function NextInterviewCard({
   );
 }
 
-function StatsLink({ stats }: { stats: TodayStats }) {
+/** Active, offers and the conversion rate; nothing to open since /insights went. */
+function StatsRow({ stats }: { stats: TodayStats }) {
   const t = useTranslations("phone.today.stats");
   const formatNumber = useFormatNumber();
   // The board writes one decimal ("5.9%"); a whole rate keeps none.
-  const rate = formatNumber(Math.round(stats.successRate * 10) / 10);
+  const rate = formatNumber(Math.round(stats.conversionRate * 10) / 10);
 
   return (
-    <Link href="/insights" data-slot="today-stats" className="ph-stats">
+    <div data-slot="today-stats" className="ph-stats">
       <span>
         <span className="ph-mono ph-stats-num">
           {formatNumber(stats.active)}
@@ -333,15 +351,9 @@ function StatsLink({ stats }: { stats: TodayStats }) {
       </span>
       <span>
         <span className="ph-mono ph-stats-num">{rate}%</span>
-        <span className="ph-stats-lbl">{t("success")}</span>
+        <span className="ph-stats-lbl">{t("conversion")}</span>
       </span>
-      <ChevronRight
-        size={18}
-        role="img"
-        aria-label={t("seeInsights")}
-        className="ph-stats-go"
-      />
-    </Link>
+    </div>
   );
 }
 
@@ -496,6 +508,7 @@ export function TodayScreen() {
   const named = user ?? { username: "" };
   const now = useMinuteClock();
   const general = useGeneralStats(null);
+  const conversion = useStepConversion(null);
   const agendaQuery = useAgenda();
   const apps = useApplications(null);
   const [dialog, setDialog] = useState<{
@@ -547,8 +560,13 @@ export function TodayScreen() {
     (data): TodayStats => ({
       active: data.active,
       offers: data.offers,
-      successRate: data.success_rate,
+      conversionRate: data.conversion_rate,
     }),
+  );
+
+  const funnel = mapLoad(
+    bothLoad(fromQuery(general), fromQuery(conversion)),
+    ([g, c]) => funnelRows(g, c),
   );
 
   const attention = mapLoad(
@@ -576,6 +594,8 @@ export function TodayScreen() {
         initials={user ? initialsOf(user) : ""}
         agenda={agenda}
         stats={stats}
+        funnel={funnel}
+        platforms={<PlatformsCard layout="phone" />}
         attention={attention}
         onLogUpdate={(applicationId) => openDialog(applicationId, "event")}
         onCloseApplication={(applicationId) =>

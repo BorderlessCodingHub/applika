@@ -27,7 +27,8 @@ const PROTECTED_PATHS = [
   "/admin",
   // ADR-0024: the one-time welcome choice of a new Borderless account.
   "/welcome",
-  // ADR-0027: the phone's Insights tab and Account hub.
+  // ADR-0027: the phone's Account hub; /insights only forwards to the
+  // dashboard since the Insights page went (2026-12-09).
   "/insights",
   "/account",
 ];

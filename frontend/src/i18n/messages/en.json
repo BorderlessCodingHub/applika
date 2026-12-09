@@ -453,7 +453,7 @@
       },
       "conversion": {
         "title": "Conversion Analytics",
-        "description": "See which stages you pass most often, average days per step, and your overall success rate."
+        "description": "See which stages you pass most often, average days per step, and your overall conversion rate."
       },
       "trends": {
         "title": "Trend Insights",
@@ -532,7 +532,7 @@
         "offers": "OFFERS",
         "denials": "DENIALS",
         "total": "TOTAL",
-        "successRate": "SUCCESS RATE"
+        "conversionRate": "CONVERSION"
       },
       "steps": {
         "initialScreen": "Initial Screen",
@@ -566,8 +566,7 @@
     "profile": "Profile",
     "admin": "Admin",
     "system": "System",
-    "mcp": "Applika MCP",
-    "insights": "Insights"
+    "mcp": "Applika MCP"
   },
   "userMenu": {
     "open": "Open account menu",
@@ -809,7 +808,7 @@
       "fifty_apps": "50 applications submitted",
       "hundred_apps": "100 applications submitted",
       "first_offer": "Received your first offer",
-      "high_rate": "Achieved 20%+ success rate"
+      "high_rate": "Achieved 20%+ conversion rate"
     },
     "deleteAccount": {
       "title": "Delete account",
@@ -951,7 +950,12 @@
       "offers": "Offers",
       "denials": "Denials",
       "total": "Total",
-      "successRate": "Success Rate"
+      "conversionRate": "Conversion Rate"
+    },
+    "funnel": {
+      "title": "Funnel",
+      "description": "How far your applications get",
+      "retry": "Try again"
     },
     "trend": {
       "title": "Application Trend",
@@ -2199,7 +2203,7 @@
         "avg_apps": "Avg / User",
         "offers": "Total Offers",
         "denials": "Total Denials",
-        "success_rate": "Success Rate",
+        "conversion_rate": "Conversion Rate",
         "finalization_rate": "Finalization Rate",
         "apps_30d": "Apps (30d)"
       },
@@ -2562,7 +2566,6 @@
     "shell": {
       "today": "Today",
       "pipeline": "Pipeline",
-      "insights": "Insights",
       "add": "Add",
       "account": "Account",
       "back": "Back",
@@ -2598,7 +2601,7 @@
         "applied": "Applied",
         "event": "Technical interview",
         "eventTime": "Sat 14:00",
-        "successRate": "Success rate"
+        "conversionRate": "Conversion rate"
       },
       "features": {
         "track": {
@@ -2657,8 +2660,7 @@
       "stats": {
         "active": "Active",
         "offers": "Offers",
-        "success": "Success",
-        "seeInsights": "See insights",
+        "conversion": "Conversion",
         "loading": "Loading your numbers"
       },
       "attention": {
@@ -2765,26 +2767,6 @@
       "alerts": "Sound alerts for {role} at {company}, 30, 15 and 5 minutes before",
       "emptyDay": "Nothing scheduled this day.",
       "later": "Later"
-    },
-    "insights": {
-      "chooseCycle": "Choose a cycle",
-      "successRate": "Success rate",
-      "applications": "Applications",
-      "funnel": "Funnel",
-      "funnelSub": "How far your applications get",
-      "perWeek": "Applications per week",
-      "weeks": "{count, plural, one {# week} other {# weeks}}",
-      "weeklyChart": "{trend, select, rising {Weekly applications rising from {first} to {last}} falling {Weekly applications falling from {first} to {last}} other {Weekly applications steady at {last}}}: {values}",
-      "stepDays": "Average days per step",
-      "step": {
-        "appliedToScreening": "Applied → Screening",
-        "screeningToTechnical": "Screening → Technical",
-        "technicalToOffer": "Technical → Offer"
-      },
-      "days": "{days, plural, one {# day} other {# days}}",
-      "noData": "No data",
-      "mode": "Active vs passive",
-      "modeSub": "You applied vs. a recruiter reached out"
     },
     "stageTitle": {
       "interview": {
@@ -3136,11 +3118,6 @@
     "empty": "No job platforms yet.",
     "loading": "Loading the job platforms",
     "loadError": "Couldn't load the job platforms.",
-    "retry": "Try again",
-    "crumb": "Insights"
-  },
-  "insightsDesktop": {
-    "title": "Insights",
-    "applications": "Applications"
+    "retry": "Try again"
   }
 }

@@ -1,6 +1,11 @@
 export interface GeneralStats {
   total_applications: number;
-  success_rate: number;
+  /**
+   * The applications with an initial screening interview over all of them,
+   * as a percentage with one decimal (5.9 is 5.9%). The API still sends the
+   * deprecated `success_rate` (offers over all); the web never reads it.
+   */
+  conversion_rate: number;
   offers: number;
   denials: number;
   /**

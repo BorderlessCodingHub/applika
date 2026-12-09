@@ -123,7 +123,7 @@ describe("profile in Portuguese", () => {
           user={USER}
           userStats={{
             total_applications: 12,
-            success_rate: 8,
+            conversion_rate: 8,
             offers: 1,
             denials: 2,
             active: 9,

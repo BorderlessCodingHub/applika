@@ -533,7 +533,7 @@
     background: var(--surface);
     box-shadow: var(--shadow-elevated);
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 4px;
   }
 
@@ -1294,7 +1294,7 @@
     background: var(--surface);
     box-shadow: var(--shadow-card);
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr)) 20px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     align-items: center;
     color: var(--foreground);
   }
@@ -1311,10 +1311,6 @@
 
   .ph-stats-lbl {
     font-size: 13px;
-    color: var(--muted-foreground);
-  }
-
-  .ph-stats-go {
     color: var(--muted-foreground);
   }
 
@@ -2361,138 +2357,34 @@
     color: var(--muted-foreground);
   }
 
-  /* v2/Insights */
+  /* v2/Insights' funnel, on the Today board since the Insights tab was removed. */
 
-  .ph-ins {
-    flex: 1;
-    min-height: 0;
-    padding: 20px 20px 110px;
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-  }
-
-  .ph-ins-head {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-
-  .ph-ins-head > .ph-h1 {
-    flex: 1;
-  }
-
-  .ph-ins-cycle {
-    height: 40px;
-    padding: 0 12px;
-    border: 0;
-    border-radius: 999px;
-    background: var(--surface);
-    box-shadow: var(--shadow-card);
-    color: var(--foreground);
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    font: inherit;
-    font-size: 13px;
-    font-weight: 600;
-    cursor: pointer;
-  }
-
-  .ph-ins-hero {
-    padding: 22px;
-  }
-
-  .ph-ins-label {
-    margin: 0;
-    font-size: 14px;
-    font-weight: 600;
-    color: var(--muted-foreground);
-  }
-
-  .ph-ins-rate {
-    margin: 6px 0 0;
-    font-size: 52px;
-    line-height: 1;
-    font-weight: 700;
-    letter-spacing: -0.03em;
-    color: var(--primary);
-  }
-
-  .ph-ins-meter {
-    margin-top: 16px;
-    height: 8px;
-    border-radius: 999px;
-    background: var(--muted);
-    overflow: hidden;
-  }
-
-  .ph-ins-meter-fill {
-    min-width: 8px;
-    height: 100%;
-    border-radius: 999px;
-    background: var(--primary);
-  }
-
-  .ph-ins-dl {
-    margin: 18px 0 0;
-    padding-top: 16px;
-    border-top: 1px solid var(--border);
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 12px;
-  }
-
-  .ph-ins-stat {
-    min-width: 0;
-    display: flex;
-    flex-direction: column-reverse;
-    gap: 4px;
-  }
-
-  .ph-ins-stat-label {
-    font-size: 13px;
-    line-height: 1.3;
-    color: var(--muted-foreground);
-    overflow-wrap: anywhere;
-  }
-
-  .ph-ins-stat-value {
-    margin: 0;
-    font-size: 22px;
-    font-weight: 700;
-  }
-
-  .ph-ins-stat-value.ph-pri {
-    color: var(--primary);
-  }
-
-  .ph-ins-funnel {
+  .ph-fn {
     margin-top: 16px;
     display: flex;
     flex-direction: column;
     gap: 14px;
   }
 
-  .ph-ins-fn-head {
+  .ph-fn-head {
     display: flex;
     justify-content: space-between;
     font-size: 14px;
   }
 
-  .ph-ins-fn-label {
+  .ph-fn-label {
     font-weight: 500;
   }
 
-  .ph-ins-fn-n {
+  .ph-fn-n {
     font-weight: 700;
   }
 
-  .ph-ins-fn-pct {
+  .ph-fn-pct {
     color: var(--muted-foreground);
   }
 
-  .ph-ins-track {
+  .ph-fn-track {
     margin-top: 6px;
     height: 12px;
     border-radius: 6px;
@@ -2500,134 +2392,22 @@
     overflow: hidden;
   }
 
-  .ph-ins-fill {
+  .ph-fn-fill {
     height: 100%;
     border-radius: 6px;
     background: var(--primary);
   }
 
-  .ph-ins-fill[data-step="0"] {
+  .ph-fn-fill[data-step="0"] {
     background: color-mix(in oklab, var(--primary) 85%, var(--muted));
   }
 
-  .ph-ins-fill[data-step="1"] {
+  .ph-fn-fill[data-step="1"] {
     background: color-mix(in oklab, var(--primary) 65%, var(--muted));
   }
 
-  .ph-ins-fill[data-step="2"] {
+  .ph-fn-fill[data-step="2"] {
     background: color-mix(in oklab, var(--primary) 45%, var(--muted));
-  }
-
-  .ph-ins-week-head {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-  }
-
-  .ph-ins-week-head > .ph-sub {
-    margin: 0;
-  }
-
-  .ph-ins-weeks {
-    margin-top: 18px;
-    height: 110px;
-    display: flex;
-    align-items: flex-end;
-    gap: 8px;
-  }
-
-  .ph-ins-week {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 6px;
-  }
-
-  .ph-ins-week-v {
-    font-size: 11px;
-    color: var(--muted-foreground);
-  }
-
-  .ph-ins-week-bar {
-    width: 100%;
-    border-radius: 6px;
-    background: var(--primary-muted);
-  }
-
-  .ph-ins-week:last-child .ph-ins-week-bar {
-    background: var(--primary);
-  }
-
-  .ph-ins-days {
-    margin: 12px 0 0;
-  }
-
-  .ph-ins-day {
-    min-height: 44px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-
-  .ph-ins-day + .ph-ins-day {
-    border-top: 1px solid var(--border);
-  }
-
-  .ph-ins-day-label {
-    font-size: 14px;
-  }
-
-  .ph-ins-day-value {
-    margin: 0;
-    font-size: 15px;
-    font-weight: 700;
-  }
-
-  .ph-ins-mode {
-    margin-top: 14px;
-    height: 12px;
-    border-radius: 6px;
-    overflow: hidden;
-    display: flex;
-    gap: 3px;
-  }
-
-  .ph-ins-mode-a {
-    background: var(--chart-1);
-  }
-
-  .ph-ins-mode-p {
-    flex: 1;
-    background: var(--chart-3);
-  }
-
-  .ph-ins-legend {
-    margin-top: 10px;
-    display: flex;
-    justify-content: space-between;
-    font-size: 14px;
-  }
-
-  .ph-ins-key {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
-
-  .ph-ins-swatch {
-    width: 10px;
-    height: 10px;
-    border-radius: 3px;
-    background: var(--chart-1);
-  }
-
-  .ph-ins-swatch[data-mode="passive"] {
-    background: var(--chart-3);
-  }
-
-  .ph-ins-key-n {
-    font-weight: 700;
   }
 
   /* What the app needs on top of the boards. */
@@ -3140,86 +2920,6 @@
     white-space: nowrap;
   }
 
-  div.ph-ins {
-    padding-bottom: calc(110px + env(safe-area-inset-bottom, 0px));
-  }
-
-  .ph-ins-archived {
-    margin: -8px 0 0;
-    font-size: 14px;
-    color: var(--muted-foreground);
-  }
-
-  .ph-ins-empty {
-    margin: 0;
-    font-size: 14px;
-    color: var(--muted-foreground);
-  }
-
-  /* pt-BR at 320: "Candidaturas" keeps its word (the column grows), "8 semanas" stays one line. */
-  .ph-card-lg .ph-ins-dl {
-    grid-template-columns: repeat(3, minmax(min-content, 1fr));
-  }
-
-  .ph-ins-stat > .ph-ins-stat-label {
-    overflow-wrap: normal;
-  }
-
-  .ph-card-lg .ph-ins-week-head {
-    gap: 8px;
-  }
-
-  .ph-ins-week-head .ph-sub {
-    flex: none;
-    white-space: nowrap;
-  }
-
-  .ph-ins-mode[data-empty] {
-    background: var(--muted);
-  }
-
-  /* A long cycle name ends in an ellipsis; the 40px pill keeps a 44px box. */
-  button.ph-ins-cycle {
-    --ph-hit-inset: 2px;
-    position: relative;
-    isolation: isolate;
-    min-width: 0;
-    height: 44px;
-    margin-block: calc(var(--ph-hit-inset) * -1);
-    background: transparent;
-    box-shadow: none;
-  }
-
-  button.ph-ins-cycle::before {
-    content: "";
-    position: absolute;
-    inset: var(--ph-hit-inset) 0;
-    z-index: -1;
-    border-radius: inherit;
-    background: var(--surface);
-    box-shadow: var(--shadow-card);
-  }
-
-  .ph-app button.ph-ins-cycle:focus-visible {
-    outline: none;
-  }
-
-  .ph-app button.ph-ins-cycle:focus-visible::before {
-    outline: 2px solid var(--primary);
-    outline-offset: 2px;
-  }
-
-  .ph-ins-cycle > svg {
-    flex: none;
-  }
-
-  .ph-ins-cycle-name {
-    min-width: 0;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
   /* A long company, role or note ends in an ellipsis or wraps inside its card (PRD 0021). */
   .ph-app .ph-ap-h1,
   .ph-app .ph-ap-role,
@@ -3244,8 +2944,7 @@
   }
 
   /* The boards have no reset: a row's 1px top border sits outside its min-height. */
-  .ph-kv-list > .ph-kv,
-  .ph-ins-days > .ph-ins-day {
+  .ph-kv-list > .ph-kv {
     box-sizing: content-box;
   }
 

@@ -5,15 +5,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import AgendaRoute from "@/app/(protected)/agenda/page";
 import ApplicationsRoute from "@/app/(protected)/applications/page";
 import DashboardRoute from "@/app/(protected)/dashboard/page";
-import InsightsRoute from "@/app/(protected)/insights/page";
 import type { AgendaStep, Application } from "@/services/types/applications";
 import { pathname, setLocation } from "@/test/navigation";
 import { SAM, renderPhoneScreen } from "@/test/phone-screens";
 
 /**
- * Today, Pipeline, the quick add, the Application screen, the Agenda and
- * Insights in Portuguese: the boards' words and the reused ones follow the
- * language, with no English left on the phone screen.
+ * Today, Pipeline, the quick add, the Application screen and the Agenda in
+ * Portuguese: the boards' words and the reused ones follow the language,
+ * with no English left on the phone screen.
  */
 
 const mocks = vi.hoisted(() => ({
@@ -107,7 +106,7 @@ vi.mock("@/services/services", () => ({
       getGeneralStats: () =>
         Promise.resolve({
           total_applications: 34,
-          success_rate: 5.9,
+          conversion_rate: 5.9,
           offers: 2,
           denials: 9,
           active: 12,
@@ -142,7 +141,7 @@ async function renderIn(path: string, page: React.ReactNode) {
 }
 
 describe("the core phone screens in Portuguese", () => {
-  it("Today: the greeting, the next interview, the numbers, attention and Coming up", async () => {
+  it("Today: the greeting, the next interview, the numbers, attention, Coming up and the funnel", async () => {
     await renderIn("/dashboard", <DashboardRoute />);
 
     expect(
@@ -162,6 +161,13 @@ describe("the core phone screens in Portuguese", () => {
       screen.getByRole("button", { name: "Adicionar ao calendário" }),
     ).toBeInTheDocument();
     expect(await screen.findByText("Ativas")).toBeInTheDocument();
+    expect(screen.getByText("Conversão")).toBeInTheDocument();
+    expect(screen.getByText("5,9%")).toBeInTheDocument();
+    const funnel = screen.getByRole("region", { name: "Funil de etapas" });
+    expect(funnel).toHaveTextContent("Até onde suas candidaturas chegam");
+    expect(
+      await within(funnel).findByText("Enviada", { exact: false }),
+    ).toBeInTheDocument();
     expect(
       screen.getByRole("region", { name: "Precisa da sua atenção" }),
     ).toBeInTheDocument();
@@ -259,30 +265,5 @@ describe("the core phone screens in Portuguese", () => {
     expect(await screen.findByText("em 5 h")).toBeInTheDocument();
     expect(screen.getByText("Técnica")).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Depois" })).toBeInTheDocument();
-  });
-
-  it("Insights", async () => {
-    pathname.current = "/insights";
-    await renderIn("/insights", <InsightsRoute />);
-
-    expect(
-      screen.getByRole("heading", { level: 1, name: "Insights" }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "Ciclo atual" }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("region", { name: "Taxa de sucesso" }),
-    ).toBeInTheDocument();
-    expect(await screen.findByText("5,9%")).toBeInTheDocument();
-    expect(
-      screen.getByRole("region", { name: "Funil de etapas" }),
-    ).toBeInTheDocument();
-    expect(screen.getByText("Enviada → Triagem")).toBeInTheDocument();
-    expect(screen.getByText("Triagem → Técnica")).toBeInTheDocument();
-    expect(screen.getByText("Técnica → Oferta")).toBeInTheDocument();
-    expect(
-      screen.getByRole("region", { name: "Ativas x passivas" }),
-    ).toBeInTheDocument();
   });
 });

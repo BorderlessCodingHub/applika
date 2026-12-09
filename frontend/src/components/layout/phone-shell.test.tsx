@@ -114,7 +114,7 @@ function renderShell(
   );
 }
 
-const TAB_PATHS = ["/dashboard", "/applications", "/agenda", "/insights"];
+const TAB_PATHS = ["/dashboard", "/applications", "/agenda"];
 
 describe("AppShell at md and up", () => {
   it("renders today's shell: the rail, the menu button, no tab bar", () => {
@@ -193,7 +193,7 @@ describe("PhoneShell below md", () => {
   });
 
   it.each(TAB_PATHS)(
-    "shows the four tabs on %s, marking only that one",
+    "shows the three tabs on %s, marking only that one",
     (path) => {
       mockPhoneViewport();
       renderShell(path);
@@ -204,7 +204,6 @@ describe("PhoneShell below md", () => {
         "Today",
         "Pipeline",
         "Agenda",
-        "Insights",
       ]);
       expect(tabs.map((tab) => tab.getAttribute("href"))).toEqual(TAB_PATHS);
       const current = tabs.filter(
@@ -272,7 +271,7 @@ describe("PhoneShell below md", () => {
     expect(screen.queryByRole("banner")).not.toBeInTheDocument();
   });
 
-  it.each(["/dashboard", "/applications", "/agenda", "/insights"])(
+  it.each(["/dashboard", "/applications", "/agenda"])(
     "draws no interim avatar row on %s: the board's header carries it",
     (path) => {
       mockPhoneViewport();
@@ -392,7 +391,7 @@ describe("PhoneShell below md", () => {
     expect(sheetRendered).toHaveBeenLastCalledWith(true);
   });
 
-  it.each(["/agenda", "/insights", "/account", "/applications/cv"])(
+  it.each(["/agenda", "/account", "/applications/cv"])(
     "offers no Add on %s",
     (path) => {
       mockPhoneViewport();
@@ -420,7 +419,6 @@ describe("PhoneShell below md", () => {
   it.each([
     "/applications",
     "/agenda",
-    "/insights",
     "/account",
     "/cvs/new",
     "/admin",
@@ -470,7 +468,6 @@ describe("PhoneShell below md", () => {
     ["/dashboard", "tab-and-fab"],
     ["/applications", "tab-and-fab"],
     ["/agenda", "tab"],
-    ["/insights", "tab"],
   ])(
     "keeps a focused control on %s scrolled clear of the fixed chrome",
     (path, reserve) => {
@@ -501,7 +498,7 @@ describe("PhoneShell below md", () => {
     ).toBeTruthy();
   });
 
-  it("leaves the four tab roots' bottom room to their boards, and reserves 40px elsewhere", () => {
+  it("leaves the three tab roots' bottom room to their boards, and reserves 40px elsewhere", () => {
     mockPhoneViewport();
     for (const path of TAB_PATHS) {
       const { unmount } = renderShell(path);
@@ -712,12 +709,11 @@ describe("phone-nav", () => {
     }
   });
 
-  it("lists the four tab roots in the board's order", () => {
+  it("lists the three tab roots in the board's order", () => {
     expect(TAB_ROOTS.map((root) => [root.href, root.label])).toEqual([
       ["/dashboard", "Today"],
       ["/applications", "Pipeline"],
       ["/agenda", "Agenda"],
-      ["/insights", "Insights"],
     ]);
   });
 

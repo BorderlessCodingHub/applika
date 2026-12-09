@@ -12,7 +12,7 @@ const MOCK_STATS = [
   { key: "offers", value: 5, color: "text-primary" },
   { key: "denials", value: 36, color: "text-destructive" },
   { key: "total", value: 55, color: "text-foreground" },
-  { key: "successRate", value: 0.091, rate: true, color: "text-primary" },
+  { key: "conversionRate", value: 0.255, rate: true, color: "text-primary" },
 ] as const;
 
 const TREND_VALUES = [

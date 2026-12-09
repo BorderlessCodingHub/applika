@@ -61,7 +61,7 @@ const SUMMER: Cycle = {
 
 const STATS: GeneralStats = {
   total_applications: 34,
-  success_rate: 6,
+  conversion_rate: 6,
   offers: 2,
   denials: 9,
   active: 12,

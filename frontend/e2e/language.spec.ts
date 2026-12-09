@@ -600,7 +600,7 @@ test.describe("320px: a longer Portuguese label truncates on the phone", () => {
     await expectLanguage(page, "pt-BR");
     await expect(
       page.getByRole("navigation", { name: "Principal" }).getByRole("link"),
-    ).toHaveText(["Hoje", "Funil", "Agenda", "Insights"]);
+    ).toHaveText(["Hoje", "Funil", "Agenda"]);
 
     const overflow = (selector: string) =>
       page.evaluate((labelSelector) => {
@@ -621,7 +621,7 @@ test.describe("320px: a longer Portuguese label truncates on the phone", () => {
       }, selector);
 
     const tabLabels = await overflow('[data-slot="phone-tab-bar"] a > span');
-    expect(tabLabels).toHaveLength(4);
+    expect(tabLabels).toHaveLength(3);
     for (const label of tabLabels) {
       expect(label, label.text ?? "").toMatchObject({
         nowrap: true,

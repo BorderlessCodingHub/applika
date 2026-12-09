@@ -1,6 +1,5 @@
 import {
   Calendar,
-  ChartLine,
   createLucideIcon,
   History,
   House,
@@ -70,7 +69,6 @@ export const PHONE_TAB_ICONS = {
   "/dashboard": House,
   "/applications": PhoneKanban,
   "/agenda": Calendar,
-  "/insights": ChartLine,
 } as const;
 
 export const ACCOUNT_WORKSPACE_ICONS = {
