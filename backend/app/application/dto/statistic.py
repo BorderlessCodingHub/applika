@@ -9,6 +9,7 @@ from app.core.enums import EventType
 class GeneralStatsDTO(BaseModel):
     total_applications: int
     success_rate: float
+    conversion_rate: float
     offers: int
     denials: int
     active: int

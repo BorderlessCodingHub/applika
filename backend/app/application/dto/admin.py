@@ -18,6 +18,7 @@ class PlatformStatsDTO(_AdminDTO):
     total_denials: int
     avg_applications_per_user: float
     global_success_rate: float
+    global_conversion_rate: float
     new_users_7d: int
     total_finalized: int = 0
     finalization_rate: float = 0
