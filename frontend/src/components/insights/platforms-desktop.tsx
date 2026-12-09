@@ -81,6 +81,7 @@ export function PlatformsDesktopView({
   beta,
 }: PlatformsViewProps) {
   const t = useTranslations("platformInsights");
+  const tNav = useTranslations("nav");
   const formatNumber = useFormatNumber();
   const percent = (rate: number) => `${formatNumber(wholePercent(rate))}%`;
 
@@ -106,10 +107,10 @@ export function PlatformsDesktopView({
     >
       <p className="text-[13px] text-muted-foreground">
         <Link
-          href="/insights"
+          href="/dashboard"
           className="text-primary hover:text-accent-foreground"
         >
-          {t("crumb")}
+          {tNav("dashboard")}
         </Link>
         <span aria-hidden="true">{" › "}</span>
         {t("title")}

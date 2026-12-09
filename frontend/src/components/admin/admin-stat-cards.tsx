@@ -27,7 +27,7 @@ type StatKey =
   | "avg_apps"
   | "offers"
   | "denials"
-  | "success_rate"
+  | "conversion_rate"
   | "finalization_rate"
   | "apps_30d";
 
@@ -107,12 +107,12 @@ const STATS: StatDef[] = [
     },
   },
   {
-    key: "success_rate",
+    key: "conversion_rate",
     icon: TrendingUp,
     accent: "text-emerald-400",
     glowColor: "rgba(52, 211, 153, 0.12)",
     getValue: (d) => {
-      return d ? d.global_success_rate : 0;
+      return d ? d.global_conversion_rate : 0;
     },
     suffix: "%",
     decimals: 1,

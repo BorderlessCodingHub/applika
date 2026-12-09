@@ -61,7 +61,7 @@ const STATS: AdminPlatformStats = {
   total_offers: 91,
   total_denials: 2310,
   avg_applications_per_user: 14.33,
-  global_success_rate: 6.81,
+  global_conversion_rate: 6.81,
   total_finalized: 3000,
   finalization_rate: 16,
   applications_last_30d: 1200,
@@ -127,7 +127,7 @@ describe("the admin dashboard below md", () => {
       ["Active (30d)", "412"],
       ["New (7d)", "37"],
       ["Applications", "18,402"],
-      ["Success Rate", "6.8%"],
+      ["Conversion Rate", "6.8%"],
       ["Avg / User", "14.3"],
     ]);
     expect(stats.querySelector("dd")).toHaveClass("ph-mono", "ph-dd-num");

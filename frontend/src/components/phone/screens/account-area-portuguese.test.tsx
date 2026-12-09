@@ -23,7 +23,7 @@ import { SAM, renderPhoneScreen } from "@/test/phone-screens";
 
 const STATS = {
   total_applications: 12,
-  success_rate: 8,
+  conversion_rate: 8,
   offers: 1,
   denials: 2,
   active: 9,
@@ -148,7 +148,7 @@ vi.mock("@/services/services", () => ({
           total_offers: 91,
           total_denials: 2310,
           avg_applications_per_user: 14.3,
-          global_success_rate: 6.8,
+          global_conversion_rate: 6.8,
           total_finalized: 3000,
           finalization_rate: 16,
           applications_last_30d: 1200,
@@ -303,7 +303,7 @@ describe("the account area in Portuguese below md", () => {
   it("Cycles with nothing yet: 0 reads in the plural", async () => {
     mocks.stats.current = {
       total_applications: 0,
-      success_rate: 0,
+      conversion_rate: 0,
       offers: 0,
       denials: 0,
       active: 0,
