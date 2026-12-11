@@ -4,6 +4,8 @@
 
 Amended on 2026-11-07 by the owner's build review (state as a random UUID, stored redirect target, cookie `__applika_login`, the fake's own test image); PRD 0020 Clarifications.
 
+Amended by ADR-0030 on 2026-12-11: §12's sentence "Backend tests drive it in-process through an httpx transport" is replaced. Backend integration tests reach the fake over HTTP in a test container; backend unit tests use canned replies. The fake moves to `fake-auth/`.
+
 ## Context
 
 ADR-0024 made Borderless the only login when Borderless had no OAuth/OIDC: applika posts the user's email and password to
