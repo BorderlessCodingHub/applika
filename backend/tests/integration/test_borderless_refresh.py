@@ -1,6 +1,6 @@
 """Keeping the membership current and a refused grant (ADR-0026 §8, §9), on
 the real stack (Postgres, Redis, the real ``get_current_user``) against the
-fake Borderless.
+fake Borderless, over HTTP in its container (``fake_auth``).
 
 The Redis access token is the freshness marker: present, a session refresh
 or a gated request calls nobody; gone, one refresh grant rotates the stored
@@ -32,6 +32,7 @@ from app.presentation.dependencies import get_borderless_access_store
 from tests import borderless_flow as flow
 from tests.base_db_setup import base_data
 from tests.conftest import bind_borderless
+from tests.fake_auth import FakeAuth
 from tests.integration.conftest import BOUND_SUB
 from tests.sessions_seed import open_mcp_token, open_session
 
@@ -57,8 +58,9 @@ def _cookie(token: str) -> dict[str, str]:
     return {ACCESS_COOKIE_NAME: token}
 
 
-def _grants(fake) -> list[str]:
-    return [g['grant_type'] for g in fake.log['grants'].get(BOUND_SUB, [])]
+async def _grants(fake: FakeAuth) -> list[str]:
+    log = await fake.log()
+    return [g['grant_type'] for g in log['grants'].get(BOUND_SUB, [])]
 
 
 async def _refresh(client: AsyncClient, refresh_value: str):
@@ -106,7 +108,7 @@ async def test_a_live_access_token_means_no_borderless_call(
     async_engine,
     redis_client,
     bound_user,
-    fake_borderless,
+    fake_auth: FakeAuth,
 ):
     tokens = await open_session(async_engine, redis_client, USER_ID)
     await redis_client.set(ACCESS_KEY, 'encrypted', ex=3600)
@@ -119,7 +121,7 @@ async def test_a_live_access_token_means_no_borderless_call(
     )
 
     assert gated.status_code == 200
-    assert _grants(fake_borderless) == []
+    assert await _grants(fake_auth) == []
 
 
 async def test_a_missing_access_token_refreshes_once_and_rotates(
@@ -128,11 +130,11 @@ async def test_a_missing_access_token_refreshes_once_and_rotates(
     db_session,
     redis_client,
     bound_user,
-    fake_borderless,
+    fake_auth: FakeAuth,
 ):
     tokens = await open_session(async_engine, redis_client, USER_ID)
     before = (await _binding(db_session)).encrypted_refresh_token
-    fake_borderless.set_account(BOUND_SUB, membership='BASE')
+    await fake_auth.set_account(BOUND_SUB, membership='BASE')
 
     first = await _refresh(real_client, tokens.refresh_token)
     second = await _refresh(real_client, tokens.refresh_token)
@@ -142,11 +144,12 @@ async def test_a_missing_access_token_refreshes_once_and_rotates(
 
     assert (first.status_code, second.status_code) == (200, 200)
     assert gated.status_code == 200
-    assert _grants(fake_borderless) == ['refresh_token']  # once
+    assert await _grants(fake_auth) == ['refresh_token']  # once
     binding = await _binding(db_session)
     assert binding.encrypted_refresh_token != before
     rotated = decrypt_borderless_token(binding.encrypted_refresh_token or '')
-    assert rotated in fake_borderless.refresh_tokens
+    assert rotated is not None
+    assert await fake_auth.token_known(rotated)
     assert rotated not in str(binding.encrypted_refresh_token)
     # The access token: in Redis, encrypted, for its lifetime.
     stored = await redis_client.get(ACCESS_KEY)
@@ -161,7 +164,7 @@ async def test_a_gated_request_with_no_access_token_refreshes(
     async_engine,
     redis_client,
     bound_user,
-    fake_borderless,
+    fake_auth: FakeAuth,
 ):
     tokens = await open_session(async_engine, redis_client, USER_ID)
 
@@ -170,7 +173,7 @@ async def test_a_gated_request_with_no_access_token_refreshes(
     )
 
     assert gated.status_code == 200
-    assert _grants(fake_borderless) == ['refresh_token']
+    assert await _grants(fake_auth) == ['refresh_token']
     assert await redis_client.exists(ACCESS_KEY) == 1
 
 
@@ -180,7 +183,7 @@ async def test_borderless_failing_never_fails_a_refresh_or_a_request(
     db_session,
     redis_client,
     bound_user,
-    oidc_client,
+    fake_auth: FakeAuth,
     monkeypatch,
 ):
     web = await open_session(async_engine, redis_client, USER_ID)
@@ -188,7 +191,7 @@ async def test_borderless_failing_never_fails_a_refresh_or_a_request(
     async def down(token, timeout=None):
         raise BorderlessUnavailable('5xx')
 
-    monkeypatch.setattr(oidc_client, 'refresh', down)
+    monkeypatch.setattr(fake_auth.oidc_client(), 'refresh', down)
 
     assert (await _refresh(real_client, web.refresh_token)).status_code == 200
     gated = await real_client.get('/reports', cookies=_cookie(web.access_token))
@@ -213,14 +216,14 @@ async def test_a_refused_grant_ends_web_sessions_and_keeps_the_mcp_token(
     db_session,
     redis_client,
     bound_user,
-    fake_borderless,
+    fake_auth: FakeAuth,
 ):
     web = await open_session(async_engine, redis_client, USER_ID)
     other_web = await open_session(async_engine, redis_client, USER_ID)
     mcp_row, mcp_token = await open_mcp_token(
         async_engine, redis_client, USER_ID
     )
-    fake_borderless.revoke_grants(BOUND_SUB)
+    await fake_auth.revoke_grants(BOUND_SUB)
 
     refused = await _refresh(real_client, web.refresh_token)
 
@@ -260,10 +263,10 @@ async def test_the_next_sign_in_unlocks_the_member_routes(
     db_session,
     redis_client,
     bound_user,
-    fake_borderless,
+    fake_auth: FakeAuth,
 ):
     web = await open_session(async_engine, redis_client, USER_ID)
-    fake_borderless.revoke_grants(BOUND_SUB)
+    await fake_auth.revoke_grants(BOUND_SUB)
     # The member request that finds the grant refused is locked (AUTH-1050)
     # and ends the web session.
     locked = await real_client.get(
@@ -273,7 +276,7 @@ async def test_the_next_sign_in_unlocks_the_member_routes(
     assert locked.json() == LOCKED
     assert (await _row(db_session, web.session_id)).ended_at is not None
 
-    async with flow.fake_browser(fake_borderless) as browser:
+    async with flow.fake_browser(fake_auth) as browser:
         signed_in = await flow.borderless_sign_in(
             real_client, browser, BOUND_SUB
         )
@@ -292,10 +295,10 @@ async def test_thirty_days_after_the_sign_in_the_web_signs_in_again(
     async_engine,
     redis_client,
     bound_user,
-    fake_borderless,
+    fake_auth: FakeAuth,
 ):
     web = await open_session(async_engine, redis_client, USER_ID)
-    fake_borderless.advance(30 * 24 * 3600 + 1)
+    await fake_auth.advance(30 * 24 * 3600 + 1)
 
     refused = await _refresh(real_client, web.refresh_token)
     assert refused.json() == GRANT_ENDED
@@ -326,7 +329,7 @@ async def test_a_lost_encryption_key_ends_the_grant(
     db_session,
     redis_client,
     bound_user,
-    fake_borderless,
+    fake_auth: FakeAuth,
     monkeypatch,
 ):
     web = await open_session(async_engine, redis_client, USER_ID)
@@ -337,7 +340,7 @@ async def test_a_lost_encryption_key_ends_the_grant(
     refused = await _refresh(real_client, web.refresh_token)
 
     assert refused.json() == GRANT_ENDED
-    assert _grants(fake_borderless) == []  # nothing to send
+    assert await _grants(fake_auth) == []  # nothing to send
     assert (await _binding(db_session)).status == 'needs_reconnect'
 
 
@@ -346,7 +349,7 @@ async def test_redis_unreachable_for_the_access_token_refreshes_from_postgres(
     async_engine,
     redis_client,
     bound_user,
-    fake_borderless,
+    fake_auth: FakeAuth,
 ):
     """The short-term store failing counts as "missing": the gate asks
     Borderless with the database's refresh token instead of trusting an
@@ -377,7 +380,7 @@ async def test_redis_unreachable_for_the_access_token_refreshes_from_postgres(
         main_app.dependency_overrides.pop(get_borderless_access_store, None)
 
     assert (first.status_code, second.status_code) == (200, 200)
-    assert _grants(fake_borderless) == ['refresh_token', 'refresh_token']
+    assert await _grants(fake_auth) == ['refresh_token', 'refresh_token']
 
 
 @pytest.mark.parametrize('membership', ['FREE', 'STARTER', None])
@@ -387,11 +390,11 @@ async def test_a_membership_lost_on_borderless_revokes_the_badge(
     db_session,
     redis_client,
     bound_user,
-    fake_borderless,
+    fake_auth: FakeAuth,
     membership,
 ):
     tokens = await open_session(async_engine, redis_client, USER_ID)
-    fake_borderless.set_account(BOUND_SUB, membership=membership)
+    await fake_auth.set_account(BOUND_SUB, membership=membership)
 
     gated = await real_client.get(
         '/reports', cookies=_cookie(tokens.access_token)

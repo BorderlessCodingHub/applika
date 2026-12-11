@@ -3,12 +3,11 @@
 The token code runs against an in-memory Redis and a faked session
 repository; the user upsert (bindings, badges, the GitHub identity) runs
 against the test database. The seeded Borderless ids and tokens equal the
-fake Borderless's ``accounts.json`` (ADR-0026).
+fake Borderless's ``fake-auth/data/accounts.json`` (ADR-0026, ADR-0030).
 """
 
 import json
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
 from typing import cast
 
 import pytest
@@ -27,10 +26,7 @@ from app.domain.models import (
     UserModel,
 )
 from app.scripts import seed_e2e
-
-STUB_ACCOUNTS = (
-    Path(__file__).parents[1] / 'fixtures' / 'borderless' / 'accounts.json'
-)
+from tests.conftest import BORDERLESS_CONFIG
 
 
 class FakePipeline:
@@ -270,9 +266,7 @@ async def test_upsert_refuses_without_the_encryption_key(
 
 
 def test_seed_accounts_match_the_fake_accounts():
-    stub = {
-        a['sub']: a for a in json.loads(STUB_ACCOUNTS.read_text())['accounts']
-    }
+    stub = {a['sub']: a for a in BORDERLESS_CONFIG['accounts']}
     memberships = {
         'borderless_psp': 'PSP',
         'borderless_base': 'BASE',

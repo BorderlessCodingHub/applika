@@ -3,7 +3,7 @@
 Part of the production-simulating E2E harness (see
 ``docker-compose.e2e.yml`` and ``frontend/scripts/e2e.sh``). Borderless's
 OpenID Connect sign-in is the only sign-in (ADR-0026) and the E2E stack
-talks to the fake Borderless (``backend/tests/fixtures/borderless/``),
+talks to the fake Borderless (``fake-auth/``, ADR-0030),
 never the real Borderless. This CLI upserts three synthetic users through
 the REAL repositories, binds each to its fake Borderless account and mints
 REAL sessions with the app's own code against
@@ -105,7 +105,7 @@ from app.domain.repositories.user_session_repository import (
 class SeedAccount(NamedTuple):
     """A seeded user and the fake Borderless account it is bound to. The
     ``sub`` values and refresh tokens equal
-    ``tests/fixtures/borderless/accounts.json``."""
+    ``fake-auth/data/accounts.json``."""
 
     user: UserCreateDTO
     borderless_id: str
