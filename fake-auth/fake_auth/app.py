@@ -3,7 +3,10 @@
 - ``GET /health``;
 - the provider under the issuer's path (``routes/oidc.py``): discovery,
   JWKS, the sign-in page, the token and revocation endpoints;
-- the test controls at ``/__fake`` (``routes/controls.py``).
+- the test controls at ``/__fake`` (``routes/controls.py``);
+- with ``page='dev'``, the dev page's faces, "Forget this browser" and its
+  CSS and JS (``controls.dev_router``), and the faces as the id_token's
+  ``picture``.
 
 Any other path or method is ``404 {"error": "not_found"}``, and a trailing
 slash is ignored, as on the standard-library fake. No docs, no OpenAPI.
@@ -44,7 +47,8 @@ async def not_found(request: Request, exc: Exception) -> Response:
 
 def create_app(provider: FakeBorderless, page: str = 'e2e') -> FastAPI:
     """The fake serving ``provider``'s state, with ``page`` as its sign-in
-    page (``e2e``: today's page, byte for byte)."""
+    page (``e2e``: today's page, byte for byte; ``dev``: the dev roster's
+    cards, for the local stack)."""
     if page not in PAGES:
         raise ValueError(f'unknown page {page!r}; one of {sorted(PAGES)}')
     app = FastAPI(
@@ -57,6 +61,7 @@ def create_app(provider: FakeBorderless, page: str = 'e2e') -> FastAPI:
     )
     app.state.provider = provider
     app.state.page = page
+    provider.avatars = page == 'dev'
 
     @app.get('/health')
     def health() -> Response:
@@ -64,5 +69,7 @@ def create_app(provider: FakeBorderless, page: str = 'e2e') -> FastAPI:
 
     app.include_router(oidc.router, prefix=provider.issuer_path)
     app.include_router(controls.router)
+    if page == 'dev':
+        app.include_router(controls.dev_router)
     app.add_middleware(RequestLine)
     return app

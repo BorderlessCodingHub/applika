@@ -1,0 +1,71 @@
+{#- The dev sign-in page: one equal card per person of the dev roster
+    (design boards Main, Anatomy, DeskEmpty, PhoneMain). Shown every time:
+    the fake never sends anyone back on its own here. No email and
+    password form. Search, filters, the quick controls, the claims and the
+    reset run in static/dev.js; the cards and "Continue as" are plain
+    forms that work without it. -#}
+{%- extends 'dev/base.html' -%}
+{%- import 'dev/_macros.html' as m -%}
+
+{%- block actions %}
+    <button type="button" class="btn btn-ghost reset-open" aria-label="Reset fake" data-action="reset">{{ m.icon('reset') }}<span class="hide-phone">Reset fake</span></button>
+{%- endblock %}
+
+{%- block main %}
+    {%- if error %}
+    <div class="alert alert-error" role="alert">{{ m.icon('error', 20) }}<span>{{ error }}</span></div>
+    {%- endif %}
+    <div class="alert alert-warning" role="note">{{ m.icon('warning', 20) }}<span><b>Local development only.</b> <span class="hide-phone">This is not Borderless. Every account, membership and token here is made up, and nothing reaches the real Borderless.</span><span class="only-phone">Not Borderless: every account, membership and token here is made up.</span></span></div>
+    <div class="intro">
+      <h1>Choose who signs in to Applika</h1>
+      <p class="muted">Client <span class="mono">{{ client_id }}</span>, back to <span class="mono back">{% if redirect[0] %}<span class="hide-phone">{{ redirect[0] }}</span>{% endif %}{{ redirect[1] }}</span></p>
+    </div>
+    {%- if session %}
+    <section class="card session" aria-label="This browser" data-session>
+      <img class="face" src="{{ session.avatar }}" width="44" height="44" alt="">
+      <p>This browser is signed in to the fake as <b>{{ session.name }}</b>. The dev page asks every time, so you can switch.</p>
+      <div class="session-actions">
+        <form method="post" action="{{ action }}">{{ m.hidden_inputs(hidden) }}<input type="hidden" name="account" value="{{ session.sub }}"><button type="submit" class="btn btn-primary">Continue as {{ session.first }}</button></form>
+        <button type="button" class="btn btn-ghost" data-action="forget">Forget this browser</button>
+      </div>
+    </section>
+    {%- endif %}
+    <div class="toolbar">
+      <label for="q" class="sr-only">Search people</label>
+      <div class="search">{{ m.icon('search') }}<input id="q" class="input" type="search" placeholder="Search name, @username or email" autocomplete="off" spellcheck="false"></div>
+      <div class="tabs-scroll">
+        <div class="tabs tabs-box" role="group" aria-label="Filter by membership">
+          {%- for tab in tabs %}
+          <button type="button" class="tab{% if loop.first %} tab-active{% endif %}" aria-pressed="{{ 'true' if loop.first else 'false' }}" data-tab="{{ tab.id }}">{{ tab.label }} <span class="tab-count muted" data-count>{{ tab.count }}</span></button>
+          {%- endfor %}
+        </div>
+      </div>
+    </div>
+    {%- if people %}
+    <div class="roster" data-roster>
+      {%- for p in people %}
+      {%- set index = loop.index %}
+      {%- include 'dev/_card.html' %}
+      {%- endfor %}
+    </div>
+    <div class="card notice" data-nomatch hidden>
+      {{ m.icon('search', 28) }}
+      <p class="notice-title">No one matches this search and filter.</p>
+      <button type="button" class="btn" data-action="show-everyone">Show everyone</button>
+    </div>
+    {%- else %}
+    <div class="card notice empty">
+      {{ m.icon('inbox', 32) }}
+      <h2>No accounts to show</h2>
+      <p class="muted">The fake read <span class="mono">dev-accounts.json</span> and found no accounts. Add some there, then restart the fake:</p>
+      <code class="mono">docker compose restart borderless-fake</code>
+    </div>
+    {%- endif %}
+{%- endblock %}
+
+{%- block overlays %}
+{%- include 'dev/_menu.html' %}
+{%- include 'dev/_claims.html' %}
+{%- include 'dev/_reset.html' %}
+{%- include 'dev/_toast.html' %}
+{%- endblock %}

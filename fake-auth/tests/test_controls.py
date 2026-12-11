@@ -17,6 +17,7 @@ from tests.flow import (
     SEEDED_TOKEN,
     USER,
     authorize_params,
+    basic,
     claims_of,
     grant,
     refresh,
@@ -190,6 +191,59 @@ def test_a_lenient_body_changes_nothing(client) -> None:
     assert response.json()['membership'] == 'PSP'
 
 
+@pytest.mark.parametrize(
+    'body',
+    [
+        {'email_verified': 'false'},
+        {'email_verified': 0},
+        {'email_verified': None},
+        {'deny': 'yes'},
+        {'deny': 1},
+        {'deny': None},
+        {'membership': 3},
+        {'membership': ['PSP']},
+        {'membership': True},
+        {'membership': 'BASE', 'deny': 'true'},
+    ],
+)
+def test_a_wrong_type_on_the_account_control_is_400(fake, client, body) -> None:
+    before = dict(fake.accounts[USER])
+
+    response = client.post(f'/__fake/accounts/{USER}', json=body)
+
+    assert response.status_code == 400
+    assert response.json() == {'error': 'invalid_request'}
+    assert fake.accounts[USER] == before
+
+
+def test_a_wrong_type_is_400_before_the_account_is_looked_up(client) -> None:
+    response = client.post(
+        '/__fake/accounts/nobody', json={'email_verified': 'false'}
+    )
+    assert response.status_code == 400
+
+
+def test_a_key_left_out_changes_nothing_and_null_drops_the_claim(
+    fake, client
+) -> None:
+    client.post(f'/__fake/accounts/{USER}', json={'email_verified': False})
+
+    deny = client.post(f'/__fake/accounts/{USER}', json={'deny': True}).json()
+    assert deny['membership'] == 'PSP'
+    assert deny['email_verified'] is False
+    assert deny['deny'] is True
+
+    dropped = client.post(
+        f'/__fake/accounts/{USER}', json={'membership': None, 'deny': False}
+    )
+    assert dropped.json()['membership'] is None
+    assert dropped.json()['email_verified'] is False
+    assert 'membership' in fake.accounts[USER]
+    claims = claims_of(client, grant(client)['id_token'])
+    assert 'borderless_membership' not in claims
+    assert claims['email_verified'] is False
+
+
 # --------------------------------------------------------------------------
 # Grants and refresh tokens
 # --------------------------------------------------------------------------
@@ -352,10 +406,12 @@ def test_the_log_and_every_answer_stay_free_of_secrets(client) -> None:
     rotated = refresh(client, tokens['refresh_token']).json()
     issued = client.post(f'/__fake/grants/{USER}').json()['refresh_token']
     client.post(f'/__fake/grants/{USER}/revoke')
-    client.post(
+    revoked = client.post(
         f'{ISSUER}/oauth2/revoke',
         data={'token': rotated['refresh_token']},
+        headers={'Authorization': basic()},
     )
+    assert revoked.status_code == 200
     client.post('/__fake/clock', json={'advance_seconds': 1})
 
     secrets = (
@@ -374,6 +430,9 @@ def test_the_log_and_every_answer_stay_free_of_secrets(client) -> None:
         'revokes',
         'control_revokes',
     }
+    assert log.json()['revokes'] == [
+        {'sub': USER, 'token_type_hint': None, 'known': True}
+    ]
     assert log.json()['control_revokes'] == [{'sub': USER, 'count': 3}]
     assert_no_secret(log.text, *secrets)
     assert_no_secret(client.get('/__fake/accounts').text, *secrets)

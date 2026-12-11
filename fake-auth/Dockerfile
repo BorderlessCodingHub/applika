@@ -12,9 +12,11 @@
 #     --issuer http://127.0.0.1:8181/api/auth
 #
 # Arguments after the image name go to `python -m fake_auth`: --issuer
-# (required), --public-url, --access-ttl, --config (default: the baked
-# data/accounts.json), --host, --port (default 8081). Synthetic accounts and
-# client only.
+# (required), --page (e2e, the default: today's sign-in page; dev: the dev
+# roster's cards, the local stack only), --public-url, --access-ttl, --config
+# (default: the baked data/accounts.json, or data/dev-accounts.json with
+# --page dev), --host, --port (default 8081). Synthetic accounts and client
+# only. static/ holds the dev page's vendored daisyUI 5.6.14, its CSS and JS.
 
 # ---- Build stage ----
 FROM ghcr.io/astral-sh/uv:python3.14-trixie-slim AS builder
@@ -44,6 +46,7 @@ RUN useradd --no-create-home --uid 1001 fake
 COPY --from=builder /app/.venv /app/.venv
 COPY fake_auth ./fake_auth
 COPY templates ./templates
+COPY static ./static
 COPY data ./data
 
 USER fake

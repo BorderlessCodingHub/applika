@@ -1,0 +1,46 @@
+{#- The quick controls of one person (boards DeskControls, PhoneControls):
+    one dialog, filled by static/dev.js from the card it opens on. On a
+    desktop it opens under the card's ⋯ button; on a phone, as a bottom
+    sheet with the person on top. Every change calls a /__fake control and
+    lasts until Reset fake or a restart. -#}
+{%- import 'dev/_macros.html' as m -%}
+<dialog id="menu" class="quick" aria-labelledby="menu-title">
+  <div class="modal-box quick-box">
+    <div class="grip" aria-hidden="true"></div>
+    <div class="sheet-head">
+      <img class="face" data-fill="avatar" width="40" height="40" alt="">
+      <div class="sheet-names"><b class="clip" data-fill="name"></b><div class="muted clip" data-fill="username"></div></div>
+      <span class="badge" data-fill="membership"></span>
+    </div>
+    <div class="pop-head">
+      <h3 id="menu-title">Change <span data-fill="first"></span> for this run</h3>
+      <button type="button" class="btn btn-ghost btn-square" aria-label="Close" data-action="close">{{ m.icon('close') }}</button>
+    </div>
+    <div class="field">
+      <label for="menu-membership">Membership</label>
+      <select id="menu-membership" class="select" data-control="membership">
+        <option value="PSP">PSP</option>
+        <option value="BASE">BASE</option>
+        <option value="STARTER">STARTER</option>
+        <option value="FREE">FREE</option>
+        <option value="">No claim</option>
+      </select>
+    </div>
+    <div class="row">
+      <label for="menu-verified"><span class="row-title">Email verified</span><span class="row-hint muted">Off: Applika refuses the sign-in.</span></label>
+      <input id="menu-verified" type="checkbox" role="switch" class="toggle toggle-primary" data-control="email_verified">
+    </div>
+    <div class="row">
+      <label for="menu-deny"><span class="row-title">Refuse sign-in</span><span class="row-hint muted">Borderless answers access_denied.</span></label>
+      <input id="menu-deny" type="checkbox" role="switch" class="toggle toggle-primary" data-control="deny">
+    </div>
+    <div class="rule"></div>
+    <div>
+      <button type="button" class="btn btn-ghost btn-block menu-action" data-action="end">{{ m.icon('sign-out') }}<span>End <span data-fill="first"></span>’s sessions</span></button>
+      <p class="menu-hint muted">Applika’s next refresh fails, so <span data-fill="first"></span> signs in again.</p>
+    </div>
+    <button type="button" class="btn btn-ghost btn-block menu-action" data-action="undo" hidden>{{ m.icon('undo') }}<span>Undo changes to <span data-fill="first"></span></span></button>
+    <p class="menu-foot muted">Changes last until Reset fake or a restart of the fake.</p>
+  </div>
+  <form method="dialog" class="modal-backdrop"><button>Close</button></form>
+</dialog>

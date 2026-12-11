@@ -1,0 +1,22 @@
+{#- Reset fake, confirmed (board DeskReset): what ends, and how many
+    changed people go back to the roster. A bottom sheet on phones. -#}
+{%- import 'dev/_macros.html' as m -%}
+{%- set changed = people | selectattr('changed') | list | length -%}
+<dialog id="reset" class="modal modal-bottom md:modal-middle sheet narrow" role="alertdialog" aria-labelledby="reset-title" aria-describedby="reset-desc">
+  <div class="modal-box">
+    <h2 id="reset-title">Reset the fake?</h2>
+    <div id="reset-desc" class="stack">
+      <p>Every account goes back to <span class="mono">dev-accounts.json</span>, and every grant, code and browser session ends.</p>
+      <p>Anyone signed in to Applika through the fake signs in again at the next refresh. The fake’s clock and log are cleared too.</p>
+      <p class="muted" data-fill="reset-line">
+        {%- if changed == 1 %}1 changed account goes back to dev-accounts.json.
+        {%- elif changed %}{{ changed }} changed accounts go back to dev-accounts.json.
+        {%- else %}No account is changed right now.{% endif -%}
+      </p>
+    </div>
+    <div class="dialog-actions">
+      <form method="dialog"><button class="btn btn-ghost">Cancel</button></form>
+      <button type="button" class="btn btn-error" data-action="reset-confirm">{{ m.icon('reset') }} Reset fake</button>
+    </div>
+  </div>
+</dialog>

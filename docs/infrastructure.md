@@ -534,7 +534,9 @@ flowchart LR
   tokens of 2 seconds), locally the service `borderless-fake` of the root `docker-compose.yml`, from the
   same Dockerfile as `applika-borderless-fake` (issuer `http://borderless-fake:8081/api/auth`, the browser
   reaches it at `http://127.0.0.1:8081`; the API's Borderless settings default to it, and `.env` overrides
-  them to use a real provider). Both publish its port on `127.0.0.1` only: its `/__fake` controls are
+  them to use a real provider). Locally it runs with `--page dev`: its sign-in page is the dev page, one
+  card per made-up person of `fake-auth/data/dev-accounts.json`; the E2E stack and the backend tests keep
+  today's page. Both publish its port on `127.0.0.1` only: its `/__fake` controls are
   unauthenticated. The backend integration tests reach the same fake over HTTP, in a test container
   testcontainers builds from `fake-auth/Dockerfile` and starts once per run (`applika-fake-auth:test`,
   issuer `http://borderless.test/api/auth`, reset before each test that uses it); the backend unit tests
