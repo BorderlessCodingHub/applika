@@ -1,0 +1,78 @@
+[
+  {
+    "name": "authorize",
+    "file": "authorize.html",
+    "method": "GET",
+    "path": "/api/auth/oauth2/authorize?response_type=code&client_id=applika-fake-client&redirect_uri=http%3A%2F%2F127.0.0.1%3A8000%2Fapi%2Fauth%2Fborderless%2Fcallback&scope=openid+profile+email+offline_access&state=state-1&nonce=nonce-1&code_challenge=7w_YNF9DSfIdPf_pRjSq646_kPr-2-o9NAl16JGghdM&code_challenge_method=S256",
+    "status": 200,
+    "content_type": "text/html; charset=utf-8"
+  },
+  {
+    "name": "authorize prompt=login",
+    "file": "authorize_prompt_login.html",
+    "method": "GET",
+    "path": "/api/auth/oauth2/authorize?response_type=code&client_id=applika-fake-client&redirect_uri=http%3A%2F%2F127.0.0.1%3A8000%2Fapi%2Fauth%2Fborderless%2Fcallback&scope=openid+profile+email+offline_access&state=state-1&nonce=nonce-1&code_challenge=7w_YNF9DSfIdPf_pRjSq646_kPr-2-o9NAl16JGghdM&code_challenge_method=S256&prompt=login",
+    "status": 200,
+    "content_type": "text/html; charset=utf-8"
+  },
+  {
+    "name": "authorize, markup in the params",
+    "file": "authorize_escaped.html",
+    "method": "GET",
+    "path": "/api/auth/oauth2/authorize?response_type=code&client_id=applika-fake-client&redirect_uri=http%3A%2F%2F127.0.0.1%3A8000%2Fapi%2Fauth%2Fborderless%2Fcallback&scope=openid+profile+email+offline_access&state=s%271%22%3Cb%3E%26amp%3B&nonce=n%27%3Cx%3E&code_challenge=7w_YNF9DSfIdPf_pRjSq646_kPr-2-o9NAl16JGghdM&code_challenge_method=S256",
+    "status": 200,
+    "content_type": "text/html; charset=utf-8"
+  },
+  {
+    "name": "unknown client_id",
+    "file": "unknown_client.html",
+    "method": "GET",
+    "path": "/api/auth/oauth2/authorize?response_type=code&client_id=someone-else&redirect_uri=http%3A%2F%2F127.0.0.1%3A8000%2Fapi%2Fauth%2Fborderless%2Fcallback&scope=openid+profile+email+offline_access&state=state-1&nonce=nonce-1&code_challenge=7w_YNF9DSfIdPf_pRjSq646_kPr-2-o9NAl16JGghdM&code_challenge_method=S256",
+    "status": 400,
+    "content_type": "text/html; charset=utf-8"
+  },
+  {
+    "name": "redirect_uri not registered",
+    "file": "unregistered_redirect.html",
+    "method": "GET",
+    "path": "/api/auth/oauth2/authorize?response_type=code&client_id=applika-fake-client&redirect_uri=http%3A%2F%2F127.0.0.1%3A8000%2Fapi%2Fauth%2Fborderless%2Fcallback%2F&scope=openid+profile+email+offline_access&state=state-1&nonce=nonce-1&code_challenge=7w_YNF9DSfIdPf_pRjSq646_kPr-2-o9NAl16JGghdM&code_challenge_method=S256",
+    "status": 400,
+    "content_type": "text/html; charset=utf-8"
+  },
+  {
+    "name": "unknown client_id on the form",
+    "file": "unknown_client_post.html",
+    "method": "POST",
+    "path": "/api/auth/oauth2/authorize",
+    "body": "response_type=code&client_id=someone-else&redirect_uri=http%3A%2F%2F127.0.0.1%3A8000%2Fapi%2Fauth%2Fborderless%2Fcallback&scope=openid+profile+email+offline_access&state=state-1&nonce=nonce-1&code_challenge=7w_YNF9DSfIdPf_pRjSq646_kPr-2-o9NAl16JGghdM&code_challenge_method=S256&account=e2e-borderless-user",
+    "status": 400,
+    "content_type": "text/html; charset=utf-8"
+  },
+  {
+    "name": "wrong email or password",
+    "file": "invalid_credentials.html",
+    "method": "POST",
+    "path": "/api/auth/oauth2/authorize",
+    "body": "response_type=code&client_id=applika-fake-client&redirect_uri=http%3A%2F%2F127.0.0.1%3A8000%2Fapi%2Fauth%2Fborderless%2Fcallback&scope=openid+profile+email+offline_access&state=state-1&nonce=nonce-1&code_challenge=7w_YNF9DSfIdPf_pRjSq646_kPr-2-o9NAl16JGghdM&code_challenge_method=S256&email=e2e-user%40e2e.applika.dev&password=nope",
+    "status": 401,
+    "content_type": "text/html; charset=utf-8"
+  },
+  {
+    "name": "discovery",
+    "file": "discovery.json",
+    "method": "GET",
+    "path": "/api/auth/.well-known/openid-configuration",
+    "status": 200,
+    "content_type": "application/json"
+  },
+  {
+    "name": "discovery, browser host apart",
+    "file": "discovery_split.json",
+    "method": "GET",
+    "path": "/api/auth/.well-known/openid-configuration",
+    "issuer": "http://borderless-fake:8081/api/auth",
+    "public_url": "http://127.0.0.1:8181",
+    "status": 200,
+    "content_type": "application/json"
+  }
+]

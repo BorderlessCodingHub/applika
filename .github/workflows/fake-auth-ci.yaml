@@ -1,0 +1,52 @@
+name: Fake Auth CI
+
+# The fake Borderless (fake-auth/, ADR-0030): the same four checks as
+# `make fake-auth-gate`. Test-only: no CD, no image pushed anywhere. Frontend CI
+# also runs on fake-auth/**, since its E2E stack builds the fake's image.
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - actions/*
+      - develop
+    paths:
+      - "fake-auth/**"
+      - ".github/workflows/fake-auth-ci.yaml"
+  pull_request:
+    branches:
+      - develop
+      - main
+    paths:
+      - "fake-auth/**"
+      - ".github/workflows/fake-auth-ci.yaml"
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    name: Format, lint, types, tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: fake-auth
+
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: fake-auth/uv.lock
+      - name: Set up Python 3.14
+        run: uv python install 3.14
+      - name: Install dependencies
+        run: uv sync --locked --dev
+      - name: Format with ruff
+        run: uv run ruff format --check .
+      - name: Lint with ruff
+        run: uv run ruff check .
+      - name: Type check with ty
+        run: uv run ty check
+      - name: Test with pytest (coverage >= 90%)
+        run: uv run pytest --cov=fake_auth --cov-fail-under=90
