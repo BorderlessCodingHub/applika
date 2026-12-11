@@ -44,9 +44,9 @@ x-api-environment: &api-environment
   # Borderless OpenID Connect sign-in (ADR-0026) goes to the `borderless-fake`
   # service below, never to the real Borderless. The issuer is the fake's
   # in-stack address; the client id and secret are the SYNTHETIC client of
-  # `backend/tests/fixtures/borderless/accounts.json` (not a secret, not the
-  # real client). The redirect URI is this stack's API callback, registered
-  # in that same file. BORDERLESS_TOKEN_ENCRYPTION_KEY is a fixed throwaway
+  # `fake-auth/data/accounts.json` (not a secret, not the real client). The
+  # redirect URI is this stack's API callback, registered in that same file.
+  # BORDERLESS_TOKEN_ENCRYPTION_KEY is a fixed throwaway
   # Fernet key: it encrypts the fake refresh tokens (Postgres) and access
   # tokens (Redis). WEB_SIGNIN_URI is the e2e web's sign-in page, where every
   # callback lands, signed in or with `?error=<code>`.
@@ -85,16 +85,16 @@ x-api-environment: &api-environment
   JOBS_INGEST_CRON: "0 0 1 1 *"
 
 services:
-  # The fake Borderless (ADR-0026, `backend/tests/fixtures/borderless/
-  # fake_oidc.py`): discovery, a sign-in page where the test picks the
-  # account, the code exchange with its PKCE and client checks, refresh with
-  # rotation, refusal on demand, keys and revocation, plus its `/__fake/*`
-  # controls. It runs on its OWN test-only image, built from that folder's
-  # Dockerfile (python plus the pinned pyjwt and cryptography, the synthetic
-  # `accounts.json` baked in) and tagged `applika-e2e-borderless-fake`; never
-  # on the API image, which holds no fake code. The image's entrypoint runs
-  # the fake, so `command:` carries its flags only (`--config` and `--port`
-  # keep their defaults: the baked accounts and 8081). Every provider
+  # The fake Borderless (ADR-0026, ADR-0030: the `fake-auth/` project):
+  # discovery, today's sign-in page where the test picks the account, the code
+  # exchange with its PKCE and client checks, refresh with rotation, refusal
+  # on demand, keys and revocation, plus its `/__fake/*` controls. It runs on
+  # its OWN test-only image, built from `fake-auth/Dockerfile` (its FastAPI
+  # app, the pinned pyjwt and cryptography, the synthetic
+  # `data/accounts.json` baked in) and tagged `applika-e2e-borderless-fake`;
+  # never on the API image, which holds no fake code. The image's entrypoint
+  # runs the fake, so `command:` carries its flags only (`--config` and
+  # `--port` keep their defaults: the baked accounts and 8081). Every provider
   # endpoint sits under the issuer's path; the browser reaches the sign-in
   # page on the published port (`--public-url`), the API reaches the rest
   # in-stack. `--access-ttl 2`: each access token lives 2 s, so a membership
@@ -104,7 +104,7 @@ services:
     container_name: applika-e2e-borderless-fake
     image: applika-e2e-borderless-fake
     build:
-      context: ./backend/tests/fixtures/borderless
+      context: ./fake-auth
     command:
       - --issuer
       - http://borderless-fake:8081/api/auth

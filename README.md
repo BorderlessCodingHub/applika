@@ -29,9 +29,9 @@ make up-build           # api, web, worker, scheduler, Postgres, Redis and a fak
 Sign-in goes through [Borderless](https://borderlesscoding.com). Locally, the
 stack's fake Borderless (`borderless-fake`, on <http://127.0.0.1:8081>) stands
 in for it: the API points at it by default, so sign in with one of the
-accounts in `backend/tests/fixtures/borderless/accounts.json`. To use a real
-OAuth server instead, set the `BORDERLESS_*` values in `.env` (see
-`.env.example`); they override the fake.
+accounts in `fake-auth/data/accounts.json` (the fake is its own project,
+`fake-auth/`). To use a real OAuth server instead, set the `BORDERLESS_*`
+values in `.env` (see `.env.example`); they override the fake.
 
 ```bash
 make stop               # stop the stack, keep the data

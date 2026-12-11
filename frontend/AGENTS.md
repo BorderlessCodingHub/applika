@@ -242,15 +242,16 @@ The seed resets `cvs` like `jobs` (beta, `e2e-user` listed, `e2e-discord`
 off, no admin opt-out); `beforeAll`/`afterAll` delete e2e-discord's CVs,
 drafts and applications (enrolling it for the wipe) and put that state back.
 
-**Borderless sign-in in E2E (ADR-0026).** The stack runs `borderless-fake`
-(`backend/tests/fixtures/borderless/fake_oidc.py` on its OWN test-only image
-`applika-e2e-borderless-fake`, built from that folder's `Dockerfile` with
-the synthetic `accounts.json` baked in; never on the API image, which holds
-no fake code. The image's entrypoint runs the fake, so `command:` holds
-flags only: `--issuer http://borderless-fake:8081/api/auth --public-url
-http://127.0.0.1:8181 --access-ttl 2`. Published on `127.0.0.1:8181`; the
-healthcheck reads `/health` at its root with the image's `python`, as the
-image has no curl or wget). The API's env names
+**Borderless sign-in in E2E (ADR-0026, ADR-0030).** The stack runs
+`borderless-fake` (the `fake-auth/` project, `python -m fake_auth`, on its
+OWN test-only image `applika-e2e-borderless-fake`, built from
+`fake-auth/Dockerfile` with the synthetic `data/accounts.json` baked in;
+never on the API image, which holds no fake code. It serves today's sign-in
+page byte for byte. The image's entrypoint runs the fake, so
+`command:` holds flags only: `--issuer http://borderless-fake:8081/api/auth
+--public-url http://127.0.0.1:8181 --access-ttl 2`. Published on
+`127.0.0.1:8181`; the healthcheck reads `/health` at its root with the
+image's `python`, as the image has no curl or wget). The API's env names
 that issuer, the SYNTHETIC client of `accounts.json`
 (`applika-fake-client`, `applika-fake-client-secret-not-real`) and
 `BORDERLESS_REDIRECT_URI=http://127.0.0.1:8100/api/auth/borderless/callback`;
@@ -260,7 +261,8 @@ under the issuer's path: the browser opens the sign-in page at
 controls sit at the fake's ROOT: `POST /__fake/accounts/{sub}`
 (`{membership?, email_verified?, deny?}`), `POST /__fake/grants/{sub}/revoke`,
 `GET /__fake/log` (`authorize` params, `grants` by sub, `revokes`; never a
-secret or a token), `POST /__fake/clock`, `POST /__fake/reset`.
+secret or a token), `POST /__fake/clock`, `POST /__fake/reset` (every
+control: `fake-auth/README.md`).
 `frontend/scripts/e2e.sh` waits for `:8181/health`, POSTs `/__fake/reset`
 BEFORE the seed (it re-arms every `seedRefreshToken`; the first membership
 check rotates it), exports `E2E_BORDERLESS_URL`, and keeps the api and fake
