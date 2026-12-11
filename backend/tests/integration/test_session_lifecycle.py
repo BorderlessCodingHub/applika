@@ -36,7 +36,7 @@ from app.main import app as main_app
 from app.presentation.dependencies import get_session_store
 from tests import borderless_flow as flow
 from tests.base_db_setup import base_data
-from tests.fixtures.borderless.fake_oidc import FakeBorderless
+from tests.fake_auth import FakeAuth
 from tests.integration.conftest import BOUND_SUB
 from tests.sessions_seed import BROWSER_USER_AGENT, open_session
 
@@ -50,12 +50,13 @@ CHROME_WINDOWS = (
 
 
 @pytest.fixture
-def borderless_sign_in(bound_user, fake_borderless: FakeBorderless):
-    """Sign the bound base user in through the fake Borderless (the whole
-    OpenID Connect round trip); answers applika's callback (a 307)."""
+def borderless_sign_in(bound_user, fake_auth: FakeAuth):
+    """Sign the bound base user in through the fake Borderless, over HTTP
+    in its container (the whole OpenID Connect round trip); answers
+    applika's callback (a 307)."""
 
     async def sign_in(api: AsyncClient, **kwargs):
-        async with flow.fake_browser(fake_borderless) as browser:
+        async with flow.fake_browser(fake_auth) as browser:
             return await flow.borderless_sign_in(
                 api, browser, BOUND_SUB, **kwargs
             )
@@ -498,19 +499,18 @@ async def test_refresh_reads_the_membership(
     async_engine,
     redis_client,
     bound_user,
-    fake_borderless: FakeBorderless,
+    fake_auth: FakeAuth,
 ):
     tokens = await open_session(async_engine, redis_client, USER.id)
-    fake_borderless.set_account(BOUND_SUB, membership='BASE')
+    await fake_auth.set_account(BOUND_SUB, membership='BASE')
 
     ok = await real_client.get(
         '/auth/refresh', cookies={REFRESH_COOKIE_NAME: tokens.refresh_token}
     )
 
     assert ok.status_code == 200
-    assert [
-        g['grant_type'] for g in fake_borderless.log['grants'][BOUND_SUB]
-    ] == ['refresh_token']
+    grants = (await fake_auth.log())['grants'][BOUND_SUB]
+    assert [g['grant_type'] for g in grants] == ['refresh_token']
     me = await real_client.get(
         '/users/me', cookies=_cookie(tokens.access_token)
     )
@@ -522,7 +522,7 @@ async def test_borderless_failure_never_fails_a_refresh(
     async_engine,
     redis_client,
     bound_user,
-    oidc_client,
+    fake_auth: FakeAuth,
     monkeypatch,
 ):
     tokens = await open_session(async_engine, redis_client, USER.id)
@@ -530,7 +530,7 @@ async def test_borderless_failure_never_fails_a_refresh(
     async def down(token, timeout=None):
         raise BorderlessUnavailable('5xx')
 
-    monkeypatch.setattr(oidc_client, 'refresh', down)
+    monkeypatch.setattr(fake_auth.oidc_client(), 'refresh', down)
 
     ok = await real_client.get(
         '/auth/refresh', cookies={REFRESH_COOKIE_NAME: tokens.refresh_token}

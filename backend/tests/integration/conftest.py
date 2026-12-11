@@ -1,24 +1,29 @@
+from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 
+import pytest
 import pytest_asyncio
 import redis.asyncio as redis
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
+from testcontainers.core.container import DockerContainer
 from testcontainers.redis import RedisContainer
 
 from app.application.dto.user import UserDTO
 from app.config.db import get_session
 from app.config.redis import get_redis
-from app.domain.models import UserModel
+from app.domain.models import BorderlessAccountModel, UserModel
 from app.main import app as main_app
 from app.presentation.dependencies import (
     get_borderless_access_store,
+    get_borderless_oidc_client,
     get_current_user,
 )
+from tests.base_db_setup import base_data
 from tests.conftest import bind_borderless
-from tests.fixtures.borderless.fake_oidc import FakeBorderless
+from tests.fake_auth import FakeAuth, base_url, start_fake_auth
 
 SECOND_USER_ID = 3
 # The base user's account on the fake Borderless (``bound_user``).
@@ -152,8 +157,35 @@ async def real_client(async_engine: AsyncEngine, db_session, redis_client):
     main_app.dependency_overrides.pop(get_session, None)
 
 
+@pytest.fixture(scope='session')
+def fake_auth_container() -> Iterator[DockerContainer]:
+    """The fake Borderless (ADR-0030): its image built from ``fake-auth/``
+    and one container started for the whole session, on the issuer
+    ``http://borderless.test/api/auth``. Without Docker it fails, as
+    ``db_container`` does."""
+    container = start_fake_auth()
+    yield container
+    container.stop()
+
+
 @pytest_asyncio.fixture
-async def bound_user(db_session, fake_borderless: FakeBorderless):
+async def fake_auth(
+    fake_auth_container: DockerContainer, _fake_external_services
+) -> AsyncIterator[FakeAuth]:
+    """The fake Borderless for one test, over HTTP: reset first (accounts
+    back to ``accounts.json``, no grant, session or log, the clock back),
+    and the app's Borderless client on it (after the autouse default,
+    which reaches nobody)."""
+    fake = FakeAuth(base_url(fake_auth_container))
+    await fake.reset()
+    client = fake.oidc_client()
+    main_app.dependency_overrides[get_borderless_oidc_client] = lambda: client
+    yield fake
+    await fake.aclose()
+
+
+@pytest_asyncio.fixture
+async def bound_user(db_session, fake_auth: FakeAuth):
     """The base user bound to the fake Borderless account ``bl-user``
     (PSP), whose refresh token the fake knows: a sign-in as ``bl-user``
     opens the base user, and refreshes read the membership from the
@@ -163,5 +195,19 @@ async def bound_user(db_session, fake_borderless: FakeBorderless):
         1,
         borderless_id=BOUND_SUB,
         email=BOUND_EMAIL,
-        fake=fake_borderless,
+        fake=fake_auth,
     )
+
+
+@pytest_asyncio.fixture
+async def reports_badge(
+    db_session, fake_auth: FakeAuth, access_store
+) -> BorderlessAccountModel:
+    """ADR-0026: reports are for BASE and PSP members. The ``async_client``
+    user gets an active binding whose refresh token the fake Borderless
+    knows (PSP), a live ``borderless_psp`` badge and a live access token in
+    the store, so the gate calls nobody."""
+    user_id = base_data()['user'].id
+    binding = await bind_borderless(db_session, user_id, fake=fake_auth)
+    await access_store.put(user_id, 'access-token', 3600)
+    return binding
