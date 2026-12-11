@@ -927,6 +927,7 @@ def test_the_stylesheet_carries_the_design_rules() -> None:
 
     assert '--radius-box: 0;' in flat
     assert '--size: 44px;' in flat
+    assert '.tabs { --tab-height: 44px; }' in flat
     assert 'grid-template-columns: repeat(auto-fill, minmax(272px, 1fr));' in (
         flat
     )
