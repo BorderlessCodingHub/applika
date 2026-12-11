@@ -19,8 +19,12 @@ FastAPI, its pages Jinja2 templates. Python 3.14, uv.
 ```bash
 cd fake-auth
 uv sync
-uv run python -m fake_auth --issuer http://127.0.0.1:8081/api/auth
+uv run python -m fake_auth --host 127.0.0.1 --issuer http://127.0.0.1:8081/api/auth
 ```
+
+`--host 127.0.0.1` keeps the unauthenticated controls on your machine only:
+the default `0.0.0.0` is for the image, whose port both compose files publish
+on `127.0.0.1`.
 
 Or its image, the way both compose files run it:
 
@@ -83,10 +87,10 @@ token, the client secret or a password.
 | `GET /__fake/accounts` | `200 {accounts: [...]}`, without passwords or seed tokens. |
 | `POST /__fake/accounts` `{sub, email, membership?, email_verified?, name?, preferred_username?}` | `201` the account; `409 account_exists`; `400 invalid_request`. Gone at the next reset. |
 | `POST /__fake/accounts/{sub}` `{membership?, email_verified?, deny?}` | `200` the account; `404 unknown_account`. `membership: null` drops the claim; `deny: true` refuses the next sign-in (`access_denied`). |
-| `POST /__fake/grants/{sub}` `{refresh_token?}` | `201 {refresh_token}`: a new grant, as if the account had just signed in; `404 unknown_account`. |
+| `POST /__fake/grants/{sub}` `{refresh_token?}` | `201 {refresh_token}`: a new grant, as if the account had just signed in; `409 token_exists` when the chosen `refresh_token` is already known; `404 unknown_account`; `400 invalid_request`. |
 | `POST /__fake/grants/{sub}/revoke` | `200 {revoked}`: every grant of the account ends; `404 unknown_account`. |
 | `POST /__fake/refresh-tokens/lookup` `{refresh_token}` | `200 {sub, used, revoked}` for a token the caller holds; `404 unknown_token`. |
-| `POST /__fake/clock` `{advance_seconds}` | `200 {now}`: the fake clock moves (codes live 60 s, a grant 30 days). |
+| `POST /__fake/clock` `{advance_seconds}` | `200 {now}`: the fake clock moves (codes live 60 s, a grant 30 days); `400 invalid_request` when it is not a finite number. |
 | `GET /__fake/log` | `200` what the fake saw: authorize parameters, grants by account, token errors, revocations. |
 | `POST /__fake/reset` | `200 {"status": "reset"}`: accounts back to the file; every code, grant, session and the log gone; the clock back; seed tokens re-armed. |
 

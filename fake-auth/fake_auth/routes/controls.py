@@ -7,6 +7,7 @@ publish the fake's port on 127.0.0.1 only. No control lists token values;
 Bodies are lenient JSON: anything but an object reads as ``{}``.
 """
 
+import math
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Response
@@ -69,10 +70,14 @@ def reset(provider: Provider) -> Response:
 
 @router.post('/clock')
 def advance_clock(provider: Provider, body: Body) -> Response:
+    """Move the fake clock by ``advance_seconds``, a finite number: NaN or
+    an infinity would make ``now`` unwritable as JSON."""
     value: Any = json_object(body).get('advance_seconds', 0)
     try:
         seconds = float(value)
     except TypeError, ValueError:
+        return _invalid_request()
+    if not math.isfinite(seconds):
         return _invalid_request()
     return json_response(200, {'now': provider.advance(seconds)})
 
@@ -116,7 +121,8 @@ def change_account(provider: Provider, sub: str, body: Body) -> Response:
 @router.post('/grants/{sub}')
 def issue_grant(provider: Provider, sub: str, body: Body) -> Response:
     """A refresh token of a new grant of ``sub``, as if it had just signed
-    in; ``refresh_token`` picks its value."""
+    in; ``refresh_token`` picks its value, never one the fake already knows
+    (that would move a live token to another grant)."""
     try:
         grant = NewGrant.model_validate(json_object(body))
     except ValidationError:
@@ -124,6 +130,8 @@ def issue_grant(provider: Provider, sub: str, body: Body) -> Response:
     with provider.lock:
         if sub not in provider.accounts:
             return _unknown_account()
+        if grant.refresh_token in provider.refresh_tokens:
+            return json_response(409, {'error': 'token_exists'})
         token = provider.issue_refresh_token(sub, grant.refresh_token)
     return json_response(201, {'refresh_token': token})
 
