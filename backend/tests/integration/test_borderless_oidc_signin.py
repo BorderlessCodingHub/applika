@@ -7,8 +7,9 @@ newest attempt wins), the redirect target stored with it and checked again
 (a tampered target is refused, the query never decides it), every refusal
 as ``?error=<code>``, the password routes and the CLI sign-ins gone
 (ADR-0028: a CLI attempt stored before is refused with no hint), and no
-code, state, verifier, nonce, token or secret in a log. Nothing reaches the
-real Borderless.
+code, state, verifier, nonce, token or secret in a log. The fake Borderless
+runs in its container, over HTTP (``fake_auth``); nothing reaches the real
+Borderless.
 """
 
 import asyncio
@@ -40,6 +41,7 @@ from app.domain.models import (
 from app.presentation.api.borderless_auth import LOGIN_COOKIE_NAME
 from tests import borderless_flow as flow
 from tests.conftest import BORDERLESS_CONFIG, bind_borderless
+from tests.fake_auth import ISSUER, FakeAuth
 from tests.integration.conftest import BOUND_SUB
 from tests.sessions_seed import open_session
 
@@ -50,8 +52,8 @@ LOGIN_PREFIX = 'applika:borderless:login:'
 
 
 @pytest.fixture
-async def browser(fake_borderless):
-    async with flow.fake_browser(fake_borderless) as client:
+async def browser(fake_auth: FakeAuth):
+    async with flow.fake_browser(fake_auth) as client:
         yield client
 
 
@@ -90,6 +92,19 @@ async def _sessions(db_session, user_id: int) -> list[UserSessionModel]:
     )
 
 
+async def _stored_refresh_tokens(db_session) -> list[str]:
+    """Every refresh token applika holds now, decrypted."""
+    bindings = await db_session.scalars(select(BorderlessAccountModel))
+    tokens = []
+    for binding in bindings:
+        await db_session.refresh(binding)
+        if binding.encrypted_refresh_token:
+            token = decrypt_borderless_token(binding.encrypted_refresh_token)
+            assert token is not None
+            tokens.append(token)
+    return tokens
+
+
 async def _binding(db_session, user_id: int) -> BorderlessAccountModel:
     binding = await db_session.scalar(
         select(BorderlessAccountModel).where(
@@ -107,13 +122,13 @@ async def _binding(db_session, user_id: int) -> BorderlessAccountModel:
 
 
 async def test_login_sends_the_browser_to_borderless_with_the_whole_request(
-    real_client: AsyncClient, redis_client, fake_borderless
+    real_client: AsyncClient, redis_client, fake_auth: FakeAuth
 ):
     response = await real_client.get('/auth/borderless/login')
 
     assert response.status_code == 307
     url = response.headers['location']
-    assert url.startswith(f'{fake_borderless.issuer}/oauth2/authorize?')
+    assert url.startswith(f'{ISSUER}/oauth2/authorize?')
     params = flow.query_of(url)
     assert params['response_type'] == 'code'
     assert params['client_id'] == BORDERLESS_CONFIG['client']['client_id']
@@ -214,7 +229,7 @@ async def test_the_bound_account_opens_and_replaces_the_browsers_session(
 
 
 async def test_signing_in_again_takes_one_click_with_a_borderless_session(
-    real_client: AsyncClient, redis_client, browser, fake_borderless
+    real_client: AsyncClient, redis_client, browser, fake_auth: FakeAuth
 ):
     first = await flow.borderless_sign_in(real_client, browser, PSP)
     _signed_in(first)
@@ -226,13 +241,17 @@ async def test_signing_in_again_takes_one_click_with_a_borderless_session(
     assert back.status_code == 303
     second = await flow.return_to_applika(real_client, back)
     _signed_in(second)
-    assert len(fake_borderless.log['authorize']) == 2
+    assert len((await fake_auth.log())['authorize']) == 2
 
 
 async def test_the_email_of_an_existing_account_binds_it_ignoring_case(
-    real_client: AsyncClient, db_session, redis_client, browser, fake_borderless
+    real_client: AsyncClient,
+    db_session,
+    redis_client,
+    browser,
+    fake_auth: FakeAuth,
 ):
-    fake_borderless.add_account('bl-case', 'TEST@user.com', membership='BASE')
+    await fake_auth.add_account('bl-case', 'TEST@user.com', membership='BASE')
 
     response = await flow.borderless_sign_in(real_client, browser, 'bl-case')
 
@@ -335,6 +354,7 @@ async def _tamper(redis_client, authorize_url: str, **changes) -> None:
     await redis_client.set(key, json.dumps({**record, **changes}), ex=ttl)
 
 
+@pytest.mark.usefixtures('fake_auth')
 async def test_each_attempt_draws_a_fresh_state_and_the_query_never_picks_the_target(
     real_client: AsyncClient, redis_client
 ):
@@ -402,7 +422,7 @@ async def test_a_tampered_web_target_is_refused_and_never_followed(
     redis_client,
     browser,
     db_session,
-    fake_borderless,
+    fake_auth: FakeAuth,
     target,
 ):
     begin = await real_client.get('/auth/borderless/login')
@@ -415,7 +435,7 @@ async def test_a_tampered_web_target_is_refused_and_never_followed(
     assert target not in response.headers['location']
     assert ACCESS_COOKIE_NAME not in response.cookies
     # Refused before the exchange: no grant, no account.
-    assert PSP not in fake_borderless.log['grants']
+    assert PSP not in (await fake_auth.log())['grants']
     users = await db_session.scalars(
         select(UserModel).where(UserModel.email == 'e2e-user@e2e.applika.dev')
     )
@@ -427,7 +447,11 @@ async def test_a_tampered_web_target_is_refused_and_never_followed(
     ['http://127.0.0.1:43129/callback', 'http://127.0.0.1:8080/cli/code'],
 )
 async def test_a_cli_attempt_stored_before_adr_0028_is_refused_with_no_hint(
-    real_client: AsyncClient, redis_client, browser, fake_borderless, target
+    real_client: AsyncClient,
+    redis_client,
+    browser,
+    fake_auth: FakeAuth,
+    target,
 ):
     """A CLI sign-in the previous image started (``flow: cli``, its
     loopback or manual-code target) ends on the web sign-in page with
@@ -446,7 +470,7 @@ async def test_a_cli_attempt_stored_before_adr_0028_is_refused_with_no_hint(
 
     assert _error(response) == {'error': ['AUTH-1046']}
     assert ACCESS_COOKIE_NAME not in response.cookies
-    assert PSP not in fake_borderless.log['grants']
+    assert PSP not in (await fake_auth.log())['grants']
 
 
 # --------------------------------------------------------------------------
@@ -455,9 +479,9 @@ async def test_a_cli_attempt_stored_before_adr_0028_is_refused_with_no_hint(
 
 
 async def test_borderless_refusing_the_sign_in_is_auth_1047(
-    real_client: AsyncClient, redis_client, browser, fake_borderless
+    real_client: AsyncClient, redis_client, browser, fake_auth: FakeAuth
 ):
-    fake_borderless.set_account(PSP, deny=True)
+    await fake_auth.set_account(PSP, deny=True)
     response = await flow.borderless_sign_in(real_client, browser, PSP)
     assert _error(response) == {'error': ['AUTH-1047']}
     _attempt_cleared(response)
@@ -501,7 +525,7 @@ async def test_an_exchange_that_fails_says_why(
     real_client: AsyncClient,
     redis_client,
     browser,
-    oidc_client,
+    fake_auth: FakeAuth,
     monkeypatch,
     error,
     code,
@@ -509,7 +533,7 @@ async def test_an_exchange_that_fails_says_why(
     async def fail(*args, **kwargs):
         raise error
 
-    monkeypatch.setattr(oidc_client, 'exchange', fail)
+    monkeypatch.setattr(fake_auth.oidc_client(), 'exchange', fail)
     response = await flow.borderless_sign_in(real_client, browser, PSP)
     assert _error(response) == {'error': [code]}
 
@@ -519,7 +543,7 @@ async def test_borderless_down_at_the_start_is_auth_1017(
     async_engine,
     redis_client,
     bound_user,
-    oidc_client,
+    fake_auth: FakeAuth,
     monkeypatch,
 ):
     tokens = await open_session(async_engine, redis_client, 1)
@@ -527,7 +551,7 @@ async def test_borderless_down_at_the_start_is_auth_1017(
     async def down():
         raise BorderlessUnavailable('down')
 
-    monkeypatch.setattr(oidc_client, 'discovery', down)
+    monkeypatch.setattr(fake_auth.oidc_client(), 'discovery', down)
     response = await real_client.get('/auth/borderless/login')
 
     assert _error(response) == {'error': ['AUTH-1017']}
@@ -560,10 +584,14 @@ async def test_an_unverified_email_is_auth_1005(
 
 
 async def test_an_email_bound_to_another_borderless_account_is_auth_1006(
-    real_client: AsyncClient, db_session, redis_client, browser, fake_borderless
+    real_client: AsyncClient,
+    db_session,
+    redis_client,
+    browser,
+    fake_auth: FakeAuth,
 ):
     await bind_borderless(db_session, 1, borderless_id='bl-other')
-    fake_borderless.add_account('bl-new', 'Test@User.com')
+    await fake_auth.add_account('bl-new', 'Test@User.com')
 
     response = await flow.borderless_sign_in(real_client, browser, 'bl-new')
 
@@ -572,21 +600,25 @@ async def test_an_email_bound_to_another_borderless_account_is_auth_1006(
 
 
 async def test_an_ambiguous_email_is_auth_1007(
-    real_client: AsyncClient, db_session, redis_client, browser, fake_borderless
+    real_client: AsyncClient,
+    db_session,
+    redis_client,
+    browser,
+    fake_auth: FakeAuth,
 ):
     db_session.add(UserModel(id=50, username='upper', email='Mixed@Case.com'))
     db_session.add(UserModel(id=51, username='lower', email='mixed@case.com'))
     await db_session.commit()
-    fake_borderless.add_account('bl-mix', 'MIXED@case.com')
+    await fake_auth.add_account('bl-mix', 'MIXED@case.com')
 
     response = await flow.borderless_sign_in(real_client, browser, 'bl-mix')
     assert _error(response) == {'error': ['AUTH-1007']}
 
 
 async def test_an_unusable_email_is_auth_1008(
-    real_client: AsyncClient, redis_client, browser, fake_borderless
+    real_client: AsyncClient, redis_client, browser, fake_auth: FakeAuth
 ):
-    fake_borderless.add_account('bl-long', 'a' * 95 + '@example.com')
+    await fake_auth.add_account('bl-long', 'a' * 95 + '@example.com')
     response = await flow.borderless_sign_in(real_client, browser, 'bl-long')
     assert _error(response) == {'error': ['AUTH-1008']}
 
@@ -642,11 +674,15 @@ async def test_discord_link_routes_are_gone(real_client: AsyncClient):
 
 async def test_no_code_state_token_or_secret_reaches_a_log_or_a_body(
     real_client: AsyncClient,
+    db_session,
     redis_client,
     browser,
-    fake_borderless,
+    fake_auth: FakeAuth,
     caplog,
 ):
+    # Every refresh token the fake issued in this test, as applika stored
+    # it after each sign-in.
+    issued: list[str] = []
     with caplog.at_level(logging.DEBUG):
         begin = await real_client.get('/auth/borderless/login')
         attempt_cookie = real_client.cookies.get(LOGIN_COOKIE_NAME)
@@ -655,10 +691,13 @@ async def test_no_code_state_token_or_secret_reaches_a_log_or_a_body(
             browser, begin.headers['location'], PSP
         )
         callback = await flow.return_to_applika(real_client, answer)
+        issued += await _stored_refresh_tokens(db_session)
         me = await real_client.get('/users/me')
         refused = await flow.borderless_sign_in(real_client, browser, FREE)
-        fake_borderless.set_account(FREE, deny=True)
+        issued += await _stored_refresh_tokens(db_session)
+        await fake_auth.set_account(FREE, deny=True)
         denied = await flow.borderless_sign_in(real_client, browser, FREE)
+        issued += await _stored_refresh_tokens(db_session)
 
     query = flow.query_of(answer.headers['location'])
     authorize = flow.query_of(begin.headers['location'])
@@ -670,8 +709,16 @@ async def test_no_code_state_token_or_secret_reaches_a_log_or_a_body(
         record['binding_sha256'],
         attempt_cookie or 'no-cookie',
         BORDERLESS_CONFIG['client']['client_secret'],
-        *fake_borderless.refresh_tokens,
+        *issued,
+        *(
+            a['seedRefreshToken']
+            for a in BORDERLESS_CONFIG['accounts']
+            if a.get('seedRefreshToken')
+        ),
     ]
+    assert len(set(issued)) >= 2  # one per sign-in that reached the fake
+    for token in issued:
+        assert await fake_auth.token_known(token)
     # The app's own logs (the test clients' httpx log is the test's).
     text = '\n'.join(
         f'{r.getMessage()} {getattr(r, "extra_data", "")}'

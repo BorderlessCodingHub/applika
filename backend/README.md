@@ -34,7 +34,7 @@ uv run taskiq scheduler app.worker.broker:scheduler app.worker.tasks
 ```bash
 make format                # ruff format
 make lint                  # ruff check --fix
-make test                  # pytest; Docker must be running (testcontainers Postgres)
+make test                  # pytest; Docker must be running (testcontainers: Postgres, Redis, the fake Borderless)
 uv run task autorevision   # new Alembic revision from the models
 uv run task auhead         # apply migrations
 uv run task adbase         # roll every migration back
@@ -59,7 +59,12 @@ A user's BASE or PSP membership at Borderless becomes a badge that unlocks
 the biweekly reports.
 
 For local runs, the repository root's `docker-compose.yml` starts a fake
-Borderless (`borderless-fake`) and points the API at it.
+Borderless (`borderless-fake`, the `fake-auth/` project beside this one) and
+points the API at it. The integration tests reach the same fake over HTTP, in
+a container testcontainers builds from `fake-auth/Dockerfile`
+(`tests/fake_auth.py`); the unit tests answer Borderless with canned replies
+(`tests/borderless_canned.py`)
+([ADR-0030](../docs/adr/0030-fake-auth-project-tests-over-http.md)).
 
 ## Settings
 

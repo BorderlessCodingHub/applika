@@ -4,21 +4,22 @@ point) → the fake Borderless's sign-in page → its callback on applika.
 
 ``api`` is the test's client on the applika app (``real_client``: its
 cookie jar is the browser's applika side); ``browser`` is a client on the
-fake's transport (its cookie jar holds the fake's ``fake_bl_session``).
-Nothing here reaches the real Borderless.
+fake Borderless's container, over HTTP (its cookie jar holds the fake's
+``fake_bl_session``). Nothing here reaches the real Borderless.
 """
 
 from urllib.parse import parse_qs, urlsplit
 
 import httpx
 
-from tests.fixtures.borderless.fake_oidc import FakeBorderless
+from tests.fake_auth import FakeAuth
 
 CALLBACK_PATH = '/auth/borderless/callback'
 
 
-def fake_browser(fake: FakeBorderless) -> httpx.AsyncClient:
-    return httpx.AsyncClient(transport=fake.transport())
+def fake_browser(fake: FakeAuth) -> httpx.AsyncClient:
+    """A browser at the fake Borderless (``FakeAuthTransport``)."""
+    return fake.browser()
 
 
 def query_of(url: str) -> dict[str, str]:

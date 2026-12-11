@@ -1,5 +1,5 @@
 {
-  "_comment": "Synthetic client and accounts of the fake Borderless OpenID Connect provider (fake_oidc.py), for the backend tests, the E2E stack and local runs. Not real data, not a real secret. The seedRefreshToken of the three e2e-* accounts equals app/scripts/seed_e2e.py; POST /__fake/reset re-arms them.",
+  "_comment": "Synthetic client and accounts of the fake Borderless OpenID Connect provider (fake_auth), for the E2E and local stacks and the backend integration tests. Not real data, not a real secret. The seedRefreshToken of the three e2e-* accounts equals backend/app/scripts/seed_e2e.py; POST /__fake/reset re-arms them.",
   "client": {
     "client_id": "applika-fake-client",
     "client_secret": "applika-fake-client-secret-not-real",

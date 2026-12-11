@@ -1,19 +1,25 @@
 name: Backend CI
 
+# The integration tests build the fake Borderless's image from fake-auth/ with
+# testcontainers (ADR-0030), on the runner's Docker like Postgres and Redis, so
+# a change under fake-auth/ runs this workflow too.
 on:
   workflow_dispatch:
   push:
     branches:
       - actions/*
       - develop
+    # Kept in sync by hand with the pull_request list below.
     paths:
       - "backend/**"
+      - "fake-auth/**"
   pull_request:
     branches:
       - develop
       - main
     paths:
       - "backend/**"
+      - "fake-auth/**"
 
 permissions:
   contents: read
