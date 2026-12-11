@@ -99,11 +99,17 @@
 
   function filter() {
     const query = search.value.trim().toLowerCase();
+    // The card whose menu is open stays in sight even when a change takes
+    // the person out of the tab: the desktop menu sits inside it, and the
+    // sheet gives focus back to its ⋯ button. settleMenu filters again once
+    // the menu is closed.
+    const kept = menu.open ? current : null;
     let shown = 0;
     for (const person of people.values()) {
       const show =
-        inTab(person.state, tab) &&
-        (!query || person.card.dataset.search.includes(query));
+        person === kept ||
+        (inTab(person.state, tab) &&
+          (!query || person.card.dataset.search.includes(query)));
       person.card.hidden = !show;
       if (show) shown += 1;
     }
@@ -118,6 +124,10 @@
       button.querySelector('[data-count]').textContent = String(count);
     }
     if (noMatch) noMatch.hidden = people.size === 0 || shown > 0;
+    // Focus never stays on a card this filter hid.
+    if (document.activeElement?.closest('article.person')?.hidden) {
+      search.focus();
+    }
   }
 
   // ---- Talking to the fake ---------------------------------------------
@@ -182,13 +192,22 @@
     membershipBadge(menu.querySelector('[data-fill="membership"]'), state.membership);
   }
 
+  // After the menu closes: the card it kept in sight leaves the page if a
+  // change took the person out of the tab or the search, and focus goes
+  // back to the ⋯ button, or to the search when the card is gone.
   function settleMenu(focus) {
     const button = menuOpener;
     menuOpener = null;
     current = null;
+    filter();
     if (!button) return;
     button.setAttribute('aria-expanded', 'false');
-    if (focus) button.focus();
+    if (!focus) return;
+    if (button.isConnected && !button.closest('article.person').hidden) {
+      button.focus();
+    } else {
+      search.focus();
+    }
   }
 
   function closeMenu(focus) {
@@ -349,6 +368,8 @@
   document.addEventListener('click', (event) => {
     const tabButton = event.target.closest('[data-tab]');
     if (tabButton) {
+      // A click on a tab is a click outside the desktop menu too.
+      if (menu.open && !menu.matches(':modal')) closeMenu(false);
       tab = tabButton.dataset.tab;
       filter();
       return;

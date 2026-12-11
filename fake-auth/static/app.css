@@ -345,6 +345,7 @@ b {
   display: flex;
   flex-direction: column;
   gap: 14px;
+  container: person-body / inline-size;
 }
 
 .person-head {
@@ -369,11 +370,25 @@ b {
   line-height: 20px;
 }
 
+/* The badges wrap inside a fixed box of two 22 px rows and the 6 px gap,
+   so every badge that applies shows and every card keeps the same size.
+   Under 254 px (a card near the grid's 272 px minimum) the widest four, No
+   membership, Email not verified, Refuses sign-in and Changed, take three
+   rows: the box is three rows there, on every card alike, since all the
+   cards share one width. */
 .badges {
-  height: 22px;
+  height: 50px;
   display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
   gap: 6px;
   overflow: hidden;
+}
+
+@container person-body (width < 254px) {
+  .badges {
+    height: 78px;
+  }
 }
 
 .facts {
