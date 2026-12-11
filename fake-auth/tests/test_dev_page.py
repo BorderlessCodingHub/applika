@@ -10,6 +10,7 @@ Every account and credential is synthetic (``data/dev-accounts.json``).
 import json
 import re
 from typing import Any
+from urllib.parse import urlsplit
 
 import httpx2 as httpx
 import pytest
@@ -17,6 +18,7 @@ from fastapi.testclient import TestClient
 
 from fake_auth import dev_page
 from fake_auth.app import create_app
+from fake_auth.avatars import avatar_svg
 from fake_auth.provider import SESSION_COOKIE, FakeBorderless, load_config
 from tests.flow import (
     BASE,
@@ -825,6 +827,26 @@ def test_the_dev_id_token_pictures_the_face(browser) -> None:
     assert claims['picture'] == f'{PUBLIC}/__fake/avatars/{ANA}.svg'
 
 
+@pytest.mark.parametrize(
+    'sub', ['a b', 'José Ñúñez', '<b>x|auth0', 'q?x=1#y', 'x' * 256]
+)
+def test_any_account_s_face_is_where_its_card_and_token_point(
+    browser, sub
+) -> None:
+    created = browser.post(
+        '/__fake/accounts', json={'sub': sub, 'email': 'odd@dev.applika.test'}
+    )
+    assert created.status_code == 201
+    src = cards(tree(browser))[sub].one('img').attrs['src']
+    picture = claims_of(browser, grant(browser, sub)['id_token'])['picture']
+
+    assert picture == f'{PUBLIC}{src}'
+    for path in (src, urlsplit(picture).path):
+        response = browser.get(path)
+        assert response.status_code == 200, path
+        assert response.text == avatar_svg(sub)
+
+
 def test_without_a_public_url_the_picture_is_on_the_issuer() -> None:
     fake = FakeBorderless(DEV_CONFIG, ISSUER)
     client = TestClient(
@@ -937,6 +959,18 @@ def test_the_stylesheet_carries_the_design_rules() -> None:
     assert 'ui-monospace' in flat
     assert '-webkit-line-clamp: 2;' in flat
     assert 'text-overflow: ellipsis;' in flat
+    # The badges: a fixed box of two 22 px rows and the gap, wrapping, the
+    # same on every card; three rows where the card is too narrow for the
+    # widest four in two, so no badge is ever cut off.
+    assert (
+        '.badges { height: 50px; display: flex; flex-wrap: wrap;'
+        ' align-content: flex-start; gap: 6px; overflow: hidden; }'
+    ) in flat
+    assert '.badge { --size: 22px;' in flat
+    assert 'container: person-body / inline-size;' in flat
+    assert (
+        '@container person-body (width < 254px) { .badges { height: 78px; } }'
+    ) in flat
     # Phone: one column, search full width, the tabs scroll sideways, the
     # reset an icon button.
     assert 'grid-template-columns: minmax(0, 1fr);' in phone
@@ -954,6 +988,29 @@ def test_the_menu_is_a_bottom_sheet_on_a_phone() -> None:
     assert 'menu.showModal();' in script
     assert "menu.className = 'quick';" in script
     assert 'menu.show();' in script
+
+
+def test_the_menu_keeps_its_card_in_sight_until_it_closes() -> None:
+    script = (PROJECT_DIR / 'static' / 'dev.js').read_text(encoding='utf-8')
+    flat = ' '.join(script.split())
+    settle = flat[flat.index('function settleMenu(focus)') :]
+    settle = settle[: settle.index('function closeMenu')]
+
+    # filter() shows the open menu's card whatever the tab or the search...
+    assert 'const kept = menu.open ? current : null;' in flat
+    assert 'person === kept ||' in flat
+    # ...never leaves focus on a card it hid...
+    assert (
+        "if (document.activeElement?.closest('article.person')?.hidden) {"
+        ' search.focus(); }'
+    ) in flat
+    # ...and runs again once the menu is closed, focus going back to the ⋯
+    # button while its card shows, to the search otherwise.
+    assert settle.index('current = null;') < settle.index('filter();')
+    assert (
+        "if (button.isConnected && !button.closest('article.person').hidden)"
+        ' { button.focus(); } else { search.focus(); }'
+    ) in settle
 
 
 # --------------------------------------------------------------------------

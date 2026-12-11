@@ -166,7 +166,7 @@ Only with `--page dev` (the e2e fake answers `404` to them):
 | Route | Answer |
 |---|---|
 | `POST /__fake/forget-browser` | `200 {forgotten}` and `Set-Cookie: fake_bl_session=; Max-Age=0; Path=/; HttpOnly`: this browser's session with the fake ends. |
-| `GET /__fake/avatars/{sub}.svg` | `200 image/svg+xml`, the face drawn from the `sub`, for any `sub` of `[A-Za-z0-9._-]{1,128}` (on the roster or not); `404` otherwise. |
+| `GET /__fake/avatars/{sub}.svg` | `200 image/svg+xml`, the face drawn from the `sub` (URL-encoded in the path), for any `sub` of 1 to 256 characters without a `/` (on the roster or not); `404` otherwise. |
 | `GET /__fake/static/{file}` | `200`: `daisyui.css`, `app.css`, `dev.js`; `404` for anything else. |
 
 ## Gate
