@@ -535,8 +535,10 @@ flowchart LR
   same Dockerfile as `applika-borderless-fake` (issuer `http://borderless-fake:8081/api/auth`, the browser
   reaches it at `http://127.0.0.1:8081`; the API's Borderless settings default to it, and `.env` overrides
   them to use a real provider). Both publish its port on `127.0.0.1` only: its `/__fake` controls are
-  unauthenticated. The backend tests still run the older in-process fake
-  (`backend/tests/fixtures/borderless/fake_oidc.py`) until they move to `fake-auth/` over HTTP.
+  unauthenticated. The backend integration tests reach the same fake over HTTP, in a test container
+  testcontainers builds from `fake-auth/Dockerfile` and starts once per run (`applika-fake-auth:test`,
+  issuer `http://borderless.test/api/auth`, reset before each test that uses it); the backend unit tests
+  never start or call it, they answer Borderless with canned replies. Backend CI builds that image too.
   The real Borderless lists only the production redirect URI, so nothing but production reaches it.
 
 ```mermaid

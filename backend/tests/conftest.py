@@ -38,6 +38,7 @@ from app.presentation.dependencies import (
     get_job_queue,
 )
 from tests.base_db_setup import base_data
+from tests.fake_auth import ACCOUNTS, ISSUER, FakeAuth
 from tests.features_seed import (
     enrol,
     seed_cvs_feature,
@@ -45,16 +46,18 @@ from tests.features_seed import (
     seed_jobs_feature,
     seed_platform_insights_feature,
 )
-from tests.fixtures.borderless.fake_oidc import FakeBorderless, load_config
 from tests.interview_types_seed import (
     SEED_INTERVIEW_TYPE_KEYS,
     seed_interview_types,
 )
 
-# The fake Borderless every test drives (ADR-0026 §12): synthetic client
-# credentials from ``tests/fixtures/borderless/accounts.json``.
-BORDERLESS_ISSUER = 'http://borderless.test/api/auth'
-BORDERLESS_CONFIG = load_config()
+# The fake Borderless's issuer and its synthetic client (ADR-0026 §12,
+# ADR-0030): ``fake-auth/data/accounts.json``, the one file of fake-auth
+# the backend tests read. Integration tests reach the fake over HTTP
+# (``fake_auth``, ``tests/integration/conftest.py``); unit tests answer
+# with canned replies (``tests/borderless_canned.py``).
+BORDERLESS_ISSUER = ISSUER
+BORDERLESS_CONFIG = ACCOUNTS
 
 
 @pytest.fixture(autouse=True, scope='session')
@@ -167,17 +170,19 @@ class FakeGitHubOAuthService:
         self.revoked.append(access_token)
 
 
-@pytest.fixture
-def fake_borderless() -> FakeBorderless:
-    """The fake Borderless (``tests/fixtures/borderless/fake_oidc.py``),
-    one per test, served in-process through its httpx transport."""
-    return FakeBorderless(BORDERLESS_CONFIG, BORDERLESS_ISSUER)
+def _no_borderless(request: httpx.Request) -> httpx.Response:
+    raise httpx.ConnectError('no Borderless in this test', request=request)
 
 
 @pytest.fixture
-def oidc_client(fake_borderless: FakeBorderless) -> BorderlessOidcClient:
+def oidc_client() -> BorderlessOidcClient:
+    """The OpenID client every app in a test gets unless the test brings
+    Borderless: it reaches nobody (``ConnectError``), so Borderless reads
+    as unavailable. An integration test brings the fake over HTTP
+    (``fake_auth``); a unit test answers with canned replies
+    (``tests/borderless_canned.py``)."""
     return BorderlessOidcClient(
-        httpx.AsyncClient(transport=fake_borderless.transport())
+        httpx.AsyncClient(transport=httpx.MockTransport(_no_borderless))
     )
 
 
@@ -194,8 +199,10 @@ def github_oauth() -> FakeGitHubOAuthService:
 @pytest.fixture(autouse=True)
 def _fake_external_services(oidc_client, access_store, github_oauth):
     """Every app the tests drive talks to the fakes, never to Borderless or
-    GitHub. The access-token store is in memory until a test brings a real
-    Redis (``redis_client`` removes this override)."""
+    GitHub: Borderless is ``oidc_client`` (nobody) until a test brings the
+    fake (``fake_auth`` overrides this). The access-token store is in
+    memory until a test brings a real Redis (``redis_client`` removes this
+    override)."""
     main_app.dependency_overrides[get_borderless_oidc_client] = lambda: (
         oidc_client
     )
@@ -225,25 +232,26 @@ async def bind_borderless(
     status: str = 'active',
     borderless_id: str | None = None,
     token: str | None = None,
-    fake: FakeBorderless | None = None,
+    fake: FakeAuth | None = None,
     email: str | None = None,
 ) -> BorderlessAccountModel:
     """A Borderless binding (and a live badge) for ``user_id``, holding an
     encrypted refresh token. With ``fake``, the account and that token
-    exist on the fake Borderless too (its membership = ``badge``), so a
-    membership refresh works; ``token=''`` stores no refresh token."""
+    exist on the fake Borderless too, set through its HTTP controls (its
+    membership = ``badge``), so a membership refresh works;
+    ``token=''`` stores no refresh token."""
     sub = borderless_id or f'bl-{user_id}'
     email = email or f'user{user_id}@borderless.test'
     if fake is not None:
-        if sub not in fake.accounts:
-            fake.add_account(
+        if sub not in await fake.accounts():
+            await fake.add_account(
                 sub,
                 email,
                 membership=_MEMBERSHIPS.get(badge) if badge else None,
                 name=f'Borderless {user_id}',
             )
         if token != '':
-            token = fake.issue_refresh_token(sub, token)
+            token = await fake.issue_refresh_token(sub, token)
     refresh = token if token is not None else f'refresh-{sub}'
     binding = BorderlessAccountModel(
         user_id=user_id,
@@ -355,20 +363,6 @@ async def jobs_beta(db_session) -> int:
     feature_id = await seed_jobs_feature(db_session)
     await enrol(db_session, base_data()['user'].id, feature_id)
     return feature_id
-
-
-@pytest_asyncio.fixture
-async def reports_badge(
-    db_session, fake_borderless, access_store
-) -> BorderlessAccountModel:
-    """ADR-0026: reports are for BASE and PSP members. The ``async_client``
-    user gets an active binding whose refresh token the fake Borderless
-    knows (PSP), a live ``borderless_psp`` badge and a live access token in
-    the store, so the gate calls nobody."""
-    user_id = base_data()['user'].id
-    binding = await bind_borderless(db_session, user_id, fake=fake_borderless)
-    await access_store.put(user_id, 'access-token', 3600)
-    return binding
 
 
 @pytest_asyncio.fixture

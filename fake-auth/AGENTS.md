@@ -36,6 +36,16 @@ production and is never published.
   never carry a token, the client secret or a password.
 - Imports nothing from the backend's `app`; the backend imports nothing from
   here. Backend tests may only read `data/accounts.json` and build the image.
+- How the backend tests use it: the integration tests build this image with
+  testcontainers (`backend/tests/fake_auth.py`, tag `applika-fake-auth:test`),
+  start one container per run with `--issuer http://borderless.test/api/auth`
+  (no `--page`), `POST /__fake/reset` before each test that uses it, and
+  drive it over HTTP: the provider's endpoints as Applika calls them, and the
+  `/__fake` controls in `README.md` (they check a refresh token they hold with
+  `POST /__fake/refresh-tokens/lookup`). Backend unit tests never start or
+  call it: they answer with canned replies (`backend/tests/borderless_canned.py`).
+  A change to a route, a control or an answer here can break the backend's
+  integration suite, so Backend CI also runs on `fake-auth/**`.
 - `pyjwt` and `cryptography` are pinned equal to `backend/uv.lock`: bump both
   projects together.
 - Synthetic values only (`applika-fake-client`, `…-not-real`). Run
