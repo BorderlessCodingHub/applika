@@ -5,18 +5,39 @@ Everything a test once did to the fake inside its own process, over HTTP
 publish the fake's port on 127.0.0.1 only. No control lists token values;
 ``/__fake/log`` never carries a token, a client secret or a password.
 Bodies are lenient JSON: anything but an object reads as ``{}``.
+
+``dev_router`` holds what only the dev page (``--page dev``) needs: the
+faces, "Forget this browser" and the page's own CSS and JS. The e2e app
+does not serve them.
 """
 
 import math
+import re
+from pathlib import Path
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Response
+from fastapi import APIRouter, Request, Response
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from fake_auth.avatars import avatar_svg
 from fake_auth.deps import Provider
 from fake_auth.messages import Body, json_object, json_response
+from fake_auth.provider import SESSION_COOKIE
 
 router = APIRouter(prefix='/__fake')
+dev_router = APIRouter(prefix='/__fake')
+
+STATIC_DIR = Path(__file__).resolve().parents[2] / 'static'
+STATIC_TYPES = {
+    '.css': 'text/css; charset=utf-8',
+    '.js': 'text/javascript; charset=utf-8',
+}
+# The ids a face is drawn for: any ``sub`` the controls take (any non-empty
+# string) up to 256 characters, but never one with a ``/``, which no path
+# segment holds. The face carries nothing of the ``sub``. Anything else is a
+# 404.
+AVATAR_SUB = re.compile(r'[^/]{1,256}')
 
 NonEmpty = Annotated[str, Field(min_length=1)]
 
@@ -42,6 +63,18 @@ class TokenLookup(BaseModel):
     model_config = ConfigDict(strict=True)
 
     refresh_token: NonEmpty
+
+
+class AccountChange(BaseModel):
+    """``{membership?, email_verified?, deny?}``: a key left out changes
+    nothing, ``membership: null`` drops the claim; the flags are booleans,
+    never ``null``. Other keys are ignored."""
+
+    model_config = ConfigDict(strict=True)
+
+    membership: str | None = None
+    email_verified: bool = True
+    deny: bool = False
 
 
 def _invalid_request() -> Response:
@@ -111,11 +144,16 @@ def add_account(provider: Provider, body: Body) -> Response:
 @router.post('/accounts/{sub}')
 def change_account(provider: Provider, sub: str, body: Body) -> Response:
     """``{membership?, email_verified?, deny?}``; ``membership: null``
-    drops the claim."""
+    drops the claim. A wrong type is 400 and changes nothing."""
+    try:
+        change = AccountChange.model_validate(json_object(body))
+    except ValidationError:
+        return _invalid_request()
     with provider.lock:
         if sub not in provider.accounts:
             return _unknown_account()
-        return json_response(200, provider.set_account(sub, json_object(body)))
+        changes = change.model_dump(include=change.model_fields_set)
+        return json_response(200, provider.set_account(sub, changes))
 
 
 @router.post('/grants/{sub}')
@@ -156,3 +194,46 @@ def lookup_refresh_token(provider: Provider, body: Body) -> Response:
     if facts is None:
         return json_response(404, {'error': 'unknown_token'})
     return json_response(200, facts)
+
+
+# --------------------------------------------------------------------------
+# The dev page's own routes
+# --------------------------------------------------------------------------
+
+
+@dev_router.get('/avatars/{sub}.svg')
+def avatar(sub: str) -> Response:
+    """The face drawn from ``sub`` (``avatar_url`` encodes it), for any id
+    of the right shape: a face is drawn whether or not the roster holds the
+    person, so the route tells nobody who exists."""
+    if not AVATAR_SUB.fullmatch(sub):
+        return json_response(404, {'error': 'not_found'})
+    return Response(
+        avatar_svg(sub),
+        media_type='image/svg+xml',
+        headers={'Cache-Control': 'public, max-age=86400'},
+    )
+
+
+@dev_router.post('/forget-browser')
+def forget_browser(request: Request, provider: Provider) -> Response:
+    """Drop this browser's session with the fake and its cookie: the next
+    sign-in shows the cards with no "Continue as"."""
+    forgotten = provider.forget_session(request.cookies.get(SESSION_COOKIE))
+    return json_response(
+        200,
+        {'forgotten': forgotten},
+        {'Set-Cookie': f'{SESSION_COOKIE}=; Max-Age=0; Path=/; HttpOnly'},
+    )
+
+
+@dev_router.get('/static/{name}')
+def static_file(name: str) -> Response:
+    """The dev page's CSS and JS (``static/``), by file name only."""
+    path = STATIC_DIR / name
+    media_type = STATIC_TYPES.get(path.suffix)
+    if media_type is None or path.name != name or not path.is_file():
+        return json_response(404, {'error': 'not_found'})
+    return FileResponse(
+        path, media_type=media_type, headers={'Cache-Control': 'no-cache'}
+    )

@@ -1,0 +1,86 @@
+{
+  "_comment": "The dev roster of the fake Borderless OpenID Connect provider's dev sign-in page (python -m fake_auth --page dev), for the local stack only: made-up people, one card each. No password and no seed refresh token: the dev page signs them in with one click and has no email and password form. The client is the synthetic client of accounts.json. Not real data, not a real secret.",
+  "client": {
+    "client_id": "applika-fake-client",
+    "client_secret": "applika-fake-client-secret-not-real",
+    "redirect_uris": [
+      "http://127.0.0.1:8000/api/auth/borderless/callback",
+      "http://127.0.0.1:8100/api/auth/borderless/callback"
+    ]
+  },
+  "accounts": [
+    {
+      "sub": "dev-ana-ribeiro",
+      "email": "ana.ribeiro@dev.applika.test",
+      "name": "Ana Ribeiro",
+      "preferred_username": "ana.ribeiro",
+      "email_verified": true,
+      "membership": "PSP",
+      "note": "PSP member. Signs in with the PSP badge."
+    },
+    {
+      "sub": "dev-bruno-tavares",
+      "email": "bruno.tavares@dev.applika.test",
+      "name": "Bruno Tavares",
+      "preferred_username": "brunotavares",
+      "email_verified": true,
+      "membership": "BASE",
+      "note": "BASE member. Signs in with the BASE badge."
+    },
+    {
+      "sub": "dev-carla-mendes",
+      "email": "carla.mendes@dev.applika.test",
+      "name": "Carla Mendes",
+      "preferred_username": "carlam",
+      "email_verified": true,
+      "membership": "STARTER",
+      "note": "STARTER plan. No badge, like FREE."
+    },
+    {
+      "sub": "dev-diego-alves",
+      "email": "diego.alves@dev.applika.test",
+      "name": "Diego Alves",
+      "preferred_username": "diego",
+      "email_verified": true,
+      "membership": "FREE",
+      "note": "FREE plan. No badge; membership-gated features stay locked."
+    },
+    {
+      "sub": "dev-gabi-souza",
+      "email": "gabi.souza@dev.applika.test",
+      "name": "Gabi Souza",
+      "preferred_username": "gabisouza",
+      "email_verified": true,
+      "membership": null,
+      "note": "Sends no membership claim at all. No badge."
+    },
+    {
+      "sub": "dev-helena-prado",
+      "email": "helena.prado@dev.applika.test",
+      "name": "Helena Prado",
+      "preferred_username": "helena",
+      "email_verified": false,
+      "membership": "PSP",
+      "note": "Email not verified. Borderless lets her in; Applika refuses her."
+    },
+    {
+      "sub": "dev-igor-nunes",
+      "email": "igor.nunes@dev.applika.test",
+      "name": "Igor Nunes",
+      "preferred_username": "igor.nunes",
+      "email_verified": true,
+      "membership": "BASE",
+      "deny": true,
+      "note": "Borderless refuses his sign-in, so Applika shows its error."
+    },
+    {
+      "sub": "dev-julia-castro",
+      "email": "julia.castro@dev.applika.test",
+      "name": "Júlia Castro",
+      "preferred_username": "juliacastro",
+      "email_verified": true,
+      "membership": "PSP",
+      "note": "A second PSP member, for anything that needs two people."
+    }
+  ]
+}

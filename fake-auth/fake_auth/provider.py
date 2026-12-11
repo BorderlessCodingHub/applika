@@ -21,7 +21,7 @@ import time
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
-from urllib.parse import unquote_plus, urlencode, urlsplit
+from urllib.parse import quote, unquote_plus, urlencode, urlsplit
 
 import jwt
 from cryptography.hazmat.primitives.asymmetric.ed25519 import (
@@ -53,6 +53,8 @@ AUTHORIZE_PARAMS = (
 _PRIVATE_FIELDS = ('password', 'seedRefreshToken')
 # The fields the account control changes.
 _CHANGEABLE = ('membership', 'email_verified', 'deny')
+# Where the dev page's faces live (``routes/controls.py``).
+AVATAR_PATH = '/__fake/avatars'
 
 
 def b64url(data: bytes) -> str:
@@ -65,7 +67,7 @@ def s256(verifier: str) -> str:
 
 
 def load_config(path: Path) -> dict[str, Any]:
-    return json.loads(Path(path).read_text())
+    return json.loads(Path(path).read_text(encoding='utf-8'))
 
 
 def public(account: Mapping[str, Any]) -> dict[str, Any]:
@@ -89,6 +91,14 @@ class FakeBorderless:
         self.issuer_path = urlsplit(self.issuer).path.rstrip('/')
         self.public_url = (public_url or '').rstrip('/') or None
         self.access_ttl = int(access_ttl)
+        # The accounts as the config holds them, by sub: what the dev page
+        # compares a changed account with, and what "Undo" goes back to.
+        self.file_accounts: dict[str, dict[str, Any]] = {
+            account['sub']: account for account in self.config['accounts']
+        }
+        # The dev page turns this on: the id_token's ``picture`` is then the
+        # face the fake draws for the sub (``avatar_url``).
+        self.avatars = False
         self.lock = threading.RLock()
         self.rotate_key()
         self.reset()
@@ -207,6 +217,12 @@ class FakeBorderless:
         with self.lock:
             return [public(account) for account in self.accounts.values()]
 
+    def forget_session(self, session: str | None) -> bool:
+        """Drop the browser session ``session`` (``fake_bl_session``); True
+        when the fake knew it."""
+        with self.lock:
+            return self.sessions.pop(session or '', None) is not None
+
     def lookup_refresh_token(self, token: str) -> dict[str, Any] | None:
         """Facts about a refresh token the caller already holds: whose it
         is, whether it was spent and whether its grant ended. Never the
@@ -287,6 +303,19 @@ class FakeBorderless:
             ],
         }
 
+    @property
+    def browser_origin(self) -> str:
+        """Where the browser reaches the fake: ``public_url``, or the
+        issuer's scheme and host."""
+        if self.public_url:
+            return self.public_url
+        parts = urlsplit(self.issuer)
+        return f'{parts.scheme}://{parts.netloc}'
+
+    def avatar_url(self, sub: str) -> str:
+        """The face of ``sub``, as the browser reaches it."""
+        return f'{self.browser_origin}{AVATAR_PATH}/{quote(sub, safe="")}.svg'
+
     def sign_id_token(self, claims: Mapping[str, Any]) -> str:
         with self.lock:
             return jwt.encode(
@@ -311,7 +340,9 @@ class FakeBorderless:
                 'iat': issued,
                 'exp': issued + ID_TOKEN_TTL_SECONDS,
                 'name': account.get('name'),
-                'picture': account.get('picture'),
+                'picture': self.avatar_url(sub)
+                if self.avatars
+                else account.get('picture'),
                 'preferred_username': account.get('preferred_username'),
                 'email': account['email'],
                 'email_verified': bool(account.get('email_verified', True)),
@@ -364,16 +395,24 @@ class FakeBorderless:
 
     def authenticate(self, form: Mapping[str, str]) -> str | None:
         """The account the sign-in form picked: the one-click ``account``
-        button, or email (any case) and password."""
+        button, or email (any case) and password. An account without a
+        password (the dev roster) never signs in by email and password."""
         with self.lock:
             chosen = form.get('account')
             if chosen:
                 return chosen if chosen in self.accounts else None
             email = form.get('email', '').strip().lower()
+            given = form.get('password', '').encode()
+            if not given:
+                return None
             for account in self.accounts.values():
-                if account['email'].lower() == email and account.get(
-                    'password'
-                ) == form.get('password'):
+                stored = account.get('password')
+                if (
+                    isinstance(stored, str)
+                    and stored
+                    and account['email'].lower() == email
+                    and secrets.compare_digest(stored.encode(), given)
+                ):
                     return account['sub']
             return None
 

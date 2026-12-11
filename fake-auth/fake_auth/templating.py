@@ -8,8 +8,9 @@ from jinja2 import Environment, FileSystemLoader, StrictUndefined
 from markupsafe import Markup
 
 TEMPLATES_DIR = Path(__file__).resolve().parents[1] / 'templates'
-# The sign-in page of each `create_app(page=...)`; e2e is today's page.
-PAGES = {'e2e': 'e2e_signin.html'}
+# The sign-in page of each `create_app(page=...)` and `--page`: e2e is
+# today's page, byte for byte; dev is the dev roster's cards (local stack).
+PAGES = {'e2e': 'e2e_signin.html', 'dev': 'dev/signin.html'}
 
 
 def esc(value: object) -> Markup:
@@ -25,5 +26,8 @@ environment = Environment(
     undefined=StrictUndefined,
 )
 environment.filters['esc'] = esc
+# `tojson` (the dev page's data attributes) keeps the keys in their order:
+# the claims dialog shows the id_token's claims as the fake writes them.
+environment.policies['json.dumps_kwargs'] = {'sort_keys': False}
 
 templates = Jinja2Templates(env=environment)
