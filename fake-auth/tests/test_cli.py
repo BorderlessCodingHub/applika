@@ -23,6 +23,7 @@ def test_the_issuer_is_required(capsys) -> None:
 def test_the_defaults() -> None:
     args = cli.parse_args(['--issuer', ISSUER])
 
+    assert args.page == 'e2e'
     assert args.config == PROJECT_DIR / 'data' / 'accounts.json'
     assert args.config.is_file()
     assert args.host == '0.0.0.0'
@@ -55,6 +56,48 @@ def test_every_flag(tmp_path: Path) -> None:
     assert args.access_ttl == 2
 
 
+def test_the_dev_page_reads_the_dev_roster_by_default(tmp_path) -> None:
+    args = cli.parse_args(['--issuer', ISSUER, '--page', 'dev'])
+
+    assert args.page == 'dev'
+    assert args.config == PROJECT_DIR / 'data' / 'dev-accounts.json'
+    assert args.config.is_file()
+
+    config = tmp_path / 'mine.json'
+    chosen = cli.parse_args([
+        '--issuer',
+        ISSUER,
+        '--page',
+        'dev',
+        '--config',
+        str(config),
+    ])
+    assert chosen.config == config
+
+
+def test_an_unknown_page_flag_is_refused(capsys) -> None:
+    with pytest.raises(SystemExit):
+        cli.parse_args(['--issuer', ISSUER, '--page', 'nope'])
+    assert "invalid choice: 'nope'" in capsys.readouterr().err
+
+
+def test_main_serves_the_dev_page(monkeypatch, capsys) -> None:
+    served: dict[str, Any] = {}
+    monkeypatch.setattr(
+        cli.uvicorn, 'run', lambda app, **_: served.update(app=app)
+    )
+
+    cli.main(['--issuer', ISSUER, '--page', 'dev'])
+
+    app = served['app']
+    fake = app.state.provider
+    assert app.state.page == 'dev'
+    assert fake.avatars is True
+    assert [a['sub'] for a in fake.public_accounts()][0] == 'dev-ana-ribeiro'
+    assert len(fake.public_accounts()) == 8
+    assert 'dev page' in capsys.readouterr().err
+
+
 def test_main_serves_the_fake_with_no_access_log(monkeypatch, capsys) -> None:
     served: dict[str, Any] = {}
 
@@ -85,6 +128,7 @@ def test_main_serves_the_fake_with_no_access_log(monkeypatch, capsys) -> None:
         a['sub'] for a in CONFIG['accounts']
     ]
     assert served['app'].state.page == 'e2e'
+    assert fake.avatars is False
     err = capsys.readouterr().err
     assert 'fake Borderless on port 9002' in err
     assert 'issuer http://borderless-fake:8081/api/auth' in err

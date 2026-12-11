@@ -4,12 +4,17 @@ whose issuer is ``https://api.borderlesscoding.com/api/auth``).
 Every answer is the one the standard-library fake gave: same status,
 ``Location``, ``Set-Cookie``, ``Cache-Control`` and JSON. Each route holds
 the provider's lock for the whole request, as that fake did.
+
+The dev page (``--page dev``) differs only in its pages: it shows the cards
+every time a page is asked for (never straight back on a session), and its
+400 page says what Applika sent and how to fix it (``fake_auth/dev_page.py``).
 """
 
 from collections.abc import Mapping
 
 from fastapi import APIRouter, Request, Response
 
+from fake_auth import dev_page
 from fake_auth.deps import Page, Provider
 from fake_auth.messages import (
     NO_STORE,
@@ -37,9 +42,10 @@ def jwks(provider: Provider) -> Response:
 
 @router.get('/oauth2/authorize')
 def authorize(request: Request, provider: Provider, page: Page) -> Response:
-    """The sign-in page; straight back with a code when the browser's
-    session already names someone and the client did not ask
-    ``prompt=login``; ``prompt=none`` never shows a page."""
+    """The sign-in page. ``prompt=none`` never shows a page: back with a
+    code on the browser's session, else ``login_required``. The e2e page
+    also goes straight back with a code when the session names someone and
+    the client did not ask ``prompt=login``; the dev page never does."""
     params = single(request.url.query)
     with provider.lock:
         provider.log_authorize(params)
@@ -48,12 +54,14 @@ def authorize(request: Request, provider: Provider, page: Page) -> Response:
             return refused
         signed_in = provider.session_sub(request.cookies.get(SESSION_COOKIE))
         prompt = params.get('prompt', '')
-        if signed_in is not None and prompt != 'login':
+        if prompt == 'none' and signed_in is None:
+            return redirect(provider.back(params, {'error': 'login_required'}))
+        if signed_in is not None and (
+            prompt == 'none' or (prompt != 'login' and page != 'dev')
+        ):
             return redirect(
                 provider.back(params, provider.issue_code(params, signed_in))
             )
-        if prompt == 'none':
-            return redirect(provider.back(params, {'error': 'login_required'}))
         return _page(request, provider, page, params=params)
 
 
@@ -130,6 +138,8 @@ def _refused(
     request, or None."""
     problem = provider.client_problem(params)
     if problem is not None:
+        if page == 'dev':
+            return dev_page.cannot_start(request, provider, params, problem)
         return _page(request, provider, page, error=problem, status=400)
     error = provider.authorize_error(params)
     if error is not None:
@@ -147,6 +157,16 @@ def _page(
     status: int = 200,
 ) -> Response:
     """The sign-in page; without ``params``, its one-line error only."""
+    if page == 'dev':
+        # Its only failed sign-in is a card of a person the fake no longer
+        # holds (the page has no email and password form).
+        return dev_page.signin(
+            request,
+            provider,
+            params or {},
+            error=dev_page.UNKNOWN_PERSON if error else None,
+            status=status,
+        )
     return templates.TemplateResponse(
         request,
         PAGES[page],

@@ -1,0 +1,5 @@
+{#- What a control did, in the design's words: static/dev.js puts one
+    toast at a time in this live region. -#}
+{%- import 'dev/_macros.html' as m -%}
+<div class="toast toast-top toast-end" id="toasts" role="status" aria-live="polite"></div>
+<template id="toast-template"><div class="toast-box"><span class="toast-text"></span><button type="button" class="btn btn-ghost btn-square" aria-label="Dismiss" data-action="dismiss">{{ m.icon('close') }}</button></div></template>

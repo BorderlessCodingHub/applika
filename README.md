@@ -28,10 +28,13 @@ make up-build           # api, web, worker, scheduler, Postgres, Redis and a fak
 
 Sign-in goes through [Borderless](https://borderlesscoding.com). Locally, the
 stack's fake Borderless (`borderless-fake`, on <http://127.0.0.1:8081>) stands
-in for it: the API points at it by default, so sign in with one of the
-accounts in `fake-auth/data/accounts.json` (the fake is its own project,
-`fake-auth/`). To use a real OAuth server instead, set the `BORDERLESS_*`
-values in `.env` (see `.env.example`); they override the fake.
+in for it: the API points at it by default, so "Sign in with Borderless"
+opens the fake's dev page, one card per made-up person of the dev roster in
+`fake-auth/data/dev-accounts.json`. One click signs that person in; the page
+asks every time, so switching person is one click too, and each card's menu
+changes the person's membership, email check or refusal for the run (the fake
+is its own project, `fake-auth/`). To use a real OAuth server instead, set the
+`BORDERLESS_*` values in `.env` (see `.env.example`); they override the fake.
 
 ```bash
 make stop               # stop the stack, keep the data
@@ -48,6 +51,9 @@ after a rebuild. For a fast loop, run the frontend on your machine instead:
 docker compose up -d --wait api worker scheduler borderless-fake
 cd frontend && pnpm install && pnpm dev     # http://127.0.0.1:8080
 ```
+
+"Sign in with Borderless" still opens the fake's dev page with the cards of
+`fake-auth/data/dev-accounts.json`.
 
 Set `NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:8000/api` in `frontend/.env.local`.
 

@@ -1,0 +1,23 @@
+{#- A person's id_token claims as the fake would sign them now, changes
+    included (boards DeskClaims, PhoneClaims): a dialog, a bottom sheet on
+    phones. Never a token value. "Sign in as" submits that person's card. -#}
+{%- import 'dev/_macros.html' as m -%}
+<dialog id="claims" class="modal modal-bottom md:modal-middle sheet" aria-labelledby="claims-title">
+  <div class="modal-box">
+    <div class="dialog-head">
+      <img class="face" data-fill="avatar" width="40" height="40" alt="">
+      <div class="dialog-names">
+        <h2 id="claims-title"><span data-fill="first"></span>’s id_token claims</h2>
+        <div class="muted small">What the fake signs now, changes included.</div>
+      </div>
+      <form method="dialog"><button class="btn btn-ghost btn-square" aria-label="Close">{{ m.icon('close') }}</button></form>
+    </div>
+    <pre class="claims mono" data-fill="claims"></pre>
+    <p class="muted small">Plus iss, aud, iat, exp and nonce. No token value is shown.</p>
+    <div class="dialog-actions">
+      <form method="dialog"><button class="btn btn-ghost">Close</button></form>
+      <button type="submit" class="btn btn-primary" data-fill="signin">{{ m.icon('sign-in') }}<span>Sign in as <span data-fill="first"></span></span></button>
+    </div>
+  </div>
+  <form method="dialog" class="modal-backdrop"><button>Close</button></form>
+</dialog>
