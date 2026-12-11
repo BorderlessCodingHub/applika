@@ -215,6 +215,30 @@ def test_issuing_a_chosen_refresh_token(client) -> None:
     assert refresh(client, 'bl-chosen-token').status_code == 200
 
 
+@pytest.mark.parametrize('known', ['issued', 'seeded'])
+def test_choosing_a_known_refresh_token_is_409(client, known) -> None:
+    token = (
+        client.post(f'/__fake/grants/{USER}').json()['refresh_token']
+        if known == 'issued'
+        else SEEDED_TOKEN
+    )
+    lookup = '/__fake/refresh-tokens/lookup'
+    before = client.post(lookup, json={'refresh_token': token}).json()
+
+    response = client.post(
+        '/__fake/grants/e2e-borderless-admin', json={'refresh_token': token}
+    )
+
+    assert response.status_code == 409
+    assert response.json() == {'error': 'token_exists'}
+    assert_no_secret(response.text, token)
+    # The token stays where it was: same grant, still usable by its owner.
+    assert client.post(lookup, json={'refresh_token': token}).json() == before
+    refreshed = refresh(client, token)
+    assert refreshed.status_code == 200
+    assert claims_of(client, refreshed.json()['id_token'])['sub'] == USER
+
+
 def test_an_issued_grant_ends_with_the_account_grants(client) -> None:
     token = client.post(f'/__fake/grants/{USER}').json()['refresh_token']
     client.post(f'/__fake/grants/{USER}/revoke')
@@ -295,12 +319,32 @@ def test_the_clock_moves_and_answers_now(fake, client) -> None:
     assert client.post('/__fake/clock').status_code == 200
 
 
-@pytest.mark.parametrize('seconds', ['soon', None, [1]])
+@pytest.mark.parametrize(
+    'seconds', ['soon', None, [1], 'nan', 'NaN', 'inf', '-Infinity']
+)
 def test_a_bad_clock_move_is_400(fake, client, seconds) -> None:
     response = client.post('/__fake/clock', json={'advance_seconds': seconds})
     assert response.status_code == 400
     assert response.json() == {'error': 'invalid_request'}
     assert fake.offset == 0
+
+
+@pytest.mark.parametrize('literal', ['NaN', 'Infinity', '-Infinity', '1e999'])
+def test_a_non_finite_clock_move_is_400(fake, client, literal) -> None:
+    # Python's JSON reader takes these literals (and 1e999 overflows to
+    # infinity); the clock must not, or `now` is no longer valid JSON.
+    response = client.post(
+        '/__fake/clock', content=f'{{"advance_seconds": {literal}}}'
+    )
+    assert response.status_code == 400
+    assert response.json() == {'error': 'invalid_request'}
+    assert fake.offset == 0
+    now = client.post('/__fake/clock', json={'advance_seconds': 0})
+    assert json.loads(now.text, parse_constant=_no_constant)['now'] > 0
+
+
+def _no_constant(name: str) -> float:
+    raise AssertionError(f'{name} in a JSON answer')
 
 
 def test_the_log_and_every_answer_stay_free_of_secrets(client) -> None:
