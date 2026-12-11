@@ -1,0 +1,62 @@
+{#- 400: the sign-in can't start (board DeskError). The client or its
+    return address is unknown, so nothing goes back to Applika: what it
+    sent, as plain text, what the fake holds for its client, and how to
+    fix it. The e2e page keeps its one-line error. -#}
+{%- extends 'dev/base.html' -%}
+{%- import 'dev/_macros.html' as m -%}
+
+{%- block title %}Fake Borderless — the sign-in can’t start{% endblock %}
+{%- block width %} narrow{% endblock %}
+
+{%- block main %}
+    <div class="intro">
+      <h1>This sign-in can’t start</h1>
+      <p class="muted">The fake answers 400 and sends nothing back to Applika.</p>
+    </div>
+    <div class="alert alert-error" role="alert">{{ m.icon('error', 20) }}
+      {%- if field == 'client_id' %}
+      <span><b>{{ problem }}</b>: Applika is not the fake’s client.</span>
+      {%- else %}
+      <span><b>{{ problem }}</b> for the client <span class="mono">{{ client_id }}</span>.</span>
+      {%- endif %}
+    </div>
+    <section class="card facts-card">
+      <div>
+        <h2>Applika sent</h2>
+        {%- if sent %}
+        <code class="mono sent">{{ sent }}</code>
+        {%- else %}
+        <p class="muted">No {{ field }}.</p>
+        {%- endif %}
+      </div>
+      {%- if field == 'client_id' %}
+      <div>
+        <h2>The fake expects</h2>
+        <code class="mono sent">{{ client_id }}</code>
+      </div>
+      <div>
+        <h2>To fix it</h2>
+        <ol>
+          <li>Set <span class="mono">BORDERLESS_CLIENT_ID</span> in <span class="mono">.env</span> to the one the fake expects, or</li>
+          <li>set the client’s <span class="mono">client_id</span> in <span class="mono">dev-accounts.json</span> to yours, then run <span class="mono">docker compose restart borderless-fake</span>.</li>
+        </ol>
+      </div>
+      {%- else %}
+      <div>
+        <h2>Registered for this client</h2>
+        <ul class="mono registered">
+          {%- for uri in registered %}
+          <li>{{ uri }}</li>
+          {%- endfor %}
+        </ul>
+      </div>
+      <div>
+        <h2>To fix it</h2>
+        <ol>
+          <li>Set <span class="mono">BORDERLESS_REDIRECT_URI</span> in <span class="mono">.env</span> to a registered one, or</li>
+          <li>add yours to the client’s <span class="mono">redirect_uris</span> in <span class="mono">dev-accounts.json</span>, then run <span class="mono">docker compose restart borderless-fake</span>.</li>
+        </ol>
+      </div>
+      {%- endif %}
+    </section>
+{%- endblock %}

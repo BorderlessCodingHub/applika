@@ -17,7 +17,7 @@ services:
       - GITHUB_REDIRECT_URI=${GITHUB_REDIRECT_URI:-http://127.0.0.1:8000/api/auth/github/callback}
       # Sign in with Borderless through OpenID Connect (ADR-0026): ?error=AUTH-1018
       # until the issuer, client id, secret and key are set. Locally, the fake:
-      #   cd ../fake-auth && uv run python -m fake_auth --host 127.0.0.1 --issuer http://127.0.0.1:8081/api/auth
+      #   cd ../fake-auth && uv run python -m fake_auth --page dev --host 127.0.0.1 --issuer http://127.0.0.1:8081/api/auth
       - BORDERLESS_ISSUER=${BORDERLESS_ISSUER:-}
       - BORDERLESS_CLIENT_ID=${BORDERLESS_CLIENT_ID:-}
       - BORDERLESS_CLIENT_SECRET=${BORDERLESS_CLIENT_SECRET:-}

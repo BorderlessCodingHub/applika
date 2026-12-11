@@ -1,0 +1,37 @@
+{#- The dev pages' frame (``--page dev``, local stack only): daisyUI 5.6.14's
+    own stylesheet, the page's layout and its script, all from the fake
+    itself (/__fake/static/); nothing from anywhere else. Light or dark
+    follows the system (app.css). -#}
+{%- import 'dev/_macros.html' as m -%}
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="referrer" content="no-referrer">
+<title>{% block title %}Fake Borderless — dev sign-in{% endblock %}</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/__fake/static/daisyui.css">
+<link rel="stylesheet" href="/__fake/static/app.css">
+<script src="/__fake/static/dev.js" defer></script>
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-in">
+    <span class="logo">{{ m.icon('key', 20) }}</span>
+    <span class="brand">
+      <span class="brand-name">Fake Borderless</span>
+      <span class="brand-where muted mono">dev sign-in · <span{% if port %} class="hide-phone"{% endif %}>{{ host }}</span>{{ port }}</span>
+    </span>
+    {%- block actions %}{% endblock %}
+  </div>
+</header>
+<main class="page">
+  <div class="page-in{% block width %}{% endblock %}">
+    {%- block main %}{% endblock %}
+  </div>
+</main>
+{%- block overlays %}{% endblock %}
+</body>
+</html>

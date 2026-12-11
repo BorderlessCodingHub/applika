@@ -199,6 +199,39 @@ def test_email_and_password_sign_in(client) -> None:
     assert 'code' in answer(right)
 
 
+@pytest.mark.parametrize('password', [None, '', 'anything'])
+def test_an_account_without_a_password_never_signs_in_by_email(
+    password,
+) -> None:
+    config = {
+        **CONFIG,
+        'accounts': [
+            {'sub': 'no-password', 'email': 'np@example.test'},
+            {'sub': 'empty', 'email': 'empty@example.test', 'password': ''},
+        ],
+    }
+    client = TestClient(
+        create_app(FakeBorderless(config, ISSUER)),
+        base_url=BASE,
+        follow_redirects=False,
+    )
+    form = {**authorize_params()}
+    if password is not None:
+        form['password'] = password
+    for email in ('np@example.test', 'empty@example.test'):
+        response = client.post(
+            f'{ISSUER}/oauth2/authorize', data={**form, 'email': email}
+        )
+        assert response.status_code == 401
+        assert 'set-cookie' not in response.headers
+    # The one-click button still signs them in.
+    response = client.post(
+        f'{ISSUER}/oauth2/authorize',
+        data={**authorize_params(), 'account': 'no-password'},
+    )
+    assert 'code' in answer(response)
+
+
 def test_an_unknown_account_button_is_refused(client) -> None:
     response = client.post(
         f'{ISSUER}/oauth2/authorize',
