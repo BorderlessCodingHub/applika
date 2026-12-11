@@ -1,8 +1,8 @@
 name: Fake Auth CI
 
 # The fake Borderless (fake-auth/, ADR-0030): the same four checks as
-# `make fake-auth-gate`. Test-only: no CD, no image pushed anywhere. Backend CI
-# and Frontend CI also run on fake-auth/**, since their tests build its image.
+# `make fake-auth-gate`. Test-only: no CD, no image pushed anywhere. Frontend CI
+# also runs on fake-auth/**, since its E2E stack builds the fake's image.
 on:
   workflow_dispatch:
   push:
