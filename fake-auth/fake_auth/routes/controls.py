@@ -33,8 +33,11 @@ STATIC_TYPES = {
     '.css': 'text/css; charset=utf-8',
     '.js': 'text/javascript; charset=utf-8',
 }
-# The ids a face is drawn for; anything else is a 404.
-AVATAR_SUB = re.compile(r'[A-Za-z0-9._-]{1,128}')
+# The ids a face is drawn for: any ``sub`` the controls take (any non-empty
+# string) up to 256 characters, but never one with a ``/``, which no path
+# segment holds. The face carries nothing of the ``sub``. Anything else is a
+# 404.
+AVATAR_SUB = re.compile(r'[^/]{1,256}')
 
 NonEmpty = Annotated[str, Field(min_length=1)]
 
@@ -200,9 +203,9 @@ def lookup_refresh_token(provider: Provider, body: Body) -> Response:
 
 @dev_router.get('/avatars/{sub}.svg')
 def avatar(sub: str) -> Response:
-    """The face drawn from ``sub``, for any id of the right shape: a face
-    is drawn whether or not the roster holds the person, so the route
-    tells nobody who exists."""
+    """The face drawn from ``sub`` (``avatar_url`` encodes it), for any id
+    of the right shape: a face is drawn whether or not the roster holds the
+    person, so the route tells nobody who exists."""
     if not AVATAR_SUB.fullmatch(sub):
         return json_response(404, {'error': 'not_found'})
     return Response(

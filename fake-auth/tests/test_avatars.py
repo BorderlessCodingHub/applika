@@ -1,9 +1,11 @@
 """The dev page's faces: drawn from the SHA-256 of the ``sub`` over the
 design's palettes and five hair shapes, the same every time, a valid 64 x 64
-SVG with nothing of the ``sub`` in it, served for any id of the right shape
-(whether the roster holds it or not) and 404 for anything else."""
+SVG with nothing of the ``sub`` in it, served for any ``sub`` the controls
+take (any non-empty string) of at most 256 characters and without a ``/``
+(whether the roster holds it or not), and 404 for anything else."""
 
 import xml.etree.ElementTree as ET
+from urllib.parse import quote
 
 import pytest
 from fastapi.testclient import TestClient
@@ -20,11 +22,23 @@ from fake_auth.avatars import (
     face,
 )
 from fake_auth.provider import FakeBorderless, load_config
+from fake_auth.routes.controls import avatar
 from tests.flow import BASE, ISSUER, PROJECT_DIR
 
 SVG = '{http://www.w3.org/2000/svg}'
 DEV_CONFIG = load_config(PROJECT_DIR / 'data' / 'dev-accounts.json')
 SUBS = [f'person-{n}' for n in range(400)]
+# Subs the controls take that a narrower route once answered 404 for.
+ODD_SUBS = [
+    'a b',
+    'José Ñúñez',
+    '利用者-7',
+    '<img src=x onerror=alert(1)>',
+    'auth0|5f7c8ec7c33c6c004bbafe82',
+    'q?x=1#frag',
+    '"quoted" & \'single\'',
+    'x' * 256,
+]
 
 
 @pytest.fixture
@@ -71,32 +85,48 @@ def test_every_hair_shape_and_glasses_appear() -> None:
 
 
 @pytest.mark.parametrize(
-    'sub', ['dev-ana-ribeiro', 'someone.who.does.not.exist', 'Z' * 128]
+    'sub',
+    ['dev-ana-ribeiro', 'someone.who.does.not.exist', 'Z' * 128, *ODD_SUBS],
 )
 def test_nothing_of_the_sub_is_in_the_face(sub) -> None:
-    assert sub not in avatar_svg(sub)
+    svg = avatar_svg(sub)
+
+    assert sub not in svg
+    assert quote(sub, safe='') not in svg
 
 
 @pytest.mark.parametrize(
-    'sub', ['dev-ana-ribeiro', 'nobody-on-the-roster', 'a.b_c-1', 'x' * 128]
+    'sub',
+    ['dev-ana-ribeiro', 'nobody-on-the-roster', 'a.b_c-1', *ODD_SUBS],
 )
-def test_the_route_draws_any_id_of_the_right_shape(browser, sub) -> None:
-    response = browser.get(f'/__fake/avatars/{sub}.svg')
+def test_the_route_draws_any_id_the_controls_take(browser, sub) -> None:
+    response = browser.get(f'/__fake/avatars/{quote(sub, safe="")}.svg')
 
     assert response.status_code == 200
     assert response.headers['content-type'] == 'image/svg+xml'
     assert response.text == avatar_svg(sub)
 
 
+def test_a_sub_with_a_percent_sign_is_drawn_too() -> None:
+    # Starlette's TestClient decodes a path twice where uvicorn decodes it
+    # once, so the route gets the sub here as uvicorn hands it over.
+    response = avatar('100%41 real')
+
+    assert response.status_code == 200
+    assert response.body == avatar_svg('100%41 real').encode()
+
+
 @pytest.mark.parametrize(
     'path',
     [
-        '/__fake/avatars/a%20b.svg',
-        '/__fake/avatars/%3Cscript%3E.svg',
-        f'/__fake/avatars/{"x" * 129}.svg',
+        f'/__fake/avatars/{"x" * 257}.svg',
+        f'/__fake/avatars/{quote("é" * 257)}.svg',
         '/__fake/avatars/dev-ana-ribeiro.png',
         '/__fake/avatars/.svg',
         '/__fake/avatars/a/b.svg',
+        '/__fake/avatars/a%2Fb.svg',
+        '/__fake/avatars/%2F.svg',
+        '/__fake/avatars//.svg',
     ],
 )
 def test_a_bad_id_is_404(browser, path) -> None:
