@@ -1,0 +1,32 @@
+{#- The e2e sign-in page: byte for byte the page the fake served before it
+    became its own project (tests/golden/). The e2e specs read its heading,
+    the Email and Password labels and one button per account named by its
+    email. It renders on ONE line, as it always did: a dash on a tag strips
+    the line break around it, so no text line may end without one. Every
+    value goes through `esc` (html.escape), never Jinja's own escaping. -#}
+{%- macro hidden_inputs() -%}
+  {%- for name, value in hidden -%}
+    <input type="hidden" name="{{ name | esc }}" value="{{ value | esc }}">
+  {%- endfor -%}
+{%- endmacro -%}
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+{#- -#}<title>Sign in to Borderless (fake)</title></head><body>
+{#- -#}<h1>Sign in to Borderless (fake)</h1>
+{%- if error %}<p role="alert">{{ error | esc }}</p>{% endif %}
+{%- if params is not none %}
+  {#- -#}<form method="post" action="{{ action | esc }}">{{ hidden_inputs() }}
+  {#- -#}<label for="email">Email</label>
+  {#- -#}<input id="email" name="email" type="email">
+  {#- -#}<label for="password">Password</label>
+  {#- -#}<input id="password" name="password" type="password">
+  {#- -#}<button type="submit">Sign in</button></form>
+  {#- -#}<h2>Accounts</h2><ul>
+  {%- for account in accounts %}
+    {#- -#}<li><form method="post" action="{{ action | esc }}">
+    {#- -#}{{ hidden_inputs() }}
+    {#- -#}<button type="submit" name="account" value="{{ account.sub | esc }}">
+    {#- -#}{{ account.email | esc }}</button></form></li>
+  {%- endfor %}
+  {#- -#}</ul>
+{%- endif %}
+{#- -#}</body></html>

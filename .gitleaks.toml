@@ -51,9 +51,9 @@ keywords = ["applika_mcp_"]
   regexTarget = "match"
   regexes = ['''^applika_mcp_fake_''']
 
-# Synthetic clients: the fake Borderless's (backend/tests/fixtures/borderless,
-# docker-compose.yml, docker-compose.e2e.yml) and the E2E stack's dummy GitHub
-# and Discord apps. Never a real client.
+# Synthetic clients: the fake Borderless's (fake-auth/data, docker-compose.yml,
+# docker-compose.e2e.yml) and the E2E stack's dummy GitHub and Discord apps.
+# Never a real client.
 [[allowlists]]
 description = "synthetic OAuth clients for tests and the E2E stack"
 regexTarget = "secret"
