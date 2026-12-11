@@ -22,8 +22,8 @@
             <span class="badge badge-outline" data-badge="changed"{% if not p.changed %} hidden{% endif %}>Changed</span>
           </div>
           <dl class="facts">
-            <div><dt class="sr-only">Email</dt>{{ m.icon('mail', 14) }}<dd class="clip" title="{{ p.email }}">{{ p.email }}</dd><span class="verified" title="Email verified" data-badge="verified"{% if not p.state.email_verified %} hidden{% endif %}>{{ m.icon('check', 14) }}<span class="sr-only">verified</span></span></div>
-            <div><dt class="sr-only">sub</dt>{{ m.icon('hash', 14) }}<dd class="mono clip" title="{{ p.sub }}">{{ p.sub }}</dd></div>
+            <div><dt class="sr-only">Email</dt><dd>{{ m.icon('mail', 14) }}<span class="clip" title="{{ p.email }}">{{ p.email }}</span><span class="verified" title="Email verified" data-badge="verified"{% if not p.state.email_verified %} hidden{% endif %}>{{ m.icon('check', 14) }}<span class="sr-only">verified</span></span></dd></div>
+            <div><dt class="sr-only">sub</dt><dd>{{ m.icon('hash', 14) }}<span class="mono clip" title="{{ p.sub }}">{{ p.sub }}</span></dd></div>
           </dl>
           <p class="note muted clamp2" title="{{ p.note }}">{{ p.note }}</p>
         </div>

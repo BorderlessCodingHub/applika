@@ -1,7 +1,9 @@
 {#- 400: the sign-in can't start (board DeskError). The client or its
     return address is unknown, so nothing goes back to Applika: what it
     sent, as plain text, what the fake holds for its client, and how to
-    fix it. The e2e page keeps its one-line error. -#}
+    fix it. A real client id is a credential: the fix never puts one in
+    dev-accounts.json, which git tracks. The e2e page keeps its one-line
+    error. -#}
 {%- extends 'dev/base.html' -%}
 {%- import 'dev/_macros.html' as m -%}
 
@@ -37,8 +39,8 @@
       <div>
         <h2>To fix it</h2>
         <ol>
-          <li>Set <span class="mono">BORDERLESS_CLIENT_ID</span> in <span class="mono">.env</span> to the one the fake expects, or</li>
-          <li>set the client’s <span class="mono">client_id</span> in <span class="mono">dev-accounts.json</span> to yours, then run <span class="mono">docker compose restart borderless-fake</span>.</li>
+          <li>Set <span class="mono">BORDERLESS_CLIENT_ID</span> in <span class="mono">.env</span> to <span class="mono">{{ client_id }}</span>, the fake’s made-up client, or</li>
+          <li>point Applika at a real Borderless instead of the fake: its client id goes in <span class="mono">.env</span> only, never in a file git tracks.</li>
         </ol>
       </div>
       {%- else %}

@@ -399,19 +399,26 @@ b {
   font-size: 13px;
 }
 
+/* A row is a <dt> for screen readers and a <dd> that holds the icon, the
+   value (cut, whole on hover) and the verified check: a <dl>'s row holds
+   only terms and details. */
 .facts > div {
   height: 20px;
+}
+
+.facts dd {
+  margin: 0;
+  height: 100%;
   display: flex;
   align-items: center;
   gap: 8px;
 }
 
-.facts > div > .icon {
+.facts dd > .icon {
   opacity: 0.6;
 }
 
-.facts dd {
-  margin: 0;
+.facts dd > .clip {
   flex: 0 1 auto;
 }
 
