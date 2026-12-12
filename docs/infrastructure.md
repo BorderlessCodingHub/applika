@@ -526,15 +526,21 @@ flowchart LR
   `borderless_revoked` and the web asks for a new sign-in (AUTH-1049).
 - The user's last session ending (logout, device revocation, account deletion) revokes the refresh
   token at Borderless, best effort, after answering. The Borderless browser session is never touched.
-- Tests, the E2E stack and local runs use the fake Borderless
-  (`backend/tests/fixtures/borderless/fake_oidc.py`, synthetic accounts in `accounts.json`): the E2E
-  service `borderless-fake` runs it from its own test-only image (`applika-e2e-borderless-fake`, built
-  from `backend/tests/fixtures/borderless/Dockerfile`), never the API image (issuer
+- The E2E stack and local runs use the fake Borderless, its own FastAPI project in `fake-auth/`
+  ([ADR-0030](adr/0030-fake-auth-project-tests-over-http.md); `python -m fake_auth`, synthetic accounts
+  in `fake-auth/data/accounts.json`): the E2E service `borderless-fake` runs it from its own test-only
+  image (`applika-e2e-borderless-fake`, built from `fake-auth/Dockerfile`), never the API image (issuer
   `http://borderless-fake:8081/api/auth`, the browser reaches it at `http://127.0.0.1:8181`, access
   tokens of 2 seconds), locally the service `borderless-fake` of the root `docker-compose.yml`, from the
   same Dockerfile as `applika-borderless-fake` (issuer `http://borderless-fake:8081/api/auth`, the browser
   reaches it at `http://127.0.0.1:8081`; the API's Borderless settings default to it, and `.env` overrides
-  them to use a real provider).
+  them to use a real provider). Locally it runs with `--page dev`: its sign-in page is the dev page, one
+  card per made-up person of `fake-auth/data/dev-accounts.json`; the E2E stack and the backend tests keep
+  today's page. Both publish its port on `127.0.0.1` only: its `/__fake` controls are
+  unauthenticated. The backend integration tests reach the same fake over HTTP, in a test container
+  testcontainers builds from `fake-auth/Dockerfile` and starts once per run (`applika-fake-auth:test`,
+  issuer `http://borderless.test/api/auth`, reset before each test that uses it); the backend unit tests
+  never start or call it, they answer Borderless with canned replies. Backend CI builds that image too.
   The real Borderless lists only the production redirect URI, so nothing but production reaches it.
 
 ```mermaid

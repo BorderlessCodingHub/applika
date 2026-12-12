@@ -3,11 +3,13 @@ name: Frontend CI
 # The `paths` filter is a property of the EVENT, not of a job, so one workflow
 # gets exactly one path list. It is therefore the UNION of what the frontend
 # jobs need (`frontend/**`, which holds the runner `frontend/scripts/e2e.sh`)
-# and what the `e2e` job needs on top (`backend/**`, `docker-compose.e2e.yml`)
-# — the E2E suite drives the real API, so a backend-only change must still run
-# it. The consequence is that the five frontend-only jobs also run on a
-# backend-only change; they are fast and can only pass, so the trade is a
-# little CI time for never missing an E2E run.
+# and what the `e2e` job needs on top (`backend/**`, `fake-auth/**`,
+# `docker-compose.e2e.yml`) — the E2E suite drives the real API and signs in
+# through the fake Borderless, whose image the stack builds from fake-auth/,
+# so a backend-only or fake-auth-only change must still run it. The
+# consequence is that the five frontend-only jobs also run on such a change;
+# they are fast and can only pass, so the trade is a little CI time for never
+# missing an E2E run.
 on:
   workflow_dispatch:
   push:
@@ -19,6 +21,7 @@ on:
     paths:
       - "frontend/**"
       - "backend/**"
+      - "fake-auth/**"
       - "docker-compose.e2e.yml"
   pull_request:
     branches:
@@ -27,6 +30,7 @@ on:
     paths:
       - "frontend/**"
       - "backend/**"
+      - "fake-auth/**"
       - "docker-compose.e2e.yml"
 
 permissions:

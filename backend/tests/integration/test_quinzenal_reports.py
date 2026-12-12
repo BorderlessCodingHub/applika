@@ -30,6 +30,7 @@ from app.presentation.dependencies import get_discord_service
 from tests import msg
 from tests.base_db_setup import base_data
 from tests.conftest import bind_borderless
+from tests.fake_auth import FakeAuth
 from tests.integration import timeline_seed as ts
 
 USER_ID = base_data()['user'].id
@@ -538,20 +539,20 @@ async def test_a_badge_on_a_refused_grant_is_403_membership_locked(
 async def test_the_gate_refreshes_a_missing_access_token(
     async_client: AsyncClient,
     db_session: AsyncSession,
-    fake_borderless,
+    fake_auth: FakeAuth,
     access_store,
 ):
     """No access token: the gate refreshes once at Borderless (the claim
     applies), stores the new one, and the next request calls nobody."""
     access_store.tokens.clear()
-    await bind_borderless(db_session, USER_ID, fake=fake_borderless)
-    fake_borderless.set_account(f'bl-{USER_ID}', membership='BASE')
+    await bind_borderless(db_session, USER_ID, fake=fake_auth)
+    await fake_auth.set_account(f'bl-{USER_ID}', membership='BASE')
 
     first = await async_client.get('/reports')
     second = await async_client.get('/reports')
 
     assert (first.status_code, second.status_code) == (200, 200)
-    grants = fake_borderless.log['grants'][f'bl-{USER_ID}']
+    grants = (await fake_auth.log())['grants'][f'bl-{USER_ID}']
     assert [g['grant_type'] for g in grants] == ['refresh_token']
     live = await db_session.scalars(
         select(UserBadgeModel.badge).where(
@@ -566,12 +567,12 @@ async def test_the_gate_refreshes_a_missing_access_token(
 async def test_a_grant_borderless_refuses_at_the_gate_locks_it(
     async_client: AsyncClient,
     db_session: AsyncSession,
-    fake_borderless,
+    fake_auth: FakeAuth,
     access_store,
 ):
     access_store.tokens.clear()
-    await bind_borderless(db_session, USER_ID, fake=fake_borderless)
-    fake_borderless.revoke_grants(f'bl-{USER_ID}')
+    await bind_borderless(db_session, USER_ID, fake=fake_auth)
+    await fake_auth.revoke_grants(f'bl-{USER_ID}')
 
     response = await async_client.get('/reports')
 
@@ -591,18 +592,17 @@ async def test_a_grant_borderless_refuses_at_the_gate_locks_it(
 async def test_borderless_down_at_the_gate_keeps_the_badge(
     async_client: AsyncClient,
     db_session: AsyncSession,
-    fake_borderless,
+    fake_auth: FakeAuth,
     access_store,
-    oidc_client,
     monkeypatch,
 ):
     access_store.tokens.clear()
-    await bind_borderless(db_session, USER_ID, fake=fake_borderless)
+    await bind_borderless(db_session, USER_ID, fake=fake_auth)
 
     async def down(token, timeout=None):
         raise BorderlessUnavailable('5xx')
 
-    monkeypatch.setattr(oidc_client, 'refresh', down)
+    monkeypatch.setattr(fake_auth.oidc_client(), 'refresh', down)
 
     response = await async_client.get('/reports')
     assert response.status_code == 200

@@ -55,8 +55,8 @@ export const SEEDED_USERS = {
 
 /**
  * The fake Borderless's synthetic accounts, mirrored from
- * `backend/tests/fixtures/borderless/accounts.json` (the fake runs as the
- * `borderless-fake` service; nobody calls the real Borderless). Its sign-in
+ * `fake-auth/data/accounts.json` (the fake runs as the `borderless-fake`
+ * service; nobody calls the real Borderless). Its sign-in
  * page has an Email + Password form and a one-click button per account,
  * named by the account's email. `sub` names the account in the fake's
  * `/__fake/*` controls and log.

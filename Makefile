@@ -3,7 +3,8 @@
 #
 #   make help             list the targets
 #   make leaks            gitleaks: no secret in any commit or pending change
-#   make full-gate        leaks, then api-gate, front-gate and e2e-gate in a row
+#   make full-gate        leaks, then api-gate, fake-auth-gate, front-gate and
+#                         e2e-gate in a row
 #   make up-build         build and start the local stack (docker-compose.yml)
 
 SHELL := /bin/bash
@@ -22,7 +23,7 @@ GIT_COMMON_DIR := $(shell git rev-parse --path-format=absolute --git-common-dir 
 GITLEAKS ?= $(if $(shell command -v gitleaks 2>/dev/null),gitleaks,docker run --rm --user "$$(id -u):$$(id -g)" -v "$(CURDIR):$(CURDIR)" $(if $(GIT_COMMON_DIR),-v "$(GIT_COMMON_DIR):$(GIT_COMMON_DIR):ro") -w "$(CURDIR)" ghcr.io/gitleaks/gitleaks:v$(GITLEAKS_VERSION))
 GITLEAKS_FLAGS := --no-banner --redact --verbose --config .gitleaks.toml --gitleaks-ignore-path .gitleaksignore
 
-.PHONY: help leaks front-gate api-gate e2e-gate full-gate \
+.PHONY: help leaks front-gate api-gate fake-auth-gate e2e-gate full-gate \
         up build up-build stop
 
 help: ## List the targets
@@ -63,12 +64,19 @@ api-gate: ## Backend: ruff format check, ruff check, ty, pytest (unit + integrat
 	cd backend && uv run ty check
 	cd backend && uv run pytest . --cov=app --cov-fail-under=90
 
+fake-auth-gate: ## Fake Borderless (fake-auth/): ruff format check, ruff check, ty, pytest (coverage >= 90%)
+	cd fake-auth && uv run ruff format --check .
+	cd fake-auth && uv run ruff check .
+	cd fake-auth && uv run ty check
+	cd fake-auth && uv run pytest --cov=fake_auth --cov-fail-under=90
+
 e2e-gate: ## E2E: Playwright on the real stack (docker-compose.e2e.yml, torn down after)
 	frontend/scripts/e2e.sh
 
-full-gate: ## Every gate in one command: leaks first, then api, front and e2e
+full-gate: ## Every gate in one command: leaks first, then api, fake-auth, front and e2e
 	$(MAKE) leaks
 	$(MAKE) api-gate
+	$(MAKE) fake-auth-gate
 	$(MAKE) front-gate
 	$(MAKE) e2e-gate
 

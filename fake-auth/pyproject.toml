@@ -1,0 +1,55 @@
+[project]
+name = "applika-fake-auth"
+version = "0.1.0"
+description = "The fake Borderless OpenID Connect provider, for tests and local runs only (ADR-0026, ADR-0030)"
+requires-python = ">=3.14"
+dependencies = [
+    "fastapi>=0.135.1",
+    # Plain uvicorn, not `uvicorn[standard]`: the fake serves a handful of
+    # requests per test, so uvloop, httptools and watchfiles are dead weight.
+    "uvicorn>=0.41.0",
+    "jinja2>=3.1.6",
+    # Pinned equal to backend/uv.lock: the backend verifies what this signs.
+    # Bump both projects together.
+    "pyjwt==2.12.1",
+    "cryptography==46.0.7",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.0.2",
+    "pytest-cov>=7.0.0",
+    # The TestClient's HTTP client: Starlette 1.x deprecates `httpx` there.
+    "httpx2>=2.18.1",
+    "ruff>=0.15.6",
+    "ty>=0.0.23",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# `fake_auth` is not installed: the tests import it from the project root,
+# the way `python -m fake_auth` runs it.
+pythonpath = ["."]
+filterwarnings = ["error"]
+
+# Ruff: the backend's configuration (backend/pyproject.toml).
+[tool.ruff]
+line-length = 80
+
+[tool.ruff.lint.pycodestyle]
+# E501 reports lines that exceed the length of 120.
+max-line-length = 120
+
+[tool.ruff.lint]
+preview = true
+select = ['I', 'F', 'E', 'W', 'PT']
+
+[tool.ruff.format]
+preview = true
+quote-style = "single"
+
+# https://coverage.readthedocs.io/en/latest/excluding.html
+[tool.coverage.report]
+exclude_also = [
+    'if __name__ == .__main__.:',
+]

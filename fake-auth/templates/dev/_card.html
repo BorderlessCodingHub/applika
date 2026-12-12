@@ -1,0 +1,35 @@
+{#- One person (board Anatomy). Every card has the same slots in the same
+    order, each line a fixed height: name, username, email and sub cut with
+    an ellipsis and whole on hover, the note on two lines, the badges in a
+    box of two rows, and the three buttons in one footer row. A badge that
+    does not apply is hidden, never left out. data-state is the account now,
+    data-file what dev-accounts.json holds (null for an account it does not
+    hold), data-claims the id_token's claims the fake would sign now. -#}
+{%- import 'dev/_macros.html' as m -%}
+<article class="card person" data-sub="{{ p.sub }}" data-name="{{ p.name }}" data-first="{{ p.first }}" data-username="{{ p.username }}" data-avatar="{{ p.avatar }}" data-search="{{ p.search }}" data-form="signin-{{ index }}" data-state='{{ p.state | tojson }}' data-file='{{ p.file | tojson }}' data-claims='{{ p.claims | tojson }}'>
+        <div class="person-body">
+          <div class="person-head">
+            <img class="face" src="{{ p.avatar }}" width="56" height="56" alt="">
+            <div class="person-names">
+              <h2 class="clip" title="{{ p.name }}">{{ p.name }}</h2>
+              <div class="muted clip" title="@{{ p.username }}">@{{ p.username }}</div>
+            </div>
+          </div>
+          <div class="badges">
+            <span class="badge {{ p.membership_class }}" title="borderless_membership" data-badge="membership">{{ p.membership_label }}</span>
+            <span class="badge badge-warning" data-badge="unverified"{% if p.state.email_verified %} hidden{% endif %}>Email not verified</span>
+            <span class="badge badge-error" data-badge="deny"{% if not p.state.deny %} hidden{% endif %}>Refuses sign-in</span>
+            <span class="badge badge-outline" data-badge="changed"{% if not p.changed %} hidden{% endif %}>Changed</span>
+          </div>
+          <dl class="facts">
+            <div><dt class="sr-only">Email</dt><dd>{{ m.icon('mail', 14) }}<span class="clip" title="{{ p.email }}">{{ p.email }}</span><span class="verified" title="Email verified" data-badge="verified"{% if not p.state.email_verified %} hidden{% endif %}>{{ m.icon('check', 14) }}<span class="sr-only">verified</span></span></dd></div>
+            <div><dt class="sr-only">sub</dt><dd>{{ m.icon('hash', 14) }}<span class="mono clip" title="{{ p.sub }}">{{ p.sub }}</span></dd></div>
+          </dl>
+          <p class="note muted clamp2" title="{{ p.note }}">{{ p.note }}</p>
+        </div>
+        <div class="person-foot">
+          <form method="post" action="{{ action }}" id="signin-{{ index }}">{{ m.hidden_inputs(hidden) }}<input type="hidden" name="account" value="{{ p.sub }}"><button type="submit" class="btn btn-primary" aria-label="Sign in as {{ p.first }}">{{ m.icon('sign-in') }} Sign in</button></form>
+          <button type="button" class="btn btn-ghost btn-square" aria-label="Show {{ p.first }}’s id_token claims" title="id_token claims" aria-haspopup="dialog" data-action="claims">{{ m.icon('braces') }}</button>
+          <button type="button" class="btn btn-ghost btn-square" aria-label="Change {{ p.first }}" title="Change for this run" aria-haspopup="dialog" aria-expanded="false" data-action="menu">{{ m.icon('more', 20) }}</button>
+        </div>
+      </article>

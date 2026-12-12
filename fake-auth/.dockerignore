@@ -1,0 +1,11 @@
+# The image needs the fake, its pages, the dev page's static files and its
+# synthetic accounts, and the lock to install its dependencies; nothing else
+# (no tests, no venv).
+*
+!fake_auth/
+!templates/
+!static/
+!data/
+!pyproject.toml
+!uv.lock
+**/__pycache__
