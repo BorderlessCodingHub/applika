@@ -128,12 +128,36 @@ def test_the_dev_roster_is_eight_made_up_people() -> None:
     for person in PEOPLE:
         assert set(person) <= allowed
         assert person['sub'].startswith('dev-')
-        assert person['email'].endswith('@dev.applika.test')
+        assert person['email'].endswith('@dev.applika.dev')
         assert person['note']
     assert not {p['sub'] for p in PEOPLE} & {
         a['sub'] for a in CONFIG['accounts']
     }
     assert DEV_CONFIG['client'] == CONFIG['client']
+
+
+# The names email-validator refuses as special-use or reserved (RFC 6761 and
+# its IANA registry): applika's sign-in validates the Borderless email with
+# it and answers AUTH-1008 for an address on one of them, so a roster account
+# on such a domain could never sign in.
+SPECIAL_USE_NAMES = {'arpa', 'invalid', 'local', 'localhost', 'onion', 'test'}
+
+
+@pytest.mark.parametrize(
+    'accounts',
+    [PEOPLE, CONFIG['accounts']],
+    ids=['dev-accounts.json', 'accounts.json'],
+)
+def test_every_roster_email_is_one_applika_accepts(
+    accounts: list[dict[str, Any]],
+) -> None:
+    for account in accounts:
+        local, _, domain = account['email'].rpartition('@')
+        labels = domain.lower().split('.')
+        assert local, account['email']
+        assert len(labels) >= 2, account['email']
+        assert labels[-1] not in SPECIAL_USE_NAMES, account['email']
+        assert len(account['email']) <= 100, account['email']
 
 
 def test_eight_equal_cards_each_signs_its_person_in(browser) -> None:
@@ -203,14 +227,14 @@ def test_the_lines_are_cut_and_whole_on_hover(browser, dev) -> None:
         '/__fake/accounts',
         json={
             'sub': f'dev-{long}',
-            'email': f'{long}@dev.applika.test',
+            'email': f'{long}@dev.applika.dev',
             'name': f'Long {long}',
             'preferred_username': long,
         },
     )
     card = cards(tree(browser))[f'dev-{long}']
 
-    for value in (f'Long {long}', f'@{long}', f'{long}@dev.applika.test'):
+    for value in (f'Long {long}', f'@{long}', f'{long}@dev.applika.dev'):
         node = next(n for n in card.walk() if n.attrs.get('title') == value)
         assert 'clip' in node.classes
         assert node.text == value
@@ -473,7 +497,7 @@ def test_a_dev_person_never_signs_in_by_email_and_password(browser) -> None:
             AUTHORIZE,
             data={
                 **authorize_params(),
-                'email': 'ana.ribeiro@dev.applika.test',
+                'email': 'ana.ribeiro@dev.applika.dev',
                 'password': password,
             },
         )
@@ -534,7 +558,7 @@ def test_search_reads_name_username_and_email(browser) -> None:
     assert search.attrs['placeholder'] == 'Search name, @username or email'
     assert root.one('label', for_='q').text == 'Search people'
     assert cards(root)[ANA].attrs['data-search'] == (
-        'ana ribeiro @ana.ribeiro ana.ribeiro@dev.applika.test'
+        'ana ribeiro @ana.ribeiro ana.ribeiro@dev.applika.dev'
     )
     no_match = root.one(data_nomatch='')
     assert no_match.hidden
@@ -877,7 +901,7 @@ def test_any_account_s_face_is_where_its_card_and_token_point(
     browser, sub
 ) -> None:
     created = browser.post(
-        '/__fake/accounts', json={'sub': sub, 'email': 'odd@dev.applika.test'}
+        '/__fake/accounts', json={'sub': sub, 'email': 'odd@dev.applika.dev'}
     )
     assert created.status_code == 201
     src = cards(tree(browser))[sub].one('img').attrs['src']
