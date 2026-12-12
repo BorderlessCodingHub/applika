@@ -1010,6 +1010,13 @@ def test_the_stylesheet_carries_the_design_rules() -> None:
         ' align-content: flex-start; gap: 6px; overflow: hidden; }'
     ) in flat
     assert '.badge { --size: 22px;' in flat
+    # A facts row: the <dd> lays out the icon, the cut value and the check
+    # on one line; the value gives way first.
+    assert (
+        '.facts dd { margin: 0; height: 100%; display: flex;'
+        ' align-items: center; gap: 8px; }'
+    ) in flat
+    assert '.facts dd > .clip { flex: 0 1 auto; }' in flat
     assert 'container: person-body / inline-size;' in flat
     assert (
         '@container person-body (width < 254px) { .badges { height: 78px; } }'
