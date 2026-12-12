@@ -11,7 +11,7 @@
   "accounts": [
     {
       "sub": "dev-ana-ribeiro",
-      "email": "ana.ribeiro@dev.applika.test",
+      "email": "ana.ribeiro@dev.applika.dev",
       "name": "Ana Ribeiro",
       "preferred_username": "ana.ribeiro",
       "email_verified": true,
@@ -20,7 +20,7 @@
     },
     {
       "sub": "dev-bruno-tavares",
-      "email": "bruno.tavares@dev.applika.test",
+      "email": "bruno.tavares@dev.applika.dev",
       "name": "Bruno Tavares",
       "preferred_username": "brunotavares",
       "email_verified": true,
@@ -29,7 +29,7 @@
     },
     {
       "sub": "dev-carla-mendes",
-      "email": "carla.mendes@dev.applika.test",
+      "email": "carla.mendes@dev.applika.dev",
       "name": "Carla Mendes",
       "preferred_username": "carlam",
       "email_verified": true,
@@ -38,7 +38,7 @@
     },
     {
       "sub": "dev-diego-alves",
-      "email": "diego.alves@dev.applika.test",
+      "email": "diego.alves@dev.applika.dev",
       "name": "Diego Alves",
       "preferred_username": "diego",
       "email_verified": true,
@@ -47,7 +47,7 @@
     },
     {
       "sub": "dev-gabi-souza",
-      "email": "gabi.souza@dev.applika.test",
+      "email": "gabi.souza@dev.applika.dev",
       "name": "Gabi Souza",
       "preferred_username": "gabisouza",
       "email_verified": true,
@@ -56,7 +56,7 @@
     },
     {
       "sub": "dev-helena-prado",
-      "email": "helena.prado@dev.applika.test",
+      "email": "helena.prado@dev.applika.dev",
       "name": "Helena Prado",
       "preferred_username": "helena",
       "email_verified": false,
@@ -65,7 +65,7 @@
     },
     {
       "sub": "dev-igor-nunes",
-      "email": "igor.nunes@dev.applika.test",
+      "email": "igor.nunes@dev.applika.dev",
       "name": "Igor Nunes",
       "preferred_username": "igor.nunes",
       "email_verified": true,
@@ -75,7 +75,7 @@
     },
     {
       "sub": "dev-julia-castro",
-      "email": "julia.castro@dev.applika.test",
+      "email": "julia.castro@dev.applika.dev",
       "name": "Júlia Castro",
       "preferred_username": "juliacastro",
       "email_verified": true,
