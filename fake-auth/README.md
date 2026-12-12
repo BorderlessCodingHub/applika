@@ -73,7 +73,7 @@ No password and no seed refresh token. To add a person, add an object to
 ```json
 {
   "sub": "dev-ana-ribeiro",
-  "email": "ana.ribeiro@dev.applika.test",
+  "email": "ana.ribeiro@dev.applika.dev",
   "name": "Ana Ribeiro",
   "preferred_username": "ana.ribeiro",
   "email_verified": true,
