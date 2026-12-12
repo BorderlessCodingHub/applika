@@ -214,11 +214,43 @@ def test_the_lines_are_cut_and_whole_on_hover(browser, dev) -> None:
         node = next(n for n in card.walk() if n.attrs.get('title') == value)
         assert 'clip' in node.classes
         assert node.text == value
-    sub = card.one('dd', class_='mono')
+    sub = card.one('span', class_='mono')
     assert {'clip'} <= sub.classes
     assert sub.attrs['title'] == f'dev-{long}'
+    assert sub.text == f'dev-{long}'
     note = card.one('p', class_='note')
     assert 'clamp2' in note.classes
+
+
+def test_the_facts_rows_hold_only_a_term_and_its_detail(browser) -> None:
+    """Each row of a card's <dl> is a <div> of one <dt> and one <dd>, as
+    HTML allows: the icon, the value and the verified check sit in the
+    <dd>."""
+    emails = {person['sub']: person['email'] for person in PEOPLE}
+    found = cards(tree(browser))
+
+    assert set(found) == set(emails)
+    for sub_value, card in found.items():
+        rows = [c for c in card.one('dl').children if isinstance(c, Node)]
+        assert [row.tag for row in rows] == ['div', 'div']
+        for row in rows:
+            parts = [c for c in row.children if isinstance(c, Node)]
+            assert [part.tag for part in parts] == ['dt', 'dd']
+            assert not [c for c in row.children if isinstance(c, str)]
+        email, sub = (row.one('dd') for row in rows)
+        assert [c.tag for c in email.children if isinstance(c, Node)] == [
+            'svg',
+            'span',
+            'span',
+        ]
+        assert email.one(data_badge='verified').parent is email
+        value = email.one('span', class_='clip')
+        assert value.text == value.attrs['title'] == emails[sub_value]
+        assert [c.tag for c in sub.children if isinstance(c, Node)] == [
+            'svg',
+            'span',
+        ]
+        assert sub.one('span', class_='mono').text == sub_value
 
 
 # --------------------------------------------------------------------------
@@ -573,6 +605,8 @@ def test_the_reset_says_what_ends_and_how_many_go_back(
         browser.post(f'/__fake/accounts/{sub}', json=change)
     dialog = tree(browser).one('dialog', id='reset')
 
+    # A bottom sheet on a phone, centred from 768 px up.
+    assert {'modal', 'modal-bottom', 'md:modal-middle'} <= dialog.classes
     assert dialog.attrs['role'] == 'alertdialog'
     assert dialog.one('h2').text == 'Reset the fake?'
     text = ' '.join(dialog.text.split())
@@ -797,7 +831,16 @@ def test_an_unknown_client_shows_what_the_fake_expects(browser) -> None:
     heads = [h.text for h in root.one('section').all('h2')]
     assert heads == ['Applika sent', 'The fake expects', 'To fix it']
     assert expected.text == 'applika-fake-client'
-    assert 'BORDERLESS_CLIENT_ID' in root.one('ol').text
+    steps = [' '.join(li.text.split()) for li in root.one('ol').all('li')]
+    assert steps == [
+        'Set BORDERLESS_CLIENT_ID in .env to applika-fake-client, the '
+        'fake’s made-up client, or',
+        'point Applika at a real Borderless instead of the fake: its client '
+        'id goes in .env only, never in a file git tracks.',
+    ]
+    # A real client id is a credential: the fix never puts one in the
+    # roster file, which git tracks.
+    assert 'dev-accounts.json' not in root.one('ol').text
     assert root.one(role='alert').one('b').text == 'Unknown client_id'
 
 
@@ -967,10 +1010,21 @@ def test_the_stylesheet_carries_the_design_rules() -> None:
         ' align-content: flex-start; gap: 6px; overflow: hidden; }'
     ) in flat
     assert '.badge { --size: 22px;' in flat
+    # A facts row: the <dd> lays out the icon, the cut value and the check
+    # on one line; the value gives way first.
+    assert (
+        '.facts dd { margin: 0; height: 100%; display: flex;'
+        ' align-items: center; gap: 8px; }'
+    ) in flat
+    assert '.facts dd > .clip { flex: 0 1 auto; }' in flat
     assert 'container: person-body / inline-size;' in flat
     assert (
         '@container person-body (width < 254px) { .badges { height: 78px; } }'
     ) in flat
+    # The filter tabs stay on one row, as wide as they need, and the row
+    # scrolls sideways when it is wider than the page.
+    assert '.tabs-scroll { max-width: 100%; overflow-x: auto; }' in flat
+    assert '.tabs-box { flex-wrap: nowrap; width: max-content;' in flat
     # Phone: one column, search full width, the tabs scroll sideways, the
     # reset an icon button.
     assert 'grid-template-columns: minmax(0, 1fr);' in phone
@@ -978,6 +1032,48 @@ def test_the_stylesheet_carries_the_design_rules() -> None:
     assert '.tabs-scroll { max-width: none; margin: 0 -16px;' in phone
     assert '.reset-open { width: var(--size); padding: 0; }' in phone
     assert '.hide-phone { display: none; }' in phone
+
+
+def declarations(block: str) -> dict[str, str]:
+    """A CSS block's ``name: value`` pairs."""
+    found: dict[str, str] = {}
+    for part in block.split(';'):
+        name, colon, value = part.partition(':')
+        if colon:
+            found[name.strip()] = ' '.join(value.split())
+    return found
+
+
+def oklch(value: str) -> tuple[float, float, float]:
+    """An ``oklch(L% C H)`` colour as numbers: daisyUI writes ``.016``
+    where app.css writes ``0.016``."""
+    match = re.fullmatch(r'oklch\((\S+)% (\S+) (\S+)\)', value)
+    assert match, value
+    lightness, chroma, hue = (float(n) for n in match.groups())
+    return lightness, chroma, hue
+
+
+def test_the_dark_tokens_are_daisyui_s_own() -> None:
+    """app.css copies daisyUI's dark theme into its prefers-color-scheme
+    block (the page has no switch to set data-theme); each colour is the
+    one daisyui.css holds, and none is missing or added."""
+    static = PROJECT_DIR / 'static'
+    daisy = (static / 'daisyui.css').read_text(encoding='utf-8')
+    css = (static / 'app.css').read_text(encoding='utf-8')
+    css = re.sub(r'/\*.*?\*/', '', css, flags=re.S)
+    (theme,) = re.findall(r'\[data-theme=dark\]\{([^}]*)\}', daisy)
+    (ours,) = re.findall(
+        r'@media \(prefers-color-scheme: dark\) \{\s*:root \{([^}]*)\}', css
+    )
+    theme_tokens = declarations(theme)
+    our_tokens = declarations(ours)
+    colours = {name for name in theme_tokens if name.startswith('--color-')}
+
+    assert len(colours) == 20
+    assert set(our_tokens) == colours | {'color-scheme'}
+    assert our_tokens['color-scheme'] == theme_tokens['color-scheme'] == 'dark'
+    for name in sorted(colours):
+        assert oklch(our_tokens[name]) == oklch(theme_tokens[name]), name
 
 
 def test_the_menu_is_a_bottom_sheet_on_a_phone() -> None:
