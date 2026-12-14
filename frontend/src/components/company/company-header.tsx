@@ -15,8 +15,7 @@ function host(url: string): string | null {
 
 /**
  * The company page's head (CompanyReports, DeskCompany): its initials, its
- * name and its address. No metrics: they belong to the company metrics
- * feature, not drawn here (PRD 0024 Q1).
+ * name and its address.
  */
 export function CompanyHeader({
   name,

@@ -1,4 +1,5 @@
 import {
+  Building2,
   Calendar,
   createLucideIcon,
   History,
@@ -74,6 +75,7 @@ export const PHONE_TAB_ICONS = {
 export const ACCOUNT_WORKSPACE_ICONS = {
   "/jobs": Search,
   "/cvs": PhoneFileText,
+  "/companies": Building2,
   "/reports": Newspaper,
   "/cycles": History,
 } as const;

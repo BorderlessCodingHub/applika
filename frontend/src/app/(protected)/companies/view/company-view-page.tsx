@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 
 import { CompanyHeader } from "@/components/company/company-header";
+import { CompanyMetricsSection } from "@/components/company/company-metrics";
 import { CompanyReports } from "@/components/company/company-reports";
 import { BetaBadge } from "@/components/features/beta-badge";
 import { FeatureGate } from "@/components/features/feature-gate";
@@ -21,7 +22,7 @@ import type { CompanyProfile } from "@/services/interfaces/i-company-service";
 
 /**
  * `/companies/view?id=` (R-014..R-018), behind `interview_reports`: a public
- * company's name and its reports section. Below md the CompanyReports
+ * company's name, its metrics and its reports section. Below md the CompanyReports
  * board, at md and up DeskCompany; a private or unknown company reads like
  * a mistyped address.
  */
@@ -111,9 +112,10 @@ function CompanyDesktop({
   beta: boolean;
 }) {
   const t = useTranslations("companyPage");
+  const tNav = useTranslations("nav");
   const back = applicationId
     ? `/applications?focus=${encodeURIComponent(applicationId)}`
-    : "/applications";
+    : "/companies";
 
   return (
     <div
@@ -123,7 +125,7 @@ function CompanyDesktop({
     >
       <p className="text-[13px] text-muted-foreground">
         <Link href={back} className="text-primary hover:text-accent-foreground">
-          {t("crumbApplications")}
+          {applicationId ? t("crumbApplications") : tNav("companies")}
         </Link>
         <span aria-hidden="true">{" › "}</span>
         {profile.name}
@@ -134,6 +136,7 @@ function CompanyDesktop({
         <CompanyHeader name={profile.name} url={profile.url} layout="desktop" />
         {beta ? <BetaBadge /> : null}
       </div>
+      <CompanyMetricsSection companyId={profile.id} layout="desktop" />
       <CompanyReports
         companyId={profile.id}
         profile={profile}

@@ -27,20 +27,25 @@ import type { MyFeature } from "@/services/types/features";
 
 const hrefsOf = (items: NavItem[]) => items.map((item) => item.href);
 
-/** The cases written before PRD 0013 run with `jobs` and `cvs` released: 8 entries, no badge. */
+/** Companies is gated on `interview_reports` (ADR-0032). */
+const COMPANIES: MyFeature = { key: "interview_reports", stage: "general" };
+/** The cases written before PRD 0013 run with every gate released: 9 entries, no badge. */
 const ALL_GENERAL: MyFeature[] = [
+  COMPANIES,
   { key: "jobs", stage: "general" },
   { key: "cvs", stage: "general" },
 ];
-/** `jobs` in beta, `cvs` released: 8 entries, the one badge on Jobs. */
+/** `jobs` in beta, `cvs` released: 9 entries, the one badge on Jobs. */
 const JOBS_BETA: MyFeature[] = [
+  COMPANIES,
   { key: "jobs", stage: "beta" },
   { key: "cvs", stage: "general" },
 ];
-const CVS_GENERAL: MyFeature[] = [{ key: "cvs", stage: "general" }];
-const JOBS_ONLY: MyFeature[] = [{ key: "jobs", stage: "general" }];
-const CVS_BETA: MyFeature[] = [{ key: "cvs", stage: "beta" }];
+const CVS_GENERAL: MyFeature[] = [COMPANIES, { key: "cvs", stage: "general" }];
+const JOBS_ONLY: MyFeature[] = [COMPANIES, { key: "jobs", stage: "general" }];
+const CVS_BETA: MyFeature[] = [COMPANIES, { key: "cvs", stage: "beta" }];
 const BOTH_BETA: MyFeature[] = [
+  COMPANIES,
   { key: "jobs", stage: "beta" },
   { key: "cvs", stage: "beta" },
 ];
@@ -292,12 +297,13 @@ describe("the Jobs entry (Plan corrections 8)", () => {
     );
   });
 
-  it("makes the primary nav eight entries, in the pinned order", () => {
+  it("makes the primary nav nine entries, in the pinned order", () => {
     expect(PRIMARY_NAV.map((item) => item.label)).toEqual([
       "Dashboard",
       "Applications",
       "Jobs",
       "CVs",
+      "Companies",
       "Agenda",
       "Reports",
       "Cycles",
@@ -352,7 +358,7 @@ describe("the Jobs entry behind the jobs feature (PRD 0013)", () => {
   const primaryLinks = () =>
     Array.from(renderedLinks()).map((link) => link.getAttribute("href"));
 
-  it("shows 8 entries with Jobs and its Beta badge while jobs is in beta", () => {
+  it("shows 9 entries with Jobs and its Beta badge while jobs is in beta", () => {
     renderNav("/dashboard", navItemsFor(false, JOBS_BETA, BADGE));
 
     expect(primaryLinks()).toEqual(hrefsOf(PRIMARY_NAV));
@@ -370,13 +376,13 @@ describe("the Jobs entry behind the jobs feature (PRD 0013)", () => {
     const jobs = screen.getByRole("link", { name: "Jobs" });
     expect(jobs).not.toHaveAttribute("aria-describedby");
     expect(screen.queryByText("Beta")).not.toBeInTheDocument();
-    expect(renderedLinks()).toHaveLength(8);
+    expect(renderedLinks()).toHaveLength(9);
   });
 
-  it("drops Jobs for a user without jobs: 7 entries", () => {
+  it("drops Jobs for a user without jobs: 8 entries", () => {
     renderNav("/dashboard", navItemsFor(false, CVS_GENERAL, BADGE));
 
-    expect(renderedLinks()).toHaveLength(7);
+    expect(renderedLinks()).toHaveLength(8);
     expect(
       screen.queryByRole("link", { name: "Jobs" }),
     ).not.toBeInTheDocument();
@@ -403,11 +409,11 @@ describe("the Jobs entry behind the jobs feature (PRD 0013)", () => {
 
   it("adds Admin last for an admin, with or without jobs", () => {
     const withJobs = navItemsFor(true, JOBS_BETA, BADGE);
-    expect(withJobs).toHaveLength(9);
+    expect(withJobs).toHaveLength(10);
     expect(withJobs.at(-1)).toBe(ADMIN_NAV);
 
     const withoutJobs = navItemsFor(true, CVS_GENERAL, BADGE);
-    expect(withoutJobs).toHaveLength(8);
+    expect(withoutJobs).toHaveLength(9);
     expect(withoutJobs.at(-1)).toBe(ADMIN_NAV);
   });
 
@@ -460,24 +466,24 @@ describe("the CVs entry behind the cvs feature (PRD 0015)", () => {
     expect(cvs.feature).toBe("cvs");
   });
 
-  it("counts 6 entries with neither feature, 7 with one, 8 with both", () => {
+  it("counts 6 entries with neither feature, 8 with one, 9 with both", () => {
     expect(navItemsFor(false, NO_FEATURES, BADGE)).toHaveLength(6);
-    expect(navItemsFor(false, JOBS_ONLY, BADGE)).toHaveLength(7);
-    expect(navItemsFor(false, CVS_GENERAL, BADGE)).toHaveLength(7);
-    expect(navItemsFor(false, ALL_GENERAL, BADGE)).toHaveLength(8);
+    expect(navItemsFor(false, JOBS_ONLY, BADGE)).toHaveLength(8);
+    expect(navItemsFor(false, CVS_GENERAL, BADGE)).toHaveLength(8);
+    expect(navItemsFor(false, ALL_GENERAL, BADGE)).toHaveLength(9);
   });
 
   it("adds Admin on top of each count for an admin", () => {
     expect(navItemsFor(true, NO_FEATURES, BADGE)).toHaveLength(7);
-    expect(navItemsFor(true, JOBS_ONLY, BADGE)).toHaveLength(8);
-    expect(navItemsFor(true, ALL_GENERAL, BADGE)).toHaveLength(9);
+    expect(navItemsFor(true, JOBS_ONLY, BADGE)).toHaveLength(9);
+    expect(navItemsFor(true, ALL_GENERAL, BADGE)).toHaveLength(10);
     expect(navItemsFor(true, ALL_GENERAL, BADGE).at(-1)).toBe(ADMIN_NAV);
   });
 
   it("drops CVs for a user with jobs but without cvs", () => {
     renderNav("/dashboard", navItemsFor(false, JOBS_ONLY, BADGE));
 
-    expect(renderedLinks()).toHaveLength(7);
+    expect(renderedLinks()).toHaveLength(8);
     expect(screen.queryByRole("link", { name: "CVs" })).not.toBeInTheDocument();
     expect(primaryLinks()).toEqual(
       hrefsOf(PRIMARY_NAV).filter((href) => href !== "/cvs"),
@@ -550,7 +556,7 @@ describe("the Reports entry behind a membership badge (ADR-0024)", () => {
       hrefsOf(navItemsFor(false, ALL_GENERAL, { hasReportsBadge: false })),
     ).not.toContain("/reports");
     expect(hrefsOf(navItemsFor(true, ALL_GENERAL))).not.toContain("/reports");
-    expect(navItemsFor(true, ALL_GENERAL)).toHaveLength(8);
+    expect(navItemsFor(true, ALL_GENERAL)).toHaveLength(9);
   });
 
   it("renders no Reports link without a badge", () => {

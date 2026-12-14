@@ -15,15 +15,23 @@ import type { MyFeature } from "@/services/types/features";
 
 import { CompanyViewPage } from "./company-view-page";
 
-const { getProfile, listReports, flagReport, getMine, stageTypes, toast } =
-  vi.hoisted(() => ({
-    getProfile: vi.fn(),
-    listReports: vi.fn(),
-    flagReport: vi.fn(),
-    getMine: vi.fn(),
-    stageTypes: vi.fn(),
-    toast: { success: vi.fn(), error: vi.fn() },
-  }));
+const {
+  getProfile,
+  getMetrics,
+  listReports,
+  flagReport,
+  getMine,
+  stageTypes,
+  toast,
+} = vi.hoisted(() => ({
+  getProfile: vi.fn(),
+  getMetrics: vi.fn(),
+  listReports: vi.fn(),
+  flagReport: vi.fn(),
+  getMine: vi.fn(),
+  stageTypes: vi.fn(),
+  toast: { success: vi.fn(), error: vi.fn() },
+}));
 
 vi.mock("sonner", () => ({ toast }));
 
@@ -36,6 +44,7 @@ vi.mock("@/services/services", () => ({
   services: {
     companies: {
       getProfile: (...args: unknown[]) => getProfile(...args),
+      getMetrics: (...args: unknown[]) => getMetrics(...args),
       listReports: (...args: unknown[]) => listReports(...args),
       flagReport: (...args: unknown[]) => flagReport(...args),
     },
@@ -239,6 +248,7 @@ function serveReports() {
 beforeEach(async () => {
   getProfile.mockReset();
   listReports.mockReset();
+  getMetrics.mockResolvedValue({ enough_data: false, min_users: 3 });
   flagReport.mockReset();
   toast.success.mockReset();
   toast.error.mockReset();
@@ -893,5 +903,55 @@ describe("the company page's gate and address", () => {
     expect(
       screen.queryByRole("button", { name: "Try again" }),
     ).not.toBeInTheDocument();
+  });
+});
+
+describe("the company's numbers (ADR-0032)", () => {
+  it("shows the rates, the median days and each stage (phone)", async () => {
+    getProfile.mockResolvedValue(BELOW);
+    getMetrics.mockResolvedValue({
+      enough_data: true,
+      min_users: 3,
+      response_rate: 0.67,
+      median_days_to_reply: 4,
+      offer_rate: 0.33,
+      applications: 30,
+      score: 49,
+      average_score: 27,
+      top_roles: [{ name: "Senior AI Engineer", applications: 18 }],
+      stages: [
+        {
+          stage_type: "technical",
+          name_en: "Technical",
+          name_pt_br: "Técnica",
+          rate: 0.5,
+        },
+      ],
+    });
+    await renderPhoneScreen("/companies/view", <CompanyViewPage />, {
+      features: REPORTS,
+    });
+
+    expect(await screen.findByText("67%")).toBeVisible();
+    expect(screen.getByText("4 days")).toBeVisible();
+    expect(screen.getByText("33%")).toBeVisible();
+    expect(
+      screen.getByRole("img", { name: "Technical: 50% of applications" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("30 applications")).toBeVisible();
+    expect(screen.getByText("49")).toBeVisible();
+    expect(screen.getByText("Above average")).toBeVisible();
+    expect(screen.getByText("Senior AI Engineer")).toBeVisible();
+    expect(screen.getByText("18 applications")).toBeVisible();
+    expect(getMetrics).toHaveBeenCalledWith("c1");
+  });
+
+  it("says Not enough data yet below the floor", async () => {
+    getProfile.mockResolvedValue(BELOW);
+    await renderPhoneScreen("/companies/view", <CompanyViewPage />, {
+      features: REPORTS,
+    });
+
+    expect(await screen.findByText("Not enough data yet")).toBeVisible();
   });
 });

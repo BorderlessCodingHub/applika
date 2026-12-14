@@ -74,22 +74,29 @@ export function PhoneChromeless(): null {
   return null;
 }
 
-const BackHrefContext = createContext<((href: string) => ReleaseChrome) | null>(
-  null,
-);
+const BackHrefContext = createContext<
+  ((href: string, label?: string) => ReleaseChrome) | null
+>(null);
 
 /**
  * Renders nothing; while mounted, the shell's back bar goes to `href`
- * instead of the map's (`phoneBackFor`), keeping the map's label (a screen
- * that returns to one row of its parent, `/applications?focus=<id>`). A
+ * instead of the map's (`phoneBackFor`), keeping the map's label unless
+ * `label` is given (a screen that returns to one row of its parent,
+ * `/applications?focus=<id>`, or to another screen than the map's). A
  * layout effect, so the link is right before paint; a hold, as
  * `PhoneChromeless`: the last one mounted wins, and unmounting it gives the
  * map's address back. A no-op outside the shell and on a screen with no
  * back bar.
  */
-export function PhoneBackHref({ href }: { href: string }): null {
+export function PhoneBackHref({
+  href,
+  label,
+}: {
+  href: string;
+  label?: string;
+}): null {
   const hold = useContext(BackHrefContext);
-  useLayoutEffect(() => hold?.(href), [hold, href]);
+  useLayoutEffect(() => hold?.(href, label), [hold, href, label]);
   return null;
 }
 
@@ -177,7 +184,7 @@ export function PhoneShell({
   const [chromeHolds, setChromeHolds] = useState(0);
   // `PhoneBackHref` holds, in mount order: the last one is the back bar's address.
   const [backHrefs, setBackHrefs] = useState<
-    readonly { hold: object; href: string }[]
+    readonly { hold: object; href: string; label?: string }[]
   >([]);
   // The back bar's end slot, set by its ref (a layout-phase update: filled before paint).
   const [topBarEnd, setTopBarEnd] = useState<HTMLDivElement | null>(null);
@@ -187,6 +194,7 @@ export function PhoneShell({
   const chromeless = chromeHolds > 0;
   const backBar = phoneBackFor(path);
   const backHref = backHrefs.at(-1)?.href;
+  const backLabel = backHrefs.at(-1)?.label;
   const tabRoot = isTabRoot(path) && !chromeless;
   // An archived cycle's Pipeline is read-only: nothing to add to it (the
   // desktop hides "New application" the same way). Today keeps its FAB.
@@ -215,9 +223,9 @@ export function PhoneShell({
       setChromeHolds((count) => count - 1);
     };
   }, []);
-  const holdBackHref = useCallback((href: string): ReleaseChrome => {
+  const holdBackHref = useCallback((href: string, label?: string) => {
     const hold = {};
-    setBackHrefs((list) => [...list, { hold, href }]);
+    setBackHrefs((list) => [...list, { hold, href, label }]);
     let released = false;
     return () => {
       if (released) return;
@@ -251,7 +259,7 @@ export function PhoneShell({
               {backBar ? (
                 <PhoneTopBar
                   href={backHref ?? backBar.href}
-                  label={backBar.label}
+                  label={backLabel ?? backBar.label}
                   endRef={setTopBarEnd}
                   className="sticky top-0 z-30"
                 />
