@@ -156,6 +156,9 @@ class Settings(BaseSettings):
     REPORT_MIN_AUTHORS: int = Field(default=3, ge=1)
     REPORT_HIDE_FLAGS: int = Field(default=3, ge=1)
     INSIGHTS_MIN_USERS: int = Field(default=3, ge=1)
+    # A company's application metrics are sent only when they come from
+    # this many different users (ADR-0032, the floor of ADR-0031).
+    COMPANY_METRICS_MIN_USERS: int = Field(default=3, ge=1)
 
     @model_validator(mode='after')
     def _no_fixture_scraper_in_prod(self) -> 'Settings':
