@@ -13,17 +13,14 @@ import { wholePercent, type PlatformSort } from "@/lib/platform-insights";
 import { cn } from "@/lib/utils";
 import type { PlatformInsight } from "@/services/types/statistics";
 
-/** The floors everyone's rate needs, as the API applies them. */
-export interface InsightFloors {
-  applications: number;
-  users: number;
-}
-
 export interface PlatformsViewProps {
   /** Already in `sort` order; `null` while loading. */
   rows: readonly PlatformInsight[] | null;
-  /** `null` until the API answered: the definition names its floors. */
-  floors: InsightFloors | null;
+  /**
+   * The different users everyone's rate needs; `null` until the API
+   * answered: the definition names its floor.
+   */
+  minUsers: number | null;
   error: { message: string; onRetry: () => void; retrying?: boolean } | null;
   sort: PlatformSort;
   onSortChange: (sort: PlatformSort) => void;
@@ -32,18 +29,17 @@ export interface PlatformsViewProps {
 
 /**
  * What a reply is and when everyone's rate shows (R-035), under the list:
- * the floors are the API's (`min_applications`, `min_users`), never
- * numbers of the web's own.
+ * the floor is the API's (`min_users`), never a number of the web's own.
  */
 export function ReplyDefinition({
-  floors,
+  minUsers,
   className,
 }: {
-  floors: InsightFloors | null;
+  minUsers: number | null;
   className?: string;
 }) {
   const t = useTranslations("platformInsights");
-  if (!floors) return null;
+  if (minUsers === null) return null;
   return (
     <div
       data-slot="reply-definition"
@@ -57,10 +53,7 @@ export function ReplyDefinition({
         className="mt-px size-[18px] shrink-0 text-muted-foreground"
       />
       <p className="text-[13px] leading-[1.45] text-foreground">
-        {t("replyDefinition", {
-          apps: floors.applications,
-          people: floors.users,
-        })}
+        {t("replyDefinition", { people: minUsers })}
       </p>
     </div>
   );
@@ -74,7 +67,7 @@ export function ReplyDefinition({
  */
 export function PlatformsDesktopView({
   rows,
-  floors,
+  minUsers,
   error,
   sort,
   onSortChange,
@@ -275,7 +268,7 @@ export function PlatformsDesktopView({
         </div>
       )}
 
-      <ReplyDefinition floors={floors} />
+      <ReplyDefinition minUsers={minUsers} />
     </div>
   );
 }

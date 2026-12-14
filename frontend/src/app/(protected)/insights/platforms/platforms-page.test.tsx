@@ -76,9 +76,8 @@ const ROWS: PlatformInsight[] = [
   },
 ];
 
-/** The API's answer: its floors (here not the defaults) and the rows. */
+/** The API's answer: its floor (here not the default) and the rows. */
 const ANSWER: PlatformInsights = {
-  min_applications: 30,
   min_users: 6,
   items: ROWS,
 };
@@ -139,11 +138,11 @@ describe("Platforms below md (R-031..R-035)", () => {
     expect(linkedin).toHaveTextContent("1,240 apps · 230 people · 21 yours");
     expect(linkedin).toHaveTextContent("18%");
     expect(linkedin).toHaveTextContent("14%");
-    // The floors in the definition are the API's, not the web's.
+    // The floor in the definition is the API's, not the web's.
     expect(
       within(screenRoot).getByText(/A reply is any interview, offer or denial/),
     ).toHaveTextContent(
-      "Everyone's rate shows once a platform has 30 applications from at least 6 people.",
+      "Everyone's rate shows once a platform has applications from at least 6 people.",
     );
     // The back bar returns to Today, where the Job platforms card is.
     expect(screen.getByRole("link", { name: "Today" })).toHaveAttribute(
@@ -179,7 +178,7 @@ describe("Platforms below md (R-031..R-035)", () => {
     expect(
       screen.getByText(/exceto uma recusa marcada como Sem retorno\./),
     ).toHaveTextContent(
-      "quando uma plataforma tem 30 candidaturas de pelo menos 6 pessoas",
+      "quando uma plataforma tem candidaturas de pelo menos 6 pessoas",
     );
   });
 
@@ -270,7 +269,7 @@ describe("Platforms at md and up (DeskPlatforms)", () => {
     expect(
       screen.getByText(/exceto uma recusa marcada como Sem retorno/),
     ).toHaveTextContent(
-      "quando uma plataforma tem 30 candidaturas de pelo menos 6 pessoas",
+      "quando uma plataforma tem candidaturas de pelo menos 6 pessoas",
     );
   });
 });
