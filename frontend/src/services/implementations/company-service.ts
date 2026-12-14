@@ -1,5 +1,6 @@
 import { api } from "@/lib/api-client";
 import type {
+  CompanyMetrics,
   CompanyProfile,
   CompanyReportsPage,
   CompanyReportsParams,
@@ -7,6 +8,7 @@ import type {
   FlagReportPayload,
   ICompanyService,
   NewCompanyPayload,
+  TopCompany,
 } from "@/services/interfaces/i-company-service";
 import type { Company } from "@/services/types/applications";
 
@@ -26,6 +28,18 @@ export class CompanyService implements ICompanyService {
     return api
       .get<CompanyProfile>(
         `/companies/${encodeURIComponent(companyId)}/profile`,
+      )
+      .then((r) => r.data);
+  }
+
+  listTop(): Promise<TopCompany[]> {
+    return api.get<TopCompany[]>("/companies/top").then((r) => r.data);
+  }
+
+  getMetrics(companyId: string): Promise<CompanyMetrics> {
+    return api
+      .get<CompanyMetrics>(
+        `/companies/${encodeURIComponent(companyId)}/metrics`,
       )
       .then((r) => r.data);
   }

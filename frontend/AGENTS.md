@@ -242,7 +242,7 @@ The seed resets `cvs` like `jobs` (beta, `e2e-user` listed, `e2e-discord`
 off, no admin opt-out); `beforeAll`/`afterAll` delete e2e-discord's CVs,
 drafts and applications (enrolling it for the wipe) and put that state back.
 
-**Borderless sign-in in E2E (ADR-0026, ADR-0030).** The stack runs
+**Borderless sign-in in E2E (ADR-0026, ADR-0032).** The stack runs
 `borderless-fake` (the `fake-auth/` project, `python -m fake_auth`, on its
 OWN test-only image `applika-e2e-borderless-fake`, built from
 `fake-auth/Dockerfile` with the synthetic `data/accounts.json` baked in;
@@ -1782,11 +1782,17 @@ the web only asks first.
 
 - **`/companies/view?id=<company>&app=<application>`** (`FeatureGate
 interview_reports`): a public company's head (`CompanyHeader`: initials,
-  name, its site; no metrics) and its reports (`CompanyReports`). Below md
+  name, its site), its numbers (`CompanyMetricsSection`, ADR-0032:
+  `GET /companies/{id}/metrics`, "Not enough data yet" below the floor) and
+  its reports (`CompanyReports`). Below md
   the CompanyReports board (`phone/screens/company-screen.tsx`, back bar
-  "Application" to `?focus=<app>` through `PhoneBackHref`), at md and up
+  "Companies", or "Application" to `?focus=<app>` through `PhoneBackHref`
+  with its `label`), at md and up
   DeskCompany (a trail back, the summary left, the list right). A private or
   unknown company is the API's 404 and reads as page not found.
+- **`/companies`** (ADR-0032, same gate): search public companies by name
+  (2+ letters, first 30), each opening its page; a nav entry and an Account
+  hub row.
 - **The floor is the API's**: `GET /companies/{id}/profile` answers
   `enough_reports: false` with no count and no summary below `min_authors`
   different authors (3 by default; the API sends the number in both shapes
@@ -3220,9 +3226,9 @@ openQuickAdd}` (the Account hub's rows, its Send feedback, the Pipeline's
   `/cvs/editor` and `/cvs/new` "CVs", `/applications/new-with-cv`
   "Applications", `/applications/cv` "Application" (the screen's
   `PhoneBackHref` makes it `/applications?focus=<id>`),
-  `/admin/features/view` "Features", `/companies/view` "Application" (the
-  screen's `PhoneBackHref` makes it `/applications?focus=<id>` when it was
-  opened from one), `/insights/platforms` "Insights"; `/reports/<day>`
+  `/admin/features/view` "Features", `/companies/view` "Companies" (the
+  screen's `PhoneBackHref` makes it "Application",
+  `/applications?focus=<id>`, when it was opened from one), `/insights/platforms` "Insights"; `/reports/<day>`
   "Reports";
   `PHONE_PARENTS` for the two addresses with no board, the redirects
   `/admin/supports` and `/admin/discord-webhooks` "Admin"; any other address

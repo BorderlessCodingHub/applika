@@ -566,7 +566,8 @@
     "profile": "Perfil",
     "admin": "Admin",
     "system": "Sistema",
-    "mcp": "Applika MCP"
+    "mcp": "Applika MCP",
+    "companies": "Empresas"
   },
   "userMenu": {
     "open": "Abrir menu da conta",
@@ -3119,5 +3120,38 @@
     "loading": "Carregando as plataformas de vaga",
     "loadError": "Não foi possível carregar as plataformas de vaga.",
     "retry": "Tentar de novo"
+  },
+  "companyMetrics": {
+    "title": "Como são as candidaturas aqui",
+    "responseRate": "tiveram resposta",
+    "days": "até a primeira resposta",
+    "daysValue": "{days, plural, =0 {# dias} one {# dia} other {# dias}}",
+    "offerRate": "chegaram a uma oferta",
+    "percent": "{value}%",
+    "unknown": "—",
+    "stagesTitle": "Até onde as candidaturas chegam",
+    "stageAria": "{stage}: {value}% das candidaturas",
+    "notEnough": "Ainda não há dados suficientes",
+    "notEnoughHint": "Os números aparecem quando {count, plural, =0 {# usuários se candidatarem} one {# usuário se candidatar} other {# usuários diferentes se candidatarem}} aqui, para ninguém ser identificado.",
+    "loadError": "Não foi possível carregar os números da empresa.",
+    "loading": "Carregando os números da empresa",
+    "total": "{count, plural, =0 {# candidaturas} one {# candidatura} other {# candidaturas}}",
+    "rolesTitle": "Cargos com mais candidaturas",
+    "score": "Nota Applika",
+    "scoreHint": "Retorno aos candidatos · média {average}",
+    "above": "Acima da média",
+    "near": "Na média",
+    "below": "Abaixo da média"
+  },
+  "companySearch": {
+    "title": "Empresas",
+    "sub": "Veja como são as candidaturas numa empresa antes de se candidatar.",
+    "label": "Buscar empresas",
+    "placeholder": "Nome da empresa",
+    "hint": "Digite pelo menos 2 letras.",
+    "empty": "Nenhuma empresa encontrada.",
+    "error": "Não foi possível buscar empresas.",
+    "more": "Mostrando as primeiras {count}. Digite mais para refinar.",
+    "top": "Com mais candidaturas"
   }
 }

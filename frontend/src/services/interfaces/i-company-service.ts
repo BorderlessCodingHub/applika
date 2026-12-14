@@ -114,7 +114,45 @@ export interface FlagReportPayload {
   details?: string;
 }
 
+/**
+ * `GET /companies/{id}/metrics` (ADR-0032). Rates are 0..1. Below the floor
+ * (applications from fewer than `min_users` different users) only the rule.
+ */
+export type CompanyMetrics =
+  | { enough_data: false; min_users: number }
+  | {
+      enough_data: true;
+      min_users: number;
+      response_rate: number;
+      /** `null` when too few users got a reply. */
+      median_days_to_reply: number | null;
+      stages: {
+        stage_type: string;
+        name_en: string;
+        name_pt_br: string;
+        rate: number;
+      }[];
+      offer_rate: number;
+      applications: number;
+      score: number;
+      average_score: number;
+      /** The three titles with most applications. */
+      top_roles: { name: string; applications: number }[];
+    };
+
+/** One row of `GET /companies/top` (ADR-0032). */
+export interface TopCompany {
+  id: string;
+  name: string;
+  applications: number;
+  /** The Applika score, 0 to 100, and the average of every company. */
+  score: number;
+  average_score: number;
+}
+
 export interface ICompanyService {
+  /** `GET /companies/top` — the ten with most applications. */
+  listTop(): Promise<TopCompany[]>;
   /**
    * `GET /companies?name=` — visible companies (public + the caller's
    * private ones), searched by name. `name` omitted or blank hits
@@ -126,6 +164,8 @@ export interface ICompanyService {
   create(data: NewCompanyPayload): Promise<CreateCompanyResult>;
   /** `GET /companies/{id}/profile` — 404 for a private or unknown company. */
   getProfile(companyId: string): Promise<CompanyProfile>;
+  /** `GET /companies/{id}/metrics` — 404 for a private or unknown company. */
+  getMetrics(companyId: string): Promise<CompanyMetrics>;
   /** `GET /companies/{id}/reports` — newest stage first, the caller's flags left out. */
   listReports(
     companyId: string,
