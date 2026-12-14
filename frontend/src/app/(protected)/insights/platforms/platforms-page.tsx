@@ -32,12 +32,7 @@ function Platforms() {
 
   const props = {
     rows: query.data ? sortPlatforms(query.data.items, sort) : null,
-    floors: query.data
-      ? {
-          applications: query.data.min_applications,
-          users: query.data.min_users,
-        }
-      : null,
+    minUsers: query.data?.min_users ?? null,
     error: query.isError
       ? {
           message: errorWords(query.error),

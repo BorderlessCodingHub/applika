@@ -29,10 +29,10 @@ router = APIRouter(
 async def list_platform_insights(
     c_user: CurrentUserDp, repo: PlatformInsightRepositoryDp
 ):
-    """Each platform's reply rate for everyone (only from
-    ``min_applications`` applications by ``min_users`` different users, 20
-    and 5 by default; else ``null``, no number) and for the user (every
-    cycle, no floor; ``null`` when they never applied there). A reply is
+    """Each platform's reply rate for everyone (only when its applications
+    come from ``min_users`` different users, 3 by default, however many
+    there are; else ``null``, no number) and for the user (every cycle, no
+    floor; ``null`` when they never applied there). A reply is
     any interview, offer or denial, except a denial marked ghosted; drafts
     never count. Every public platform and the user's private ones,
     whether anyone applied there or not, best for everyone first."""

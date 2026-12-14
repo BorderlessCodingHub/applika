@@ -1818,8 +1818,8 @@ interview_reports`): a public company's head (`CompanyHeader`: initials,
   from the profile; "N interview reports" above the floor, "Not enough
   reports yet" below.
 - **Platform insights** (`platform_insights`): `GET /insights/platforms`
-  answers `{min_applications, min_users, items}`: every public platform and
-  the user's private ones, a platform nobody applied through included (both
+  answers `{min_users, items}`: every public platform and the user's private
+  ones, a platform nobody applied through included (both
   rates `null`). `PlatformsCard` (InsightsCard / DeskInsights; hidden, not a
   404, without the feature, so the Insights page stays open to everyone)
   shows `cardPlatforms` (the three used most, else the three best overall,
@@ -1829,9 +1829,10 @@ interview_reports`): a public company's head (`CompanyHeader`: initials,
   is the Platforms board below md and DeskPlatforms (a table) at md and up,
   sorted by `sortPlatforms` (best for everyone, or most used by the user),
   rates as whole percentages (`wholePercent`), "Not enough data yet" where
-  the API sends `everyone: null`, "You haven't applied here" where it sends
-  `you: null`, and the reply definition (`ReplyDefinition`, its floors the
-  API's).
+  the API sends `everyone: null` (applications from fewer than `min_users`
+  different users, 3 by default, ADR-0031), "You haven't applied here" where
+  it sends `you: null`, and the reply definition (`ReplyDefinition`, its floor
+  the API's).
 - **E2E** (`interview-reports.spec.ts`): an admin creates a public company,
   e2e-discord joins the `interview_reports` list for the spec; three users
   report through the API (two stay below the floor), the page crosses it, a

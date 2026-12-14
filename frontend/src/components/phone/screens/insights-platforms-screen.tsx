@@ -34,7 +34,7 @@ import type { PlatformInsight } from "@/services/types/statistics";
  */
 export function InsightsPlatformsScreenView({
   rows,
-  floors,
+  minUsers,
   error,
   sort,
   onSortChange,
@@ -109,7 +109,7 @@ export function InsightsPlatformsScreenView({
         </ul>
       )}
 
-      <ReplyDefinition floors={floors} />
+      <ReplyDefinition minUsers={minUsers} />
     </div>
   );
 }

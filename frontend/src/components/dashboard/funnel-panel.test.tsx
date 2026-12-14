@@ -88,8 +88,7 @@ beforeEach(() => {
   mocks.getGeneralStats.mockReset().mockResolvedValue(STATS);
   mocks.getStepConversion.mockReset().mockResolvedValue(CONVERSION);
   mocks.getPlatformInsights.mockReset().mockResolvedValue({
-    min_applications: 20,
-    min_users: 5,
+    min_users: 3,
     items: [
       {
         platform_id: "p1",

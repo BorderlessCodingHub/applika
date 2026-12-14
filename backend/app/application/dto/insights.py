@@ -25,9 +25,8 @@ class PlatformInsightDTO(BaseModel):
 
 
 class PlatformInsightsDTO(BaseModel):
-    """The floors everyone's rate needs (the rule, not a count) and one
-    row per platform."""
+    """The floor everyone's rate needs (the rule, not a count) and one row
+    per platform."""
 
-    min_applications: int
     min_users: int
     items: list[PlatformInsightDTO]

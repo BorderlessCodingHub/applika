@@ -3107,7 +3107,7 @@
     "sortLabel": "Ordenar plataformas",
     "sortBest": "Melhores para todos",
     "sortMostUsed": "Mais usadas por você",
-    "replyDefinition": "Uma resposta é qualquer entrevista, oferta ou recusa, exceto uma recusa marcada como Sem retorno. A taxa de todos aparece quando uma plataforma tem {apps, plural, =0 {# candidaturas} one {# candidatura} other {# candidaturas}} de pelo menos {people, plural, =0 {# pessoas} one {# pessoa} other {# pessoas}}. A sua taxa conta todos os ciclos; rascunhos nunca contam.",
+    "replyDefinition": "Uma resposta é qualquer entrevista, oferta ou recusa, exceto uma recusa marcada como Sem retorno. A taxa de todos aparece quando uma plataforma tem candidaturas de pelo menos {people, plural, =0 {# pessoas} one {# pessoa} other {# pessoas}}. A sua taxa conta todos os ciclos; rascunhos nunca contam.",
     "sample": "{apps, plural, =0 {# candidaturas} one {# candidatura} other {# candidaturas}} · {people, plural, =0 {# pessoas} one {# pessoa} other {# pessoas}}",
     "sampleYours": "{count} suas",
     "colPlatform": "Plataforma",
