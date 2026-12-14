@@ -18,6 +18,9 @@ from app.presentation.api.application_draft import (
 from app.presentation.api.base_cv import router as base_cv_router
 from app.presentation.api.borderless_auth import router as borderless_router
 from app.presentation.api.company import router as company_router
+from app.presentation.api.company_metrics import (
+    router as company_metrics_router,
+)
 from app.presentation.api.cycle import router as cycle_router
 from app.presentation.api.github_restore import router as restore_router
 from app.presentation.api.insights import router as insights_router
@@ -102,6 +105,7 @@ app.include_router(user_sessions_router)
 app.include_router(mcp_tokens_router)
 app.include_router(support_router)
 app.include_router(company_router)
+app.include_router(company_metrics_router)
 app.include_router(platform_router)
 app.include_router(application_draft_router)
 app.include_router(application_router)

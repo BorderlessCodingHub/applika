@@ -464,6 +464,25 @@ class CompanyModel(BaseMixin, Base):
     )
 
 
+class CompanyAliasModel(BaseMixin, Base):
+    """Another spelling of a company (ADR-0032): ``alias_key`` is
+    ``company_key(alias)``, so free text typed later resolves to the same
+    company. ``__table_args__`` mirror revision ``5b0e2c7a9d41``."""
+
+    __tablename__ = 'company_aliases'
+
+    __table_args__ = (
+        sa.UniqueConstraint('alias_key', name='uq_company_aliases_alias_key'),
+        sa.Index('ix_company_aliases_company_id', 'company_id'),
+    )
+
+    company_id: Mapped[int] = mapped_column(
+        sa.ForeignKey('companies.id', ondelete='CASCADE'), nullable=False
+    )
+    alias: Mapped[str] = mapped_column(sa.String(200), nullable=False)
+    alias_key: Mapped[str] = mapped_column(sa.String(200), nullable=False)
+
+
 class PlatformModel(BaseMixin, Base):
     """A job platform (ADR-0014), same private-until-published shape as
     ``CompanyModel``. Only *private* platform names are scoped unique per

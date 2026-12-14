@@ -151,6 +151,9 @@ from app.domain.repositories.base_cv_repository import BaseCVRepository
 from app.domain.repositories.borderless_account_repository import (
     BorderlessAccountRepository,
 )
+from app.domain.repositories.company_metrics_repository import (
+    CompanyMetricsRepository,
+)
 from app.domain.repositories.company_repository import CompanyRepository
 from app.domain.repositories.cycle_repository import CycleRepository
 from app.domain.repositories.feature_repository import FeatureRepository
@@ -339,6 +342,15 @@ def get_platform_insight_repository(session: DbSession):
 
 PlatformInsightRepositoryDp = Annotated[
     PlatformInsightRepository, Depends(get_platform_insight_repository)
+]
+
+
+def get_company_metrics_repository(session: DbSession):
+    return CompanyMetricsRepository(session)
+
+
+CompanyMetricsRepositoryDp = Annotated[
+    CompanyMetricsRepository, Depends(get_company_metrics_repository)
 ]
 
 CompanyRepositoryDp = Annotated[
