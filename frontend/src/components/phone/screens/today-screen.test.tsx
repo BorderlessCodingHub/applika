@@ -168,8 +168,7 @@ beforeEach(() => {
     },
   ]);
   mocks.getPlatformInsights.mockReset().mockResolvedValue({
-    min_applications: 20,
-    min_users: 5,
+    min_users: 3,
     items: [
       {
         platform_id: "p1",

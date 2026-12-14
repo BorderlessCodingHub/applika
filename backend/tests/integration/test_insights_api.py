@@ -1,4 +1,4 @@
-"""Job platform insights (ADR-0029, R-031..R-034, R-036).
+"""Job platform insights (ADR-0029, ADR-0031, R-031..R-034, R-036).
 
 ``async_client`` is user 1; ``platform_insights_beta`` seeds the feature
 row and enrols that user. Applications are seeded straight into the
@@ -128,31 +128,29 @@ async def test_without_the_feature_the_route_is_unknown(
     assert (await async_client.get(URL)).json() == NOT_FOUND
 
 
-async def test_everyones_rate_needs_20_applications_from_5_users(
+async def test_everyones_rate_needs_3_users_and_no_number_of_applications(
     async_client: AsyncClient, db_session: AsyncSession, platform_insights_beta
 ):
     await _users(db_session, *OTHERS)
     await _platforms(db_session)
-    # LinkedIn: 20 applications from 5 users, 8 replied.
-    for user_id in OTHERS[:4]:
-        await _apps(db_session, user_id, 2, event=EventType.INTERVIEW)
-        await _apps(db_session, user_id, 2)
-    await _apps(db_session, USER_ID, 4)
-    # Gupy: 19 applications from 7 users.
-    for user_id in OTHERS:
-        await _apps(db_session, user_id, 3, platform_id=GUPY)
+    # LinkedIn: one application each from 3 users, 1 replied.
+    await _apps(db_session, OTHERS[0], 1, event=EventType.INTERVIEW)
+    await _apps(db_session, OTHERS[1], 1)
+    await _apps(db_session, USER_ID, 1)
+    # Gupy: 21 applications from 2 users.
+    await _apps(db_session, OTHERS[0], 20, platform_id=GUPY)
     await _apps(db_session, USER_ID, 1, platform_id=GUPY)
 
     body = _by_name((await async_client.get(URL)).json())
     linkedin = body['Linkedin']
     assert linkedin['everyone'] == {
-        'applications': 20,
-        'replied': 8,
-        'rate': 0.4,
-        'users': 5,
+        'applications': 3,
+        'replied': 1,
+        'rate': 1 / 3,
+        'users': 3,
     }
     assert linkedin['you'] == {
-        'applications': 4,
+        'applications': 1,
         'replied': 0,
         'rate': 0.0,
         'users': None,
@@ -160,24 +158,30 @@ async def test_everyones_rate_needs_20_applications_from_5_users(
     assert body['Gupy']['everyone'] is None
     assert body['Gupy']['you']['applications'] == 1
 
-    await _apps(db_session, OTHERS[5], 1, platform_id=GUPY)
-    body = _by_name((await async_client.get(URL)).json())
-    assert body['Gupy']['everyone']['applications'] == 20
+    await _apps(db_session, OTHERS[1], 1, platform_id=GUPY)
+    response = await async_client.get(URL)
+    body = _by_name(response.json())
+    assert (
+        body['Gupy']['everyone']['applications'],
+        body['Gupy']['everyone']['users'],
+    ) == (22, 3)
+    # The users behind a rate are a number, never named.
+    for user_id in OTHERS:
+        assert str(user_id) not in response.text
+        assert f'p{user_id % 1000}@user.com' not in response.text
 
 
-async def test_30_applications_from_4_users_show_no_number(
+async def test_30_applications_from_2_users_show_no_number(
     async_client: AsyncClient, db_session: AsyncSession, platform_insights_beta
 ):
     """PRD 0024 edge case: even when the user's own count is high."""
     await _users(db_session, *OTHERS)
     await _apps(db_session, USER_ID, 24, event=EventType.OFFER)
-    for user_id in OTHERS[:3]:
-        await _apps(db_session, user_id, 2)
+    await _apps(db_session, OTHERS[0], 6)
     body = (await async_client.get(URL)).json()
     assert body == {
-        # The floors the rate needs, the rule the page states.
-        'min_applications': 20,
-        'min_users': 5,
+        # The floor the rate needs, the rule the page states.
+        'min_users': 3,
         'items': [
             {
                 'platform_id': str(LINKEDIN),

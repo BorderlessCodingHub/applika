@@ -21,7 +21,7 @@ class PlatformInsightOut(BaseSchema):
     is_public: bool
     everyone: ReplyRateOut | None = Field(
         description=(
-            'null below min_applications applications from min_users '
+            'null when the applications come from fewer than min_users '
             'different users.'
         )
     )
@@ -31,11 +31,10 @@ class PlatformInsightOut(BaseSchema):
 
 
 class PlatformInsightsOut(BaseSchema):
-    min_applications: int = Field(
-        description="The floor: applications everyone's rate needs."
-    )
     min_users: int = Field(
-        description=('The floor: different users those applications come from.')
+        description=(
+            "The floor: different users everyone's applications must come from."
+        )
     )
     items: list[PlatformInsightOut] = Field(
         description=(

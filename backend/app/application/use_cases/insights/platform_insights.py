@@ -1,17 +1,15 @@
 """Each job platform's reply rate across Applika against the user's own
-(ADR-0029, R-031..R-035): ``GET /insights/platforms``.
+(ADR-0029, ADR-0031, R-031..R-035): ``GET /insights/platforms``.
 
-Everyone's rate covers all users and all time, and is sent only when it
-rests on ``INSIGHTS_MIN_APPLICATIONS`` applications from
-``INSIGHTS_MIN_USERS`` different users: below that the answer carries no
-number at all (``everyone: null``), whatever the user's own count. The
+Everyone's rate covers all users and all time, and is sent only when its
+applications come from ``INSIGHTS_MIN_USERS`` different users, however
+many applications there are: below that the answer carries no number at
+all (``everyone: null``), whatever the user's own count. The
 user's own rate covers their applications in every cycle, with no floor;
 ``you: null`` when they never applied there. Every platform the user can
 see is listed, whether anyone applied there or not. Best for everyone
-first. The answer carries the two floors: the page states the rule.
+first. The answer carries the floor: the page states the rule.
 """
-
-from dataclasses import dataclass
 
 from app.application.dto.insights import (
     PlatformInsightDTO,
@@ -25,28 +23,13 @@ from app.domain.repositories.platform_insight_repository import (
 )
 
 
-@dataclass(frozen=True)
-class InsightFloors:
-    applications: int
-    users: int
-
-    @classmethod
-    def from_settings(cls) -> 'InsightFloors':
-        return cls(
-            applications=envs.INSIGHTS_MIN_APPLICATIONS,
-            users=envs.INSIGHTS_MIN_USERS,
-        )
-
-
 def _rate(replied: int, applications: int) -> float:
     return replied / applications if applications else 0.0
 
 
-def everyone(
-    counts: PlatformCounts, floors: InsightFloors
-) -> ReplyRateDTO | None:
-    """Everyone's rate, or ``None`` below either floor."""
-    if counts.applications < floors.applications or counts.users < floors.users:
+def everyone(counts: PlatformCounts, min_users: int) -> ReplyRateDTO | None:
+    """Everyone's rate, or ``None`` below the floor."""
+    if counts.users < min_users:
         return None
     return ReplyRateDTO(
         applications=counts.applications,
@@ -68,7 +51,7 @@ def you(counts: PlatformCounts) -> ReplyRateDTO | None:
 
 
 def platform_insights(
-    rows: list[PlatformCounts], floors: InsightFloors
+    rows: list[PlatformCounts], min_users: int
 ) -> list[PlatformInsightDTO]:
     """One row per platform, best for everyone first (platforms below the
     floor last), then by name."""
@@ -77,7 +60,7 @@ def platform_insights(
             platform_id=row.platform_id,
             name=row.name,
             is_public=row.is_public,
-            everyone=everyone(row, floors),
+            everyone=everyone(row, min_users),
             you=you(row),
         )
         for row in rows
@@ -96,16 +79,17 @@ class PlatformInsightsUseCase:
     def __init__(
         self,
         repo: PlatformInsightRepository,
-        floors: InsightFloors | None = None,
+        min_users: int | None = None,
     ) -> None:
         self.repo = repo
-        self.floors = floors or InsightFloors.from_settings()
+        self.min_users = (
+            envs.INSIGHTS_MIN_USERS if min_users is None else min_users
+        )
 
     async def execute(self, user_id: int) -> PlatformInsightsDTO:
         return PlatformInsightsDTO(
-            min_applications=self.floors.applications,
-            min_users=self.floors.users,
+            min_users=self.min_users,
             items=platform_insights(
-                await self.repo.counts(user_id), self.floors
+                await self.repo.counts(user_id), self.min_users
             ),
         )

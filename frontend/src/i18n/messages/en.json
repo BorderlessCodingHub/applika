@@ -3107,7 +3107,7 @@
     "sortLabel": "Sort platforms",
     "sortBest": "Best for everyone",
     "sortMostUsed": "Most used by you",
-    "replyDefinition": "A reply is any interview, offer or denial, except a denial marked Ghosted. Everyone's rate shows once a platform has {apps, plural, one {# application} other {# applications}} from at least {people, plural, one {# person} other {# people}}. Your rate counts every cycle; drafts never count.",
+    "replyDefinition": "A reply is any interview, offer or denial, except a denial marked Ghosted. Everyone's rate shows once a platform has applications from at least {people, plural, one {# person} other {# people}}. Your rate counts every cycle; drafts never count.",
     "sample": "{apps, plural, one {# app} other {# apps}} · {people, plural, one {# person} other {# people}}",
     "sampleYours": "{count} yours",
     "colPlatform": "Platform",

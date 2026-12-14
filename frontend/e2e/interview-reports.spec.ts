@@ -1014,7 +1014,7 @@ test.describe("the company page, flags and platform insights", () => {
       .platforms.length;
     expect(visible).toBeGreaterThan(3);
     await expect(table.locator("[data-platform]")).toHaveCount(visible);
-    // No platform has 20 applications from 5 users on the e2e stack.
+    // Most platforms have no application from 3 users on the e2e stack.
     await expect(table).toContainText("Not enough data yet");
     await expect(
       page.getByText(/A reply is any interview, offer or denial/),

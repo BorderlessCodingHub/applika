@@ -4,7 +4,7 @@ title: Interview stage reports and job platform insights
 status: Approved
 owner: LuisMSoares
 created: 2026-12-08
-related-adrs: [0003, 0004, 0012, 0014, 0018, 0020, 0025, 0028, 0029]
+related-adrs: [0003, 0004, 0012, 0014, 0018, 0020, 0025, 0028, 0029, 0031]
 related-prds: [0003-statistics-reports-cycles.md, 0004-admin-supports-companies.md, 0008-steps-as-timeline.md, 0013-beta-features.md, 0016-close-with-event-and-teal-palette.md, 0021-phone-v2-redesign.md, 0023-retire-cli-for-mcp.md]
 design: docs/artifacts/interview-reports-platform-insights/
 ---
@@ -48,6 +48,8 @@ After the build, 2026-12-09, owner's words: "move funnel insigts to dashboard as
 - Q: Removing /insights: on phones, /insights is a tab (funnel, applications per week, days per step, Job platforms), and the phone dashboard has no funnel. Which widths lose the Insights page? → A: "Phones too" (option text: "Also drop the phone Insights tab and move its funnel into the phone Today board. That needs a new phone layout, so it's a bigger change."). The desktop page and the phone tab both go; `/insights` forwards to `/dashboard`; the tab bar keeps Today, Pipeline and Agenda; the phone's applications per week, days per step and active vs passive cards go with the tab.
 - Q: The desktop /insights page also holds the Job platforms card. Where does it go once the page is removed? → A: "Move to dashboard (Recommended)" (option text: "Show it on the dashboard beside the new Funnel panel, still beta-gated. Its 'See all' keeps opening /insights/platforms."). Below md it sits on Today under the funnel.
 - Q: Conversion rate (applications with an initial screening interview ÷ all applications) replaces Success rate on which screens? → A: "Everywhere" (option text: "Also the admin dashboard's global rate and the profile badge's 20% threshold switch to screening. More badges get earned, because reaching screening is easier than an offer.").
+
+After the build, 2026-12-14, owner's words: "i want to change one rule in the ADR-0029, in this document we fixed 20 applications with 5 distinct users, i want to lower this rule to only 3 distinct users with no 20 applications rule, if 3 distinct users made the review, we can already list the company in the platform (and just to make sure, do not expose the user names, only the review)". This replaces D5's floor (R-033, ADR-0031). The company report floor (R-016) was already 3 different users and does not change.
 
 ## Problem
 
@@ -100,7 +102,7 @@ Asking for a short report at the moment a user logs the next update captures tha
 - R-030 Through the MCP, interview types and stage types come from the managed lists, and the report fields and guidance exist only for users who have the reports feature. (Q2; design McpChanges)
 - R-031 The Insights screen gains a "Job platforms" card with three platforms, everyone's reply rate against the user's own, and "See all" opens a Platforms page that lists every platform. (Linear 152 scope 1, 2; D4) Since 2026-12-09 the card is on the dashboard (Today below md), beside the Funnel panel; the Insights screen is gone (Clarifications, "After the build").
 - R-032 A reply is any interview, offer or denial on an application, except a denial marked Ghosted; drafts never count. (D5)
-- R-033 Everyone's rate covers all users and all time, and shows only when the platform has at least 20 applications from at least 5 different users; below that the page says "Not enough data yet" and shows no number. (Linear 152 criteria; D5)
+- R-033 Everyone's rate covers all users and all time, and shows only when the platform's applications come from at least 3 different users, however many applications there are; below that the page says "Not enough data yet" and shows no number. (Linear 152 criteria; D5) Until 2026-12-14 the floor was 20 applications from 5 users (Clarifications, "After the build"; ADR-0031).
 - R-034 The user's own rate covers their applications in every cycle, with no floor, and says "You haven't applied here" when they have none. (Linear 152 scope 2; D5)
 - R-035 The card shows the three platforms the user used most, or the three best overall when they used none; the page sorts by best for everyone (the default) or most used by the user, and states what a reply is. (design insightRules)
 - R-036 Reports, the report prompts and the company page form one beta feature; platform insights forms a second beta feature; the admin screens are not gated. (rule beta-features; design companyRules 7, insightRules)
@@ -133,7 +135,7 @@ A user who has the platform insights feature sees, per platform, everyone's repl
 - A third user reports at a company: every visible report there shows at once. A report hidden or removed later can put the company back below the floor, and the section returns to "Not enough reports yet".
 - A closed or archived application: reports can still be shared, changed or skipped on it.
 - The same user flags a report twice: it counts once. After an admin restores a report, earlier flags no longer count toward hiding it; the users who flagged it still don't see it.
-- A platform used by 30 people but only 4 users: "Not enough data yet", even when the user's own count is high.
+- A platform with 30 applications but only 2 users: "Not enough data yet", even when the user's own count is high.
 - A user loses the reports feature: they stop being asked; their shared reports stay on company pages.
 
 ## Non-goals

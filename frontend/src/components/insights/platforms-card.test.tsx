@@ -49,8 +49,7 @@ const ROWS = [
 ];
 
 const answer = (items: PlatformInsight[]) => ({
-  min_applications: 20,
-  min_users: 5,
+  min_users: 3,
   items,
 });
 
