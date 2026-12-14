@@ -566,7 +566,8 @@
     "profile": "Profile",
     "admin": "Admin",
     "system": "System",
-    "mcp": "Applika MCP"
+    "mcp": "Applika MCP",
+    "companies": "Companies"
   },
   "userMenu": {
     "open": "Open account menu",
@@ -3119,5 +3120,38 @@
     "loading": "Loading the job platforms",
     "loadError": "Couldn't load the job platforms.",
     "retry": "Try again"
+  },
+  "companyMetrics": {
+    "title": "How applications go here",
+    "responseRate": "got a reply",
+    "days": "to the first reply",
+    "daysValue": "{days, plural, one {# day} other {# days}}",
+    "offerRate": "reached an offer",
+    "percent": "{value}%",
+    "unknown": "—",
+    "stagesTitle": "How far applications get",
+    "stageAria": "{stage}: {value}% of applications",
+    "notEnough": "Not enough data yet",
+    "notEnoughHint": "Numbers show once {count, plural, one {# user has} other {# different users have}} applied here, so nobody can be identified.",
+    "loadError": "Couldn't load the company's numbers.",
+    "loading": "Loading the company's numbers",
+    "total": "{count, plural, one {# application} other {# applications}}",
+    "rolesTitle": "Most applied roles",
+    "score": "Applika score",
+    "scoreHint": "Feedback to candidates · average {average}",
+    "above": "Above average",
+    "near": "Average",
+    "below": "Below average"
+  },
+  "companySearch": {
+    "title": "Companies",
+    "sub": "See how applications go at a company before you apply.",
+    "label": "Search companies",
+    "placeholder": "Company name",
+    "hint": "Type at least 2 letters.",
+    "empty": "No company found.",
+    "error": "Couldn't search companies.",
+    "more": "Showing the first {count}. Type more to narrow it down.",
+    "top": "Most applications"
   }
 }

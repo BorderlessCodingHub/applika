@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 
 import { CompanyHeader } from "@/components/company/company-header";
+import { CompanyMetricsSection } from "@/components/company/company-metrics";
 import { CompanyReports } from "@/components/company/company-reports";
 import { PhoneBackHref, PhoneTopBarEnd } from "@/components/layout/phone-shell";
 import { PhonePill } from "@/components/phone/phone-pill";
@@ -12,9 +13,8 @@ const APPLICATIONS_HREF = "/applications";
 
 /**
  * CompanyReports below md (R-014..R-018): the company's head and its
- * reports section, under the shell's back bar "Application", which returns
- * to the application the page was opened from (`?app=`), else the
- * Pipeline. The board's metrics card is not drawn (PRD 0024 Q1).
+ * metrics and reports, under the shell's back bar: "Application" back to the
+ * one the page was opened from (`?app=`), else "Companies", the search.
  */
 export function CompanyScreen({
   profile,
@@ -26,6 +26,7 @@ export function CompanyScreen({
   beta: boolean;
 }) {
   const tFeatures = useTranslations("features");
+  const tShell = useTranslations("phone.shell");
   return (
     <div
       data-slot="phone-company"
@@ -35,6 +36,7 @@ export function CompanyScreen({
       {applicationId ? (
         <PhoneBackHref
           href={`${APPLICATIONS_HREF}?focus=${encodeURIComponent(applicationId)}`}
+          label={tShell("application")}
         />
       ) : null}
       {beta ? (
@@ -43,6 +45,7 @@ export function CompanyScreen({
         </PhoneTopBarEnd>
       ) : null}
       <CompanyHeader name={profile.name} url={profile.url} layout="phone" />
+      <CompanyMetricsSection companyId={profile.id} layout="phone" />
       <CompanyReports companyId={profile.id} profile={profile} layout="phone" />
     </div>
   );

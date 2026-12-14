@@ -81,6 +81,7 @@ export const PHONE_SCREEN_PATHS: ReadonlySet<string> = new Set([
   "/cvs/new",
   "/applications/new-with-cv",
   "/applications/cv",
+  "/companies",
   "/companies/view",
   "/insights/platforms",
 ]);
@@ -137,15 +138,16 @@ const BOARD_PARENTS: Readonly<Record<string, PhoneBack>> = {
   // The screen returns to its application (`PhoneBackHref`, `?focus=<id>`).
   "/applications/cv": back("/applications", "phone.shell.application"),
   "/admin/features/view": back("/admin/features", "admin.nav.features"),
-  // CompanyReports: back to the application it was opened from
-  // (`PhoneBackHref`, `?focus=<id>`), else the Pipeline.
-  "/companies/view": back("/applications", "phone.shell.application"),
+  // CompanyReports: the company search; opened from an application, the
+  // screen sends it back there (`PhoneBackHref`, `?focus=<id>`).
+  "/companies/view": back("/companies", "nav.companies"),
   // The Job platforms card's "See all": back to Today, where the card is.
   "/insights/platforms": back("/dashboard", "phone.shell.today"),
 };
 
 /** Screens the Account hub opens: their boards return to it. */
 const ACCOUNT_CHILDREN: readonly string[] = [
+  "/companies",
   "/jobs",
   "/cvs",
   "/cycles",
@@ -178,6 +180,7 @@ export interface AccountHubRow {
   key:
     | "jobs"
     | "cvs"
+    | "companies"
     | "reports"
     | "cycles"
     | "profile"
@@ -193,6 +196,7 @@ export interface AccountHubRow {
 const WORKSPACE_ORDER = [
   ["jobs", "/jobs"],
   ["cvs", "/cvs"],
+  ["companies", "/companies"],
   ["reports", "/reports"],
   ["cycles", "/cycles"],
 ] as const;

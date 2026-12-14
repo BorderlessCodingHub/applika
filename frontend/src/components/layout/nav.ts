@@ -1,5 +1,6 @@
 import {
   Briefcase,
+  Building2,
   CalendarClock,
   FileText,
   History,
@@ -69,6 +70,11 @@ export const PRIMARY_NAV: NavItem[] = [
   entry("applications", { href: "/applications", icon: Briefcase }),
   entry("jobs", { href: "/jobs", icon: Search, feature: "jobs" }),
   entry("cvs", { href: "/cvs", icon: FileText, feature: "cvs" }),
+  entry("companies", {
+    href: "/companies",
+    icon: Building2,
+    feature: "interview_reports",
+  }),
   entry("agenda", { href: "/agenda", icon: CalendarClock }),
   entry("reports", {
     href: "/reports",

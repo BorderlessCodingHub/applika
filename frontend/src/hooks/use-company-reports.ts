@@ -42,6 +42,15 @@ export function useCompanyProfile(companyId: string | null) {
   });
 }
 
+/** `GET /companies/{id}/metrics` (ADR-0032). */
+export function useCompanyMetrics(companyId: string) {
+  return useQuery({
+    queryKey: ["company", companyId, "metrics"] as const,
+    queryFn: () => services.companies.getMetrics(companyId),
+    staleTime: 0,
+  });
+}
+
 /**
  * One stage's reports (`stage`: a stage type key, `outcomes`, or `null` for
  * all), newest stage first, `COMPANY_REPORTS_PAGE` at a time: each "Show

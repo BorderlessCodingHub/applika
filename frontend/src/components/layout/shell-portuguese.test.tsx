@@ -159,6 +159,7 @@ describe("shell in Portuguese", () => {
       [
         { key: "jobs", stage: "beta" },
         { key: "cvs", stage: "general" },
+        { key: "interview_reports", stage: "general" },
       ],
       { hasReportsBadge: true },
     );
@@ -173,6 +174,7 @@ describe("shell in Portuguese", () => {
       "Candidaturas",
       "Vagas Beta",
       "CVs",
+      "Empresas",
       "Agenda",
       "Relatórios",
       "Ciclos",
@@ -193,6 +195,7 @@ describe("shell in Portuguese", () => {
       "Applications",
       "Jobs",
       "CVs",
+      "Companies",
       "Agenda",
       "Reports",
       "Cycles",
