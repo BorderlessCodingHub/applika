@@ -27,6 +27,9 @@ class CreateCompanyUseCase:
         existing = await self.company_repo.find_visible_match(
             data.name, normalized_url, user_id
         )
+        existing = existing or await self.company_repo.find_public_by_key(
+            data.name, normalized_url
+        )
         if existing:
             return CompanyDTO.model_validate(existing), False
 

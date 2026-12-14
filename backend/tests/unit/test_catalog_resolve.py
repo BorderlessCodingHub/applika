@@ -47,8 +47,15 @@ async def test_ensure_platform_visible_invisible_id_is_404():
 # ---------------------------------------------------------------------------
 
 
-async def test_resolve_company_by_id_reuses_public():
+def _company_repo() -> AsyncMock:
+    """A repository that knows no other spelling (ADR-0032)."""
     company_repo = AsyncMock()
+    company_repo.find_public_by_key.return_value = None
+    return company_repo
+
+
+async def test_resolve_company_by_id_reuses_public():
+    company_repo = _company_repo()
     company_repo.get_visible.return_value = SimpleNamespace(id=1, name='Acme')
 
     result = await resolve_company(company_repo, 1, user_id=7)
@@ -57,7 +64,7 @@ async def test_resolve_company_by_id_reuses_public():
 
 
 async def test_resolve_company_invisible_id_is_404():
-    company_repo = AsyncMock()
+    company_repo = _company_repo()
     company_repo.get_visible.return_value = None
 
     with pytest.raises(ResourceNotFound, match='Company not found'):
@@ -65,7 +72,7 @@ async def test_resolve_company_invisible_id_is_404():
 
 
 async def test_resolve_company_free_text_when_url_is_none():
-    company_repo = AsyncMock()
+    company_repo = _company_repo()
 
     result = await resolve_company(
         company_repo, _company_input(url=None), user_id=7
@@ -77,7 +84,7 @@ async def test_resolve_company_free_text_when_url_is_none():
 
 
 async def test_resolve_company_reuses_own_private_match():
-    company_repo = AsyncMock()
+    company_repo = _company_repo()
     company_repo.find_visible_match.return_value = SimpleNamespace(
         id=5, name='Acme'
     )
@@ -89,7 +96,7 @@ async def test_resolve_company_reuses_own_private_match():
 
 
 async def test_resolve_company_creates_a_new_private_row_when_no_match():
-    company_repo = AsyncMock()
+    company_repo = _company_repo()
     company_repo.find_visible_match.return_value = None
     company_repo.create.return_value = SimpleNamespace(id=8, name='Acme')
 
@@ -102,7 +109,7 @@ async def test_resolve_company_creates_a_new_private_row_when_no_match():
 
 async def test_resolve_company_admin_gets_a_private_row_too():
     """Owner decision, 2026-09-25: no admin branch in company resolution."""
-    company_repo = AsyncMock()
+    company_repo = _company_repo()
     company_repo.find_visible_match.return_value = None
     company_repo.create.return_value = SimpleNamespace(id=9, name='Acme')
 
@@ -116,7 +123,7 @@ async def test_resolve_company_admin_gets_a_private_row_too():
 async def test_resolve_company_race_re_reads_instead_of_failing():
     """Two requests create the same visible company at once; the loser's
     insert hits the unique index and is read back instead of raising."""
-    company_repo = AsyncMock()
+    company_repo = _company_repo()
     company_repo.find_visible_match.side_effect = [
         None,
         SimpleNamespace(id=8, name='Acme'),
@@ -131,7 +138,7 @@ async def test_resolve_company_race_re_reads_instead_of_failing():
 
 
 async def test_resolve_company_race_reraises_when_still_not_found():
-    company_repo = AsyncMock()
+    company_repo = _company_repo()
     company_repo.find_visible_match.side_effect = [None, None]
     company_repo.create.side_effect = ResourceConflict(
         'duplicate', ErrorCode.CAT_COMPANY_EXISTS
@@ -142,7 +149,7 @@ async def test_resolve_company_race_reraises_when_still_not_found():
 
 
 async def test_resolve_company_normalizes_the_url_before_matching():
-    company_repo = AsyncMock()
+    company_repo = _company_repo()
     company_repo.find_visible_match.return_value = SimpleNamespace(
         id=2, name='Acme'
     )
@@ -155,3 +162,31 @@ async def test_resolve_company_normalizes_the_url_before_matching():
 
     args, _ = company_repo.find_visible_match.call_args
     assert args[1] == 'https://www.linkedin.com/company/acme'
+
+
+async def test_resolve_company_free_text_links_a_known_spelling():
+    """The id is the public company's, the text stays as typed (ADR-0032)."""
+    company_repo = _company_repo()
+    company_repo.find_public_by_key.return_value = SimpleNamespace(
+        id=3, name='Acme Corp'
+    )
+
+    result = await resolve_company(
+        company_repo, _company_input(name='acme', url=None), user_id=7
+    )
+
+    assert result == (3, 'acme')
+    company_repo.create.assert_not_called()
+
+
+async def test_resolve_company_reuses_a_public_company_spelled_another_way():
+    company_repo = _company_repo()
+    company_repo.find_visible_match.return_value = None
+    company_repo.find_public_by_key.return_value = SimpleNamespace(
+        id=3, name='Acme Corp'
+    )
+
+    result = await resolve_company(company_repo, _company_input(), user_id=7)
+
+    assert result == (3, 'Acme Corp')
+    company_repo.create.assert_not_called()

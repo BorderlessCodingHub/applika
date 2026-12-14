@@ -45,7 +45,9 @@ async def resolve_company(
       ``user_id`` - admins included, there is no admin branch here (owner
       decision, 2026-09-25). A same-instant race that loses the create's own
       unique index is read back instead of failing the request.
-    * ``{name, url: null}`` stays free text: no row, no id (R-024-3).
+    * ``{name, url: null}`` keeps the typed text and creates no row
+      (R-024-3); a spelling of a known public company links to it
+      (ADR-0032).
     """
     if isinstance(company, int):
         existing = await company_repo.get_visible(company, user_id)
@@ -56,7 +58,10 @@ async def resolve_company(
         return existing.id, existing.name
 
     if company.url is None:
-        return None, company.name
+        # ADR-0032: a known spelling links to its public company; the text
+        # the user typed is kept.
+        known = await company_repo.find_public_by_key(company.name)
+        return (known.id if known else None), company.name
 
     normalized_url = normalize_company_url(str(company.url))
 
@@ -65,6 +70,11 @@ async def resolve_company(
     )
     if existing:
         return existing.id, existing.name
+
+    # ADR-0032: the same company spelled another way, at the same address.
+    known = await company_repo.find_public_by_key(company.name, normalized_url)
+    if known:
+        return known.id, known.name
 
     create_dto = CompanyCreateDTO(
         name=company.name, url=company.url, created_by=user_id

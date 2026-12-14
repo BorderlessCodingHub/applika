@@ -5,8 +5,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.application.dto.company import CompanyCreateDTO
 from app.core.error_codes import ErrorCode
 from app.core.exceptions import ResourceConflict
-from app.domain.models import CompanyModel
+from app.domain.models import CompanyAliasModel, CompanyModel
 from app.domain.repositories.catalog_visibility import visible_to
+from app.lib.company_names import company_key, company_site
 
 
 class CompanyRepository:
@@ -73,6 +74,36 @@ class CompanyRepository:
         if exclude_id is not None:
             query = query.where(CompanyModel.id != exclude_id)
         return await self.session.scalar(query)
+
+    async def find_public_by_key(
+        self, name: str, url: str | None = None
+    ) -> CompanyModel | None:
+        """The one public company this spelling names (ADR-0032): by its
+        name's key or a recorded alias, and by its address when ``url`` is
+        given. ``None`` when none or more than one matches."""
+        key = company_key(name)
+        if key is None:
+            return None
+        rows = await self.session.scalars(
+            select(CompanyModel).where(
+                CompanyModel.is_active.is_(True),
+                CompanyModel.is_public.is_(True),
+            )
+        )
+        aliased = await self.session.scalar(
+            select(CompanyAliasModel.company_id).where(
+                CompanyAliasModel.alias_key == key
+            )
+        )
+        matches = [
+            row
+            for row in rows
+            if row.id == aliased or company_key(row.name) == key
+        ]
+        if url is not None:
+            site = company_site(url)
+            matches = [m for m in matches if company_site(m.url) == site]
+        return matches[0] if len(matches) == 1 else None
 
     async def get_by_id_unfiltered(self, id: int) -> CompanyModel | None:
         return await self.session.scalar(
