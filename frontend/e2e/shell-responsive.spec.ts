@@ -32,10 +32,10 @@ const COOKIE_NOTICE = '[role="dialog"][aria-label="Cookie notice"]';
 const MCP_BANNER = '[role="region"][aria-label="Applika MCP announcement"]';
 
 /**
- * The primary entries a non-admin sees, in display order. "Jobs", "CVs" and
- * "Companies" are there because the seeded `e2e-user` is on the `jobs`, `cvs`
- * and `interview_reports` beta lists (the e2e seed); each list a user is off
- * takes one entry away.
+ * The primary entries a non-admin sees, in display order. "Jobs" and "CVs"
+ * are there because the seeded `e2e-user` is on the `jobs` and `cvs` beta
+ * lists (the e2e seed); each list a user is off takes one entry away.
+ * "Companies" is every user's (ADR-0033).
  *
  * Kept BY HAND rather than derived from `PRIMARY_NAV`: this suite asserts tab
  * order and hit-testing against the list, so a derived copy would follow an
@@ -309,8 +309,8 @@ test.describe("below md the phone shell carries a bottom tab bar", () => {
   }) => {
     await openPhone(page, "/account");
 
-    // e2e-user is on the jobs, cvs and interview_reports beta lists and holds
-    // PSP (the seed).
+    // e2e-user is on the jobs and cvs beta lists and holds PSP (the seed);
+    // Companies is every user's (ADR-0033).
     await expect(workspaceRows(page)).toHaveCount(5);
     for (const [index, name] of [
       "Jobs",
@@ -544,7 +544,8 @@ test.describe("at md and above the shell renders a fixed rail", () => {
     // three tests away instead of here, naming the real cause.
     // PRD 0013: the Jobs link's TEXT also holds its "Beta" badge while the
     // seeded user's `jobs` is in beta; its accessible name stays "Jobs". The
-    // CVs link does the same while `cvs` is in beta, and the Companies link while `interview_reports` is.
+    // CVs link does the same while `cvs` is in beta. Companies is every
+    // user's, with no badge (ADR-0033).
     await expect(
       primary.getByRole("link"),
       "the rail's entries no longer match PRIMARY_LABELS — update the constant to mirror PRIMARY_NAV in src/components/layout/nav.ts",
@@ -554,9 +555,7 @@ test.describe("at md and above the shell renders a fixed rail", () => {
           ? /^Jobs(?: Beta)?$/
           : label === "CVs"
             ? /^CVs(?: Beta)?$/
-            : label === "Companies"
-              ? /^Companies(?: Beta)?$/
-              : label,
+            : label,
       ),
     );
 

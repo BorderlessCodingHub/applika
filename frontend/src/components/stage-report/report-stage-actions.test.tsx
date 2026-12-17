@@ -29,16 +29,9 @@ describe("ReportStageActions — statuses on the application screen (R-013)", ()
     },
   );
 
-  it("shows nothing for a stage never asked (no feature, or logged before it)", () => {
-    const { container } = render(
-      <ReportStageActions status={null} onReport={() => {}} />,
-    );
-    expect(container).toBeEmptyDOMElement();
-  });
-
-  it("a stage logged before the feature can still be reported, with no pill", async () => {
+  it("a stage logged before reports existed can still be reported, with no pill", async () => {
     const onReport = vi.fn();
-    render(<ReportStageActions status={null} canReport onReport={onReport} />);
+    render(<ReportStageActions status={null} onReport={onReport} />);
     expect(
       screen.queryByText(/pending|skipped|reported|scheduled/i),
     ).toBeNull();

@@ -27,25 +27,20 @@ import type { MyFeature } from "@/services/types/features";
 
 const hrefsOf = (items: NavItem[]) => items.map((item) => item.href);
 
-/** Companies is gated on `interview_reports` (ADR-0032). */
-const COMPANIES: MyFeature = { key: "interview_reports", stage: "general" };
 /** The cases written before PRD 0013 run with every gate released: 9 entries, no badge. */
 const ALL_GENERAL: MyFeature[] = [
-  COMPANIES,
   { key: "jobs", stage: "general" },
   { key: "cvs", stage: "general" },
 ];
 /** `jobs` in beta, `cvs` released: 9 entries, the one badge on Jobs. */
 const JOBS_BETA: MyFeature[] = [
-  COMPANIES,
   { key: "jobs", stage: "beta" },
   { key: "cvs", stage: "general" },
 ];
-const CVS_GENERAL: MyFeature[] = [COMPANIES, { key: "cvs", stage: "general" }];
-const JOBS_ONLY: MyFeature[] = [COMPANIES, { key: "jobs", stage: "general" }];
-const CVS_BETA: MyFeature[] = [COMPANIES, { key: "cvs", stage: "beta" }];
+const CVS_GENERAL: MyFeature[] = [{ key: "cvs", stage: "general" }];
+const JOBS_ONLY: MyFeature[] = [{ key: "jobs", stage: "general" }];
+const CVS_BETA: MyFeature[] = [{ key: "cvs", stage: "beta" }];
 const BOTH_BETA: MyFeature[] = [
-  COMPANIES,
   { key: "jobs", stage: "beta" },
   { key: "cvs", stage: "beta" },
 ];
@@ -466,15 +461,15 @@ describe("the CVs entry behind the cvs feature (PRD 0015)", () => {
     expect(cvs.feature).toBe("cvs");
   });
 
-  it("counts 6 entries with neither feature, 8 with one, 9 with both", () => {
-    expect(navItemsFor(false, NO_FEATURES, BADGE)).toHaveLength(6);
+  it("counts 7 entries with neither feature, 8 with one, 9 with both", () => {
+    expect(navItemsFor(false, NO_FEATURES, BADGE)).toHaveLength(7);
     expect(navItemsFor(false, JOBS_ONLY, BADGE)).toHaveLength(8);
     expect(navItemsFor(false, CVS_GENERAL, BADGE)).toHaveLength(8);
     expect(navItemsFor(false, ALL_GENERAL, BADGE)).toHaveLength(9);
   });
 
   it("adds Admin on top of each count for an admin", () => {
-    expect(navItemsFor(true, NO_FEATURES, BADGE)).toHaveLength(7);
+    expect(navItemsFor(true, NO_FEATURES, BADGE)).toHaveLength(8);
     expect(navItemsFor(true, JOBS_ONLY, BADGE)).toHaveLength(9);
     expect(navItemsFor(true, ALL_GENERAL, BADGE)).toHaveLength(10);
     expect(navItemsFor(true, ALL_GENERAL, BADGE).at(-1)).toBe(ADMIN_NAV);
@@ -490,12 +485,13 @@ describe("the CVs entry behind the cvs feature (PRD 0015)", () => {
     );
   });
 
-  it("renders the 6 ungated entries with neither feature", () => {
+  it("renders the 7 ungated entries with neither feature", () => {
     renderNav("/dashboard", navItemsFor(false, NO_FEATURES, BADGE));
 
     expect(primaryLinks()).toEqual([
       "/dashboard",
       "/applications",
+      "/companies",
       "/agenda",
       "/reports",
       "/cycles",

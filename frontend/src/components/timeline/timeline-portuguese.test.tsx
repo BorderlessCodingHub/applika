@@ -236,8 +236,10 @@ describe("timeline in Portuguese", () => {
       "Corrija os campos destacados antes de encerrar",
     );
 
-    // Back to an interview: it saves, and the toast is Portuguese.
+    // Back to an interview, not yet held (every user is asked since
+    // ADR-0033): it saves, and the toast is Portuguese.
     await user.click(within(dialog).getByRole("radio", { name: "Entrevista" }));
+    await user.click(within(dialog).getByRole("button", { name: "Ainda não" }));
     await user.click(
       within(dialog).getByRole("button", { name: "Adicionar evento" }),
     );

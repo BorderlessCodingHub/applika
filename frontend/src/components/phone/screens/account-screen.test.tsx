@@ -237,6 +237,7 @@ describe("AccountScreen", () => {
     expect(links.map((link) => link.getAttribute("href"))).toEqual([
       "/jobs",
       "/cvs",
+      "/companies",
       "/reports",
       "/cycles",
     ]);
@@ -330,7 +331,8 @@ describe("AccountScreen", () => {
     const names = within(workspace())
       .getAllByRole("link")
       .map((link) => link.getAttribute("href"));
-    expect(names).toEqual(["/cvs", "/cycles"]);
+    // Companies is open to every user (ADR-0033).
+    expect(names).toEqual(["/cvs", "/companies", "/cycles"]);
     expect(
       within(workspace()).getByRole("link", { name: "CVs" }),
     ).not.toHaveAccessibleDescription();
