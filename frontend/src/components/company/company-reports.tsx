@@ -12,6 +12,7 @@ import {
   useReportStage,
 } from "@/components/company/report-card";
 import { ReportSummary } from "@/components/company/report-summary";
+import { CARD_SURFACE } from "@/components/company/surfaces";
 import { chipClass } from "@/components/stage-report/report-ui";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -57,8 +58,10 @@ export function NotEnoughReports({
     <div
       data-slot="company-not-enough"
       className={cn(
-        "flex flex-col items-center gap-1 rounded-[20px] border border-dashed border-border-strong text-center",
-        layout === "desktop" ? "px-6 py-10" : "px-5 py-8",
+        "flex flex-col items-center gap-1 border border-dashed border-border-strong text-center",
+        layout === "desktop"
+          ? "rounded-xl px-6 py-10"
+          : "rounded-[20px] px-5 py-8",
       )}
     >
       <p className="text-base font-semibold">{t("notEnoughReports")}</p>
@@ -251,7 +254,10 @@ function ReportList({
       {reports.isError ? (
         <div
           role="alert"
-          className="flex flex-col items-start gap-2 rounded-[20px] bg-surface p-4 shadow-card"
+          className={cn(
+            "flex flex-col items-start gap-2 p-4",
+            CARD_SURFACE[layout],
+          )}
         >
           <p className="text-sm font-semibold">{t("loadError")}</p>
           <p className="text-[13px] text-muted-foreground">
@@ -272,13 +278,20 @@ function ReportList({
           aria-label={t("loading")}
           className="flex flex-col gap-3"
         >
-          <Skeleton className="h-28 rounded-[20px]" />
-          <Skeleton className="h-28 rounded-[20px]" />
+          <Skeleton
+            className={cn("h-28", desktop ? "rounded-xl" : "rounded-[20px]")}
+          />
+          <Skeleton
+            className={cn("h-28", desktop ? "rounded-xl" : "rounded-[20px]")}
+          />
         </div>
       ) : items.length === 0 ? (
         <p
           data-slot="company-empty-stage"
-          className="rounded-[20px] bg-surface p-4 text-center text-[13px] leading-[1.45] text-muted-foreground shadow-card"
+          className={cn(
+            "p-4 text-center text-[13px] leading-[1.45] text-muted-foreground",
+            CARD_SURFACE[layout],
+          )}
         >
           {t("emptyStage")}
         </p>
@@ -304,8 +317,10 @@ function ReportList({
             if (!reports.isFetchingNextPage) void reports.fetchNextPage();
           }}
           className={cn(
-            "flex h-[52px] cursor-pointer items-center justify-center gap-2 rounded-2xl border-0 bg-muted px-5 text-[15px] font-semibold text-foreground",
-            desktop ? "w-[200px] self-center" : "w-full",
+            "flex cursor-pointer items-center justify-center gap-2 border-0 bg-muted px-5 font-semibold text-foreground",
+            desktop
+              ? "h-10 w-[200px] self-center rounded-md text-sm"
+              : "h-[52px] w-full rounded-2xl text-[15px]",
           )}
         >
           {reports.isFetchingNextPage ? (

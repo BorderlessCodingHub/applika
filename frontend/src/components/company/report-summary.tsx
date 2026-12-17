@@ -2,14 +2,13 @@
 
 import { useLocale, useTranslations } from "next-intl";
 
+import { CARD_SURFACE } from "@/components/company/surfaces";
 import { useFormatNumber } from "@/i18n/format-number";
 import { endedCounts, localName, topicLabel } from "@/lib/company-reports";
 import { cn } from "@/lib/utils";
 import type { CompanyProfile } from "@/services/interfaces/i-company-service";
 
 type Summary = Extract<CompanyProfile, { enough_reports: true }>["summary"];
-
-const CARD = "flex flex-col rounded-[20px] bg-surface p-4 shadow-card";
 
 const STEPS = [1, 2, 3, 4, 5] as const;
 
@@ -27,6 +26,11 @@ export function ReportSummary({
   layout: "phone" | "desktop";
 }) {
   const desktop = layout === "desktop";
+  const card = cn(
+    "flex flex-col",
+    CARD_SURFACE[layout],
+    desktop ? "p-5" : "p-4",
+  );
   const t = useTranslations("companyPage");
   const locale = useLocale();
   const formatNumber = useFormatNumber();
@@ -35,7 +39,7 @@ export function ReportSummary({
   return (
     <>
       {summary.stages.length > 0 ? (
-        <div data-slot="company-stages" className={`${CARD} gap-3`}>
+        <div data-slot="company-stages" className={cn(card, "gap-3")}>
           <p className="text-sm font-semibold">{t("stagesTitle")}</p>
           <div
             className={cn(
@@ -83,7 +87,7 @@ export function ReportSummary({
                 <div
                   key={stage.stage_type}
                   data-stage={stage.stage_type}
-                  className="flex min-w-0 flex-col gap-2 rounded-[14px] bg-background p-3"
+                  className="flex min-w-0 flex-col gap-2 rounded-lg border bg-background p-3"
                 >
                   <span className="truncate text-xs font-semibold">{name}</span>
                   {figures}
@@ -108,7 +112,7 @@ export function ReportSummary({
         </div>
       ) : null}
 
-      <div data-slot="company-topics" className={`${CARD} gap-2.5`}>
+      <div data-slot="company-topics" className={cn(card, "gap-2.5")}>
         {summary.top_topics.length > 0 ? (
           <>
             <p className="text-sm font-semibold">{t("topicsTitle")}</p>

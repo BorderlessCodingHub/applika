@@ -11,6 +11,7 @@ import {
   CompanySummary,
 } from "@/components/company/company-metrics";
 import { CompanyReports } from "@/components/company/company-reports";
+import { CARD_SURFACE } from "@/components/company/surfaces";
 import { YourApplication } from "@/components/company/your-application";
 import { NotFoundMessage } from "@/components/layout/not-found-message";
 import { CompanyScreen } from "@/components/phone/screens/company-screen";
@@ -20,6 +21,7 @@ import { useCompanyProfile } from "@/hooks/use-company-reports";
 import { useIsPhone } from "@/hooks/use-is-phone";
 import { apiStatus } from "@/hooks/use-jobs";
 import { errorWords } from "@/lib/api-error-message";
+import { cn } from "@/lib/utils";
 import type { CompanyProfile } from "@/services/interfaces/i-company-service";
 
 /**
@@ -72,8 +74,8 @@ export function CompanyViewPage() {
         aria-label={t("loading")}
         className="flex flex-col gap-4 px-5 py-6"
       >
-        <Skeleton className="h-16 w-64 rounded-[20px]" />
-        <Skeleton className="h-40 rounded-[20px]" />
+        <Skeleton className="h-16 w-64 rounded-xl" />
+        <Skeleton className="h-40 rounded-xl" />
       </div>
     );
   }
@@ -118,7 +120,12 @@ function CompanyDesktop({
         <span aria-hidden="true">{" › "}</span>
         {t("crumbCompany")}
       </p>
-      <div className="flex flex-wrap items-center gap-5 rounded-[20px] bg-surface p-6 shadow-card">
+      <div
+        className={cn(
+          "flex flex-wrap items-center gap-5 p-6",
+          CARD_SURFACE.desktop,
+        )}
+      >
         <div className="min-w-0 flex-[1_1_320px]">
           <CompanyHeader
             name={profile.name}

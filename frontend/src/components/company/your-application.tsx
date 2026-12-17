@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 
+import { LinkButton } from "@/components/ui/button";
 import { useApplicationById } from "@/hooks/use-applications";
 import { parseDayKey } from "@/lib/phone-format";
 import { cn } from "@/lib/utils";
@@ -52,25 +53,26 @@ export function YourApplication({
     <div
       data-slot="company-your-application"
       className={cn(
-        "flex min-w-[240px] flex-[0_1_300px] items-center gap-3 rounded-[14px] border border-border bg-background px-3.5 py-3",
+        "flex min-w-[240px] flex-[0_1_300px] items-center gap-3 rounded-lg border bg-background px-3.5 py-3",
         className,
       )}
     >
       {words}
-      <Link
+      <LinkButton
         href={href}
+        size="sm"
         aria-label={`${t("openApplication")}: ${application.role}`}
-        className="flex-none rounded-[10px] bg-primary px-3 py-2 text-[13px] font-semibold text-primary-foreground no-underline hover:bg-primary/90 hover:text-primary-foreground"
+        className="flex-none no-underline"
       >
         {t("openApplication")}
-      </Link>
+      </LinkButton>
     </div>
   ) : (
     <Link
       href={href}
       data-slot="company-your-application"
       className={cn(
-        "flex min-h-[52px] items-center gap-2.5 rounded-[14px] border border-border bg-surface px-3 py-2 text-foreground no-underline hover:text-foreground",
+        "flex min-h-[52px] items-center gap-2.5 rounded-xl border border-border bg-surface px-3 py-2 text-foreground no-underline hover:text-foreground",
         className,
       )}
     >

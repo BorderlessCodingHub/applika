@@ -61,10 +61,7 @@ function DashboardDesktopPage() {
           layout="desktop"
           className="flex-[999_1_520px] rounded-xl border bg-card p-5 shadow-sm"
         />
-        <TopCompaniesCard
-          layout="desktop"
-          className="flex-[1_1_300px] rounded-xl border bg-card p-5 shadow-sm"
-        />
+        <TopCompaniesCard layout="desktop" className="flex-[1_1_300px]" />
       </div>
     </div>
   );

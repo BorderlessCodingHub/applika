@@ -150,3 +150,28 @@ describe("CompaniesPage at md and up", () => {
     ).toBeInTheDocument();
   });
 });
+
+describe("the score bands", () => {
+  it("stay inside 0 to 100 when the average sits near an end", async () => {
+    listTop.mockResolvedValue([
+      {
+        id: "c1",
+        name: "Contoso",
+        applications: 3,
+        score: 0,
+        average_score: 0,
+      },
+    ]);
+    const { viewport } = renderPhonePage(<CompaniesPage />);
+    viewport.setPhone(false);
+
+    const heading = await screen.findByRole("heading", {
+      name: "What the Applika score means",
+    });
+    const card = heading.closest("section")!;
+    expect(card).toHaveTextContent("Above average: 6 and up");
+    expect(card).toHaveTextContent("Average: 0 to 5");
+    expect(card).not.toHaveTextContent("Below average");
+    expect(card).not.toHaveTextContent("-");
+  });
+});
