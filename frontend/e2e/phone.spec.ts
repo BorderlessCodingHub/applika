@@ -1703,7 +1703,7 @@ test.describe("the account area, jobs and CVs below md", () => {
     await skillsToggle.click();
     await expect(skills).toHaveAttribute("data-open", "true");
     await expectItemActions44(skills, 3);
-    await expectPhoneTargets(page, 23, [KEYWORD_CHIPS]);
+    await expectPhoneTargets(page, 22, [KEYWORD_CHIPS]);
     await expectNoSidewaysScroll(page);
 
     // The copy's PDF, typeset by the server: a read.
