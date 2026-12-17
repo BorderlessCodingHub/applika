@@ -1,6 +1,6 @@
 """The server's instructions per caller (ADR-0029, R-029, R-030): the
-reports part only with ``interview_reports``, the interview type table
-from the managed list on every request."""
+reports part for every caller (ADR-0033), the interview type table from
+the managed list on every request."""
 
 from dataclasses import replace
 from datetime import UTC, datetime
@@ -20,49 +20,33 @@ TYPES = (
 )
 
 
-def _caller(has_reports: bool) -> McpCaller:
+def _caller() -> McpCaller:
     user = UserDTO(
         id=1, username='u', email='u@u.com', created_at=datetime.now(UTC)
     )
     return McpCaller(
         McpPrincipal(user, 9, frozenset(McpScope)),
         has_cvs=False,
-        has_reports=has_reports,
         interview_types=TYPES,
-        stage_types=('technical', 'final', 'other') if has_reports else (),
+        stage_types=('technical', 'final', 'other'),
     )
 
 
-def test_the_reports_part_is_cut_without_the_feature():
-    text = build_instructions(_caller(False))
-    assert '## 6. Interview reports' not in text
-    assert 'pending_report' not in text
-    assert 'occurred' not in text
-    assert 'EVT-1017' not in text
-    assert 'reports:start' not in text
-    assert 'reports:end' not in text
-    # Numbered as they stand: no gap where the reports part was.
-    assert '## 6. Closing and reopening' in text
-    assert '## 7. Common workflows' in text
-    assert '## 8.' not in text
-
-
 def test_the_sections_run_without_a_gap_for_every_caller():
-    for has_reports in (False, True):
-        for has_cvs in (False, True):
-            caller = replace(_caller(has_reports), has_cvs=has_cvs)
-            text = build_instructions(caller)
-            numbers = [
-                int(line.split('.')[0].removeprefix('## '))
-                for line in text.splitlines()
-                if line.startswith('## ') and line[3].isdigit()
-            ]
-            assert numbers == list(range(1, len(numbers) + 1)), numbers
-            assert numbers[-1] == 5 + has_reports + 2 + has_cvs
+    for has_cvs in (False, True):
+        caller = replace(_caller(), has_cvs=has_cvs)
+        text = build_instructions(caller)
+        numbers = [
+            int(line.split('.')[0].removeprefix('## '))
+            for line in text.splitlines()
+            if line.startswith('## ') and line[3].isdigit()
+        ]
+        assert numbers == list(range(1, len(numbers) + 1)), numbers
+        assert numbers[-1] == 8 + has_cvs
 
 
 def test_the_reports_part_always_ask_never_force():
-    text = build_instructions(_caller(True))
+    text = build_instructions(_caller())
     assert '## 6. Interview reports — always ask, never force' in text
     assert '## 7. Closing and reopening' in text
     assert 'ask for it every time' in text
@@ -80,7 +64,7 @@ def test_the_reports_part_always_ask_never_force():
 
 
 def test_the_type_table_comes_from_the_caller_on_every_request():
-    with_reports = build_instructions(_caller(True))
+    with_reports = build_instructions(_caller())
     assert (
         '| `pair_programming` | Pair programming | Par | `technical` |'
         in with_reports
@@ -89,23 +73,20 @@ def test_the_type_table_comes_from_the_caller_on_every_request():
         '| `unknown` | Unknown | Desconhecido | `other` (stage_name required) |'
         in (with_reports)
     )
-    without = build_instructions(_caller(False))
-    assert '| `technical` | Technical | Técnica |' in without
-    assert 'pre-fills stage' not in without
     # An admin's new type shows at once: the table is the caller's.
     added = replace(
-        _caller(False),
+        _caller(),
         interview_types=(
             *TYPES,
             McpInterviewType('panel', 'Panel', 'Painel', 'other'),
         ),
     )
-    assert '| `panel` | Panel | Painel |' in build_instructions(added)
+    assert '| `panel` | Panel | Painel | `other`' in build_instructions(added)
 
 
 def test_admin_typed_names_stay_one_table_cell():
     odd = replace(
-        _caller(True),
+        _caller(),
         interview_types=(
             McpInterviewType(
                 'panel', 'Panel | live\ncoding', 'Painel', 'other'

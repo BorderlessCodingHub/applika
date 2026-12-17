@@ -27,7 +27,6 @@ from tests.features_seed import (
     enrol,
     opt_out,
     seed_cvs_feature,
-    seed_interview_reports_feature,
     seed_jobs_feature,
     seed_platform_insights_feature,
 )
@@ -761,14 +760,13 @@ async def test_e2e_seed_reset_against_postgres(
 ):
     """Whatever a crashed spec left - released, the Discord user listed,
     the admin opted out - one reset gives the same state, for ``jobs``,
-    ``cvs``, ``interview_reports`` and ``platform_insights`` alike."""
+    ``cvs`` and ``platform_insights`` alike."""
     from app.scripts import seed_e2e
 
     cvs = await seed_cvs_feature(db_session)
-    reports = await seed_interview_reports_feature(db_session)
     insights = await seed_platform_insights_feature(db_session)
     discord_id = (await add_users(db_session, ['e2e-discord']))[0]
-    for feature_id in (jobs, cvs, reports, insights):
+    for feature_id in (jobs, cvs, insights):
         await enrol(db_session, discord_id, feature_id)
         await opt_out(db_session, ADMIN_ID, feature_id)
     await db_session.execute(
@@ -793,7 +791,6 @@ async def test_e2e_seed_reset_against_postgres(
     ).all()
     assert [(f.key, f.stage, f.released_at) for f in features] == [
         ('cvs', 'beta', None),
-        ('interview_reports', 'beta', None),
         ('jobs', 'beta', None),
         ('platform_insights', 'beta', None),
     ]
@@ -809,7 +806,6 @@ async def test_e2e_seed_reset_against_postgres(
         sorted([
             (jobs, USER_ID, ADMIN_ID),
             (cvs, USER_ID, ADMIN_ID),
-            (reports, USER_ID, ADMIN_ID),
             (insights, USER_ID, ADMIN_ID),
         ])
     )

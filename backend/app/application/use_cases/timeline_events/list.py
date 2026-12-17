@@ -23,9 +23,9 @@ class ListTimelineEventsUseCase:
 
     Ownership is checked against the parent application first: one that
     does not exist or belongs to another user is a 404 (ADR 0004). Reads are
-    allowed whatever the lifecycle state; only writes are guarded. With the
-    reports feature (``reports_enabled``) each event carries ``occurred``,
-    its report status and the user's own report; without it, none of them
+    allowed whatever the lifecycle state; only writes are guarded. Each
+    event carries ``occurred``, its report status and the user's own report
+    (ADR-0029); built without a report repository, none of them
     (``occurred`` is ``null`` even when one was stored).
     """
 
@@ -40,7 +40,7 @@ class ListTimelineEventsUseCase:
         self.report_repo = report_repo
 
     async def execute(
-        self, application_id: int, user_id: int, reports_enabled: bool = False
+        self, application_id: int, user_id: int
     ) -> list[TimelineEventDTO]:
         application = await self.application_repo.get_by_id_and_user_id(
             application_id, user_id
@@ -53,7 +53,7 @@ class ListTimelineEventsUseCase:
         events = await self.timeline_event_repo.list_by_application(
             application_id
         )
-        if not reports_enabled or self.report_repo is None:
+        if self.report_repo is None:
             return [
                 TimelineEventDTO.model_validate(event).model_copy(
                     update={'occurred': None}

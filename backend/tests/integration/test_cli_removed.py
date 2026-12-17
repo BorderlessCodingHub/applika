@@ -406,9 +406,14 @@ async def test_every_application_answer_drops_the_cli_only_fields(
     created = await async_client.post('/applications', json=payload)
     assert created.status_code == 201, created.text
     app_id = created.json()['id']
-    await async_client.post(
+    interview = await async_client.post(
         f'/applications/{app_id}/timeline',
         json={'event_type': 'interview', 'event_date': '2025-12-02'},
+    )
+    # Skipped, so its report does not hold the close (EVT-1017, ADR-0029).
+    await async_client.put(
+        f'/applications/{app_id}/timeline/{interview.json()["id"]}/report',
+        json={'skipped': True},
     )
 
     answers = [

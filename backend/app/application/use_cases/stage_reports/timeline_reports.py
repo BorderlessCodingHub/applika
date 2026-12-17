@@ -13,11 +13,8 @@ offer or a denial, or back) after this write checked its answer keeps no
 answer from it: the stage is asked anew, and the write itself goes on, as
 if the edit had come just after it.
 
-Without ``interview_reports`` a write carries none of it: ``occurred``,
-``report`` and ``pending_report`` are refused with 422 GEN-1003 (a value
-the caller may not send, ADR-0018), nothing is guarded and ``occurred``
-stays NULL. With it, an interview without ``occurred`` is not happened yet
-and an offer or a denial always happened.
+Every user has stage reports (ADR-0033): an interview without
+``occurred`` is not happened yet and an offer or a denial always happened.
 """
 
 from collections.abc import Sequence
@@ -27,7 +24,6 @@ from app.application.dto.stage_report import (
     OwnReportDTO,
     PendingAnswerDTO,
     ReportInputDTO,
-    ReportRequestDTO,
 )
 from app.application.dto.timeline_event import TimelineEventDTO
 from app.application.use_cases.stage_reports.answer_stage import (
@@ -56,26 +52,11 @@ from app.domain.repositories.timeline_event_repository import (
     TimelineEventRepository,
 )
 
-NOT_AVAILABLE = (
-    'occurred, report and pending_report need the interview reports feature'
-)
 OCCURRED_ONLY_ON_INTERVIEW = 'occurred is only allowed on interview events'
 REPORT_NOT_HAPPENED = (
     'A report needs an interview that has happened: send occurred true, '
     'or skip the report'
 )
-
-
-def ensure_reports_allowed(
-    request: ReportRequestDTO, occurred: bool | None
-) -> None:
-    """422 GEN-1003 for a report value sent without the feature."""
-    if request.enabled:
-        return
-    if occurred is not None or request.report or request.pending:
-        raise BusinessRuleViolation(
-            NOT_AVAILABLE, ErrorCode.GEN_VALIDATION_FAILED
-        )
 
 
 def ensure_occurred_on_interview(

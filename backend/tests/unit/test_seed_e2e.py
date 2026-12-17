@@ -459,7 +459,6 @@ class FakeFeature:
 FEATURE_IDS = {
     'jobs': 77,
     'cvs': 88,
-    'interview_reports': 99,
     'platform_insights': 111,
 }
 
@@ -510,7 +509,6 @@ async def test_reset_beta_features_puts_jobs_and_cvs_back_in_a_known_state(
     assert fake_repo.calls == [
         ('get_by_key', 'jobs'),
         ('get_by_key', 'cvs'),
-        ('get_by_key', 'interview_reports'),
         ('get_by_key', 'platform_insights'),
         ('set_stage', 77, FeatureStage.BETA),
         ('add_user', 77, 11, 22),
@@ -518,9 +516,6 @@ async def test_reset_beta_features_puts_jobs_and_cvs_back_in_a_known_state(
         ('set_stage', 88, FeatureStage.BETA),
         ('add_user', 88, 11, 22),
         ('remove_user', 88, 33),
-        ('set_stage', 99, FeatureStage.BETA),
-        ('add_user', 99, 11, 22),
-        ('remove_user', 99, 33),
         ('set_stage', 111, FeatureStage.BETA),
         ('add_user', 111, 11, 22),
         ('remove_user', 111, 33),
@@ -533,7 +528,6 @@ async def test_reset_beta_features_puts_jobs_and_cvs_back_in_a_known_state(
     [
         ('jobs', '641001baff09'),
         ('cvs', 'f28e3d9705dd'),
-        ('interview_reports', '8064c71d218a'),
         ('platform_insights', '8064c71d218a'),
     ],
 )

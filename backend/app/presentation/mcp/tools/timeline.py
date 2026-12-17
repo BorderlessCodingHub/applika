@@ -8,8 +8,8 @@ the CLI did (it called the finalize route). ``edit_timeline_event`` merges
 what is sent onto the stored event, as the CLI did: fields that do not
 apply to the resulting type are dropped.
 
-Stage reports (ADR-0029, R-027..R-030), for a user with
-``interview_reports``: the tools that write events carry the event and its
+Stage reports (ADR-0029, R-027..R-030; every user since ADR-0033): the
+tools that write events carry the event and its
 reports in one call (``occurred``, ``report``, ``pending_report``), one
 transaction; there is no tool only for reports. Adding an event while the
 last stage has no answer is refused (409 EVT-1017). ``edit_timeline_event``
@@ -49,7 +49,6 @@ from app.application.use_cases.stage_reports.put_report import (
 )
 from app.application.use_cases.stage_reports.timeline_reports import (
     ensure_occurred_on_interview,
-    ensure_reports_allowed,
 )
 from app.application.use_cases.timeline_events.create import (
     CreateTimelineEventUseCase,
@@ -190,12 +189,10 @@ EditTimelineEventIn = partial_model(
 
 
 def report_request(
-    ctx: ToolContext,
     report: StageReportIn | None,
     pending: PendingReportIn | None = None,
 ) -> ReportRequestDTO:
     return ReportRequestDTO(
-        enabled=ctx.caller.has_reports,
         report=(
             None if report is None else ReportInputDTO(**report.model_dump())
         ),
@@ -279,7 +276,7 @@ async def pending_reports(
         ApplicationRepository(ctx.session),
         TimelineEventRepository(ctx.session),
         StageReportRepository(ctx.session),
-    ).execute(application_id, ctx.user_id, reports_enabled=True)
+    ).execute(application_id, ctx.user_id)
     return [
         PendingReport.model_validate({
             'event_id': event.id,
@@ -298,15 +295,12 @@ async def with_pending_reports(
     answer: TimelineEventAnswer | ClosedApplication,
 ) -> BaseModel | types.CallToolResult:
     """A write's answer, with the stages still pending and, when there is
-    one, the reminder. A caller without the feature gets the answer as
-    is (the registry takes the report fields out).
+    one, the reminder.
 
     The write is committed by now: should reading the stages fail, the
     answer carries ``pending_reports: null`` and a reminder to call
     ``list_timeline``, rather than report a stored write as failed (an AI
     app would retry it and log the event twice)."""
-    if not ctx.caller.has_reports:
-        return answer
     try:
         pending = await pending_reports(ctx, application_id)
         catalog = await load_catalog(StageReportRepository(ctx.session))
@@ -352,9 +346,7 @@ async def list_timeline(
         TimelineEventRepository(ctx.session),
         StageReportRepository(ctx.session),
     )
-    events = await use_case.execute(
-        args.application_id, ctx.user_id, ctx.caller.has_reports
-    )
+    events = await use_case.execute(args.application_id, ctx.user_id)
     return [TimelineEvent.model_validate(event) for event in events]
 
 
@@ -364,12 +356,11 @@ async def add_timeline_event(
     app_repo = ApplicationRepository(ctx.session)
     timeline_repo = TimelineEventRepository(ctx.session)
     report_repo = StageReportRepository(ctx.session)
-    reports = report_request(ctx, args.report, args.pending_report)
+    reports = report_request(args.report, args.pending_report)
     body = args.model_dump(
         exclude={'application_id', 'keep_open', 'report', 'pending_report'}
     )
     if args.event_type is not EventType.INTERVIEW and not args.keep_open:
-        ensure_reports_allowed(reports, args.occurred)
         ensure_occurred_on_interview(args.event_type, args.occurred)
         outcome = FinalizeWithOutcome.model_validate({
             'outcome': args.event_type.value,
@@ -436,9 +427,8 @@ async def report_later(
     """Share, change or skip one event's report, as ``PUT …/report`` does
     (``PutStageReportUseCase``): not an edit of the application, so a
     closed or archived one allows it (plan 0024: "report ≠ application
-    edit"). Without the feature: 422 GEN-1003, as any report value."""
-    reports = report_request(ctx, args.report)
-    ensure_reports_allowed(reports, None)
+    edit")."""
+    reports = report_request(args.report)
     assert reports.report is not None
     await PutStageReportUseCase(
         TimelineEventRepository(ctx.session), StageReportRepository(ctx.session)
@@ -447,7 +437,7 @@ async def report_later(
         ApplicationRepository(ctx.session),
         TimelineEventRepository(ctx.session),
         StageReportRepository(ctx.session),
-    ).execute(args.application_id, ctx.user_id, reports_enabled=True)
+    ).execute(args.application_id, ctx.user_id)
     event = next(event for event in events if event.id == args.event_id)
     return await with_pending_reports(
         ctx, args.application_id, TimelineEventAnswer.model_validate(event)
@@ -486,7 +476,7 @@ async def edit_timeline_event(
         args.application_id,
         ctx.user_id,
         UpdateTimelineEventDTO(**payload.model_dump()),
-        report_request(ctx, args.report),
+        report_request(args.report),
     )
     return await with_pending_reports(
         ctx, args.application_id, TimelineEventAnswer.model_validate(event)
@@ -516,7 +506,6 @@ TOOLS = (
         input_model=ApplicationRef,
         handler=list_timeline,
         output_schema=list_output(TimelineEvent),
-        report_fields=True,
     ),
     McpTool(
         name='add_timeline_event',
@@ -528,20 +517,17 @@ TOOLS = (
             'annually) or denied (denied_reason). An offer or denied event '
             'also closes the application and answers it, unless keep_open '
             'is true; an interview answers the event. event_date may be in '
-            'the future, except on an event that closes the application.'
+            'the future, except on an event that closes the application. '
+            'Interview reports: occurred (interviews: has it happened?), '
+            'report (this event\'s report, or {"skipped": true}) and '
+            'pending_report (an earlier stage still due) go in this same '
+            'call; while the last stage has no answer the call is refused '
+            '(EVT-1017). See the guide, section 6.'
         ),
         scope=McpScope.WRITE,
         input_model=AddTimelineEventIn,
         handler=add_timeline_event,
         output_schema=any_of_output(TimelineEventAnswer, ClosedApplication),
-        report_fields=True,
-        reports_note=(
-            'With interview reports: occurred (interviews: has it '
-            'happened?), report (this event\'s report, or {"skipped": true}) '
-            'and pending_report (an earlier stage still due) go in this same '
-            'call; while the last stage has no answer the call is refused '
-            '(EVT-1017). See the guide, section 6.'
-        ),
     ),
     McpTool(
         name='edit_timeline_event',
@@ -549,19 +535,15 @@ TOOLS = (
         description=(
             'Change a timeline event. Only the fields you send change; '
             'stored fields that no longer apply to the event type are '
-            'dropped. Send a field as null to empty it.'
+            'dropped. Send a field as null to empty it. Interview reports: '
+            "report shares, changes or skips this event's report (a stage "
+            'reported later); sent with only application_id and event_id, '
+            'it works on a closed or archived application too.'
         ),
         scope=McpScope.WRITE,
         input_model=EditTimelineEventIn,
         handler=edit_timeline_event,
         output_schema=object_output(TimelineEventAnswer),
-        report_fields=True,
-        reports_note=(
-            'With interview reports, report shares, changes or skips this '
-            "event's report (a stage reported later); sent with only "
-            'application_id and event_id, it works on a closed or archived '
-            'application too.'
-        ),
     ),
     McpTool(
         name='delete_timeline_event',

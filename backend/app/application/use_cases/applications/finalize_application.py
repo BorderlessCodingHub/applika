@@ -9,8 +9,8 @@ no Offer <-> Accepted rule any more (R-012). Reopen undoes it.
 ``FinalizeApplicationWithOutcomeUseCase`` (R-032) is the optional body:
 an outcome event and ``finalized_at`` written atomically.
 
-With the reports feature (ADR-0029, R-005, R-028) closing an open
-application is refused while its last stage has no answer (409 EVT-1017),
+Stage reports (ADR-0029, R-005, R-028; every user since ADR-0033): closing
+an open application is refused while its last stage has no answer (409 EVT-1017),
 unless the same call answers it (``pending``); the outcome event may carry
 its own report. The close, the answers and the event share one
 transaction.
@@ -30,7 +30,6 @@ from app.application.use_cases.applications.read_model import (
 )
 from app.application.use_cases.stage_reports.timeline_reports import (
     TimelineReports,
-    ensure_reports_allowed,
 )
 from app.application.use_cases.timeline_events.rules import (
     ensure_offer_period_allowed,
@@ -93,7 +92,6 @@ class FinalizeApplicationUseCase:
             )
 
         ensure_not_archived(application)
-        ensure_reports_allowed(reports, None)
 
         timeline = await self._timeline(application, user_id, reports)
         if application.finalized_at is not None:
@@ -139,11 +137,7 @@ class FinalizeApplicationUseCase:
         user_id: int,
         reports: ReportRequestDTO,
     ) -> TimelineReports | None:
-        if (
-            not reports.enabled
-            or self.report_repo is None
-            or self.timeline_event_repo is None
-        ):
+        if self.report_repo is None or self.timeline_event_repo is None:
             return None
         return await TimelineReports.load(
             self.report_repo, self.timeline_event_repo, application.id, user_id
@@ -234,9 +228,8 @@ class FinalizeApplicationWithOutcomeUseCase:
             })
         )
         ensure_offer_period_allowed(event)
-        ensure_reports_allowed(reports, None)
 
-        if not reports.enabled or self.report_repo is None:
+        if self.report_repo is None:
             application.finalized_at = datetime.now(UTC)
             created = await self.timeline_event_repo.create(event.model_dump())
             application = await self.application_repo.update(application)

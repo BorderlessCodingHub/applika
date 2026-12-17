@@ -10,7 +10,6 @@ from app.application.use_cases.stage_reports.timeline_reports import (
     TimelineReports,
     edited_occurred,
     ensure_occurred_on_interview,
-    ensure_reports_allowed,
 )
 from app.application.use_cases.timeline_events.list import (
     APPLICATION_NOT_FOUND,
@@ -42,19 +41,16 @@ class UpdateTimelineEventUseCase:
     ``event_type``, so the whole event is written every time. Order:
     application ownership (404), the write guards (archived 422, closed
     409), event ownership (404), the event rules (422), ``occurred`` (422
-    GEN-1003 without the reports feature, EVT-1011 off an interview), the
+    EVT-1011 off an interview), the
     interview type (422 EVT-1014 for a newly chosen key that is unknown or
     archived; the key the event already holds is kept), one initial
     screening per application (409, the event itself excluded), then the
     event's own report (EVT-1012, its content). An edit is never refused
     for a stage still due: only adding an event or closing is (R-028).
-    ``occurred`` left out keeps the stored answer (and without the feature
-    it is never written, nor answered: ``null``). With the feature, a type
-    change that changes the report's kind (an interview becoming an offer
-    or a denial, or back) with no new report deletes the old one: the stage
-    reads pending again and is asked anew. Without it, the edit never
-    touches the event's report: a user who lost the feature keeps their
-    shared reports. The event and its report are written in one
+    ``occurred`` left out keeps the stored answer. A type change that
+    changes the report's kind (an interview becoming an offer or a denial,
+    or back) with no new report deletes the old one: the stage reads
+    pending again and is asked anew. The event and its report are written in one
     transaction. The event's row is locked before it is read, and so
     before its reports are: an edit and an answer to the same stage (the
     report route, another edit) queue on the event, and each decides from
@@ -99,7 +95,6 @@ class UpdateTimelineEventUseCase:
             )
 
         dto = normalize_event(dto)
-        ensure_reports_allowed(reports, dto.occurred)
         ensure_occurred_on_interview(dto.event_type, dto.occurred)
         await ensure_interview_type(
             self.timeline_event_repo, dto, current=event.interview_type
@@ -108,10 +103,9 @@ class UpdateTimelineEventUseCase:
             self.timeline_event_repo, application_id, dto, replacing_id=event_id
         )
 
-        if not reports.enabled or self.report_repo is None:
-            # The stored answer and the event's report are kept as they
-            # are: a user who lost the feature never clears them, and is
-            # never shown them.
+        if self.report_repo is None:
+            # No report repository wired: the stored answer and the
+            # event's report are kept as they are.
             event = await self.timeline_event_repo.update(
                 event, dto.model_dump(exclude={'occurred'})
             )

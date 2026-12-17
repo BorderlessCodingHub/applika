@@ -122,13 +122,20 @@ async def test_reopen_is_idempotent_on_an_open_application(
 async def test_edit_blocked_while_closed_then_succeeds_after_reopen(
     async_client: AsyncClient, db_session: AsyncSession
 ):
-    """PRD 0008 edge case, through the real endpoints."""
+    """PRD 0008 edge case, through the real endpoints. The interview's
+    stage is skipped first so the close is not held by its report
+    (EVT-1017, ADR-0029)."""
     await ts.seed_open_application(db_session)
     note = {'event_type': 'interview', 'event_date': '2025-12-05'}
     created = await async_client.post('/applications/1/timeline', json=note)
     event_id = created.json()['id']
+    skipped = await async_client.put(
+        f'/applications/1/timeline/{event_id}/report', json={'skipped': True}
+    )
+    assert skipped.status_code == 200, skipped.text
 
-    await async_client.post('/applications/1/finalize')
+    closed = await async_client.post('/applications/1/finalize')
+    assert closed.status_code == 200, closed.text
     refused = await async_client.post('/applications/1/timeline', json=note)
     put = await async_client.put(
         f'/applications/1/timeline/{event_id}', json=note
@@ -638,7 +645,7 @@ async def _seed_due(db_session: AsyncSession, **app_fields) -> None:
 
 
 async def test_closing_is_refused_while_the_last_stage_is_due(
-    async_client: AsyncClient, db_session: AsyncSession, interview_reports_beta
+    async_client: AsyncClient, db_session: AsyncSession
 ):
     await _seed_due(db_session)
     plain = await async_client.post('/applications/1/finalize')
@@ -661,7 +668,7 @@ async def test_closing_is_refused_while_the_last_stage_is_due(
 
 
 async def test_closing_after_the_stage_is_answered(
-    async_client: AsyncClient, db_session: AsyncSession, interview_reports_beta
+    async_client: AsyncClient, db_session: AsyncSession
 ):
     await _seed_due(db_session)
     await async_client.put(
@@ -681,16 +688,8 @@ async def test_closing_after_the_stage_is_answered(
 
 
 async def test_closing_a_closed_application_stays_idempotent(
-    async_client: AsyncClient, db_session: AsyncSession, interview_reports_beta
+    async_client: AsyncClient, db_session: AsyncSession
 ):
     await _seed_due(db_session, finalized_at=datetime.now(UTC))
     again = await async_client.post('/applications/1/finalize')
     assert again.status_code == 200
-
-
-async def test_without_the_feature_closing_is_never_refused(
-    async_client: AsyncClient, db_session: AsyncSession
-):
-    await _seed_due(db_session)
-    closed = await async_client.post('/applications/1/finalize')
-    assert closed.status_code == 200
