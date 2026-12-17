@@ -803,6 +803,12 @@ test.describe("the company page, flags and platform insights", () => {
     await expect(section).not.toContainText("from candidates");
     const cards = page.locator('[data-slot="company-report"]');
     await expect(cards).toHaveCount(0);
+    // The company's numbers hold the same floor: two users applied here, so
+    // the metrics block says so and names no role (ADR-0032).
+    const metrics = page.locator('[data-slot="company-metrics"]');
+    await expect(metrics).toHaveAttribute("data-enough", "false");
+    await expect(page.locator('[data-slot="company-roles"]')).toHaveCount(0);
+    await expect(page.locator("main")).not.toContainText("Secret role");
 
     // A third: every visible report shows at once (R-016).
     await report(request, "discord");
@@ -818,8 +824,13 @@ test.describe("the company page, flags and platform insights", () => {
     for (const role of ["user", "admin", "discord"] as const) {
       await expect(section).toContainText(NOTES[role]);
     }
-    // Never the author, the role or the exact date.
-    await expect(page.locator("main")).not.toContainText("Secret role");
+    // Never the author, the role or the exact date. The role check is on
+    // the reports: the metrics block above them names the most applied
+    // roles on purpose (ADR-0032), never as part of a report.
+    await expect(section).not.toContainText("Secret role");
+    for (const card of await cards.all()) {
+      await expect(card).not.toContainText("Secret role");
+    }
     await expect(page.locator("main")).not.toContainText(ISO_DAY);
     await expect(page.locator("main")).not.toContainText("e2e-");
     await expect(
@@ -827,6 +838,18 @@ test.describe("the company page, flags and platform insights", () => {
         name: /^Technical: 3(\.0)? of 5 from 3 reports$/,
       }),
     ).toBeVisible();
+
+    // Three users applied here: the numbers show, with the most applied
+    // roles, one application each, and no user behind them.
+    await expect(metrics).toHaveAttribute("data-enough", "true");
+    const roles = page.locator('[data-slot="company-roles"]');
+    await expect(roles).toBeVisible();
+    for (const role of ["user", "admin", "discord"] as const) {
+      await expect(roles).toContainText(
+        new RegExp(`Secret role of ${role}`, "i"),
+      );
+    }
+    await expect(roles).not.toContainText("e2e-");
 
     // A user flags one: it leaves their list at once; the count keeps it.
     const target = cards.filter({ hasText: NOTES.discord });

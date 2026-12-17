@@ -50,12 +50,16 @@ const DISCORD = SEEDED_USERS.discord.username;
 const ADMIN = SEEDED_USERS.admin.username;
 
 /**
- * The admin's primary nav without `jobs`: six ungated entries plus CVs (an
- * admin has `cvs` as an admin); `jobs` adds one, an admin adds "Admin".
+ * The admin's primary nav without `jobs`: six ungated entries plus CVs and
+ * Companies (an admin has `cvs` and `interview_reports` as an admin); `jobs`
+ * adds one, an admin adds "Admin".
  */
-const BASE_LINKS = 7;
-/** `e2e-discord` has no `cvs` (the seed leaves it off that list): one fewer. */
-const DISCORD_BASE_LINKS = BASE_LINKS - 1;
+const BASE_LINKS = 8;
+/**
+ * `e2e-discord` has no `cvs` and no `interview_reports` (the seed leaves it
+ * off both lists): two fewer.
+ */
+const DISCORD_BASE_LINKS = BASE_LINKS - 2;
 
 /** AC7: "applies from the user's next request … no deploy and no restart". */
 const AC7_BUDGET_MS = 60_000;

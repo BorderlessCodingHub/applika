@@ -121,7 +121,7 @@ function CompanyDesktop({
     <div
       data-slot="company-desktop"
       data-company-id={profile.id}
-      className="mx-auto flex max-w-[1120px] flex-col gap-6"
+      className="flex flex-col gap-6"
     >
       <p className="text-[13px] text-muted-foreground">
         <Link href={back} className="text-primary hover:text-accent-foreground">
