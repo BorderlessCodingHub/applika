@@ -165,12 +165,9 @@ export interface ApplicationScreenViewProps {
    * a closed or archived application too.
    */
   onReport?: (eventId: string) => void;
-  /** The user has the reports feature: a never-asked stage can be reported. */
-  reportsEnabled?: boolean;
   /**
    * The company's reports row under the head (AppTimeline, R-014):
-   * `CompanyReportsLink`, which renders nothing without the feature or a
-   * public company.
+   * `CompanyReportsLink`, which renders nothing without a public company.
    */
   companyRow?: ReactNode;
   /** "Pipeline": the list on this same route (`replaceState`), never a navigation. */
@@ -198,7 +195,6 @@ export function ApplicationScreenView({
   timeline,
   archived,
   onReport,
-  reportsEnabled = false,
   companyRow,
   onBack,
   onEdit,
@@ -298,7 +294,6 @@ export function ApplicationScreenView({
               titleId={titleId}
               onAddToCalendar={onAddToCalendar}
               onReport={onReport}
-              reportsEnabled={reportsEnabled}
               companyRow={companyRow}
             />
           ) : (
@@ -458,7 +453,6 @@ function ApplicationBody({
   titleId,
   onAddToCalendar,
   onReport,
-  reportsEnabled = false,
   companyRow,
 }: {
   data: ApplicationScreenData;
@@ -468,8 +462,6 @@ function ApplicationBody({
   titleId: string;
   onAddToCalendar: (next: ApplicationNextStep) => void;
   onReport?: (eventId: string) => void;
-  /** The user has the reports feature: a never-asked stage can be reported. */
-  reportsEnabled?: boolean;
   companyRow?: ReactNode;
 }) {
   const t = useTranslations("phone.application");
@@ -619,7 +611,6 @@ function ApplicationBody({
                     onReport ? (
                       <ReportStageActions
                         status={item.reportStatus}
-                        canReport={reportsEnabled}
                         onReport={() => onReport(item.eventId)}
                         className="mt-1.5"
                       />
@@ -787,7 +778,6 @@ export function ApplicationScreen({
   const timelineQuery = useTimeline(applicationId);
   const platforms = usePlatforms();
   const { has: hasCvs } = useHasFeature("cvs");
-  const { has: hasReports } = useHasFeature("interview_reports");
   const { deleteApplication, isPending: deletePending } =
     useApplicationDelete();
   const reopen = useReopenApplication();
@@ -853,7 +843,6 @@ export function ApplicationScreen({
         application={application}
         timeline={timeline}
         archived={isViewingPastCycle}
-        reportsEnabled={hasReports}
         companyRow={
           app ? (
             <CompanyReportsLink

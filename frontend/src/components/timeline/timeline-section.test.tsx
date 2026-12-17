@@ -239,6 +239,8 @@ describe("TimelineSection — R-030 initial-screening dedup, end to end (AC8)", 
     await screen.findByText("Denied", { exact: true });
 
     await user.click(screen.getByRole("button", { name: "Add event" }));
+    // An interview asks whether it happened (every user, ADR-0033).
+    await user.click(await screen.findByRole("button", { name: "Not yet" }));
     await user.click(await screen.findByRole("button", { name: /add event/i }));
 
     await waitFor(() =>

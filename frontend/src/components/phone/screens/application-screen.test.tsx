@@ -260,8 +260,9 @@ describe("ApplicationScreen", () => {
           .getAllByRole("listitem")
           .map((item) => item.textContent),
       ).toEqual([
-        "Technical interviewOct 25 · scheduled",
-        "Initial screening interviewOct 21 · passed",
+        // Stages logged before reports existed can still be reported.
+        "Technical interviewOct 25 · scheduledAdd report",
+        "Initial screening interviewOct 21 · passedAdd report",
         "AppliedOct 18",
       ]),
     );
@@ -511,9 +512,8 @@ describe("ApplicationScreen: the company row (R-014)", () => {
       enough_reports: false,
       min_authors: 3,
     });
-    const features = [{ key: "interview_reports", stage: "beta" } as const];
-    mocks.features = [...features];
-    await renderApplication({ features: [...features] });
+    // Open to every user (ADR-0033): no feature to hold.
+    await renderApplication();
 
     const row = await screen.findByRole("link", {
       name: /Not enough reports yet/,
@@ -528,23 +528,11 @@ describe("ApplicationScreen: the company row (R-014)", () => {
     ).toBeTruthy();
   });
 
-  it("draws no row without a company or without interview_reports", async () => {
-    // Without the feature: no row, no request, though there is a company.
-    mocks.getApplications.mockResolvedValue([app({ company_id: "c9" })]);
-    const { unmount } = await renderApplication();
-    await screen.findByRole("heading", { level: 1, name: "Northwind Labs" });
-    expect(
-      document.querySelector('[data-slot="company-reports-link"]'),
-    ).toBeNull();
-    expect(mocks.profile).not.toHaveBeenCalled();
-    unmount();
-
-    // With the feature but no company (typed as plain text): no row either;
-    // its reports are kept and show once a public company holds them.
+  it("draws no row without a company", async () => {
+    // No company (typed as plain text): no row, no request; its reports are
+    // kept and show once a public company holds them.
     mocks.getApplications.mockResolvedValue([app({ company_id: null })]);
-    const features = [{ key: "interview_reports", stage: "beta" } as const];
-    mocks.features = [...features];
-    await renderApplication({ features: [...features] });
+    await renderApplication();
     await screen.findByRole("heading", { level: 1, name: "Northwind Labs" });
     expect(
       document.querySelector('[data-slot="company-reports-link"]'),

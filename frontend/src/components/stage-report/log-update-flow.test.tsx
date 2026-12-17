@@ -47,12 +47,6 @@ function event(overrides: Partial<TimelineEvent>): TimelineEvent {
   };
 }
 
-function withFeature(on: boolean) {
-  vi.mocked(services.features.getMine).mockResolvedValue(
-    on ? [{ key: "interview_reports", stage: "beta" }] : [],
-  );
-}
-
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(services.timeline.listInterviewTypes).mockResolvedValue([
@@ -117,32 +111,8 @@ function flow(purpose: "event" | "close" = "event") {
 const happened = () =>
   screen.queryByRole("group", { name: /^Has it happened\?/ });
 
-describe("LogUpdateFlow — without the reports feature", () => {
-  it("is the event form as it always was: no question, no report", async () => {
-    withFeature(false);
-    vi.mocked(services.timeline.list).mockResolvedValue([event({})]);
-    flow();
-    expect(
-      await screen.findByRole("dialog", { name: "Add event" }),
-    ).toBeInTheDocument();
-    // The features have answered: the form shows only once they have.
-    expect(services.features.getMine).toHaveBeenCalled();
-    expect(happened()).toBeNull();
-    expect(screen.queryByText(/How was the/)).toBeNull();
-  });
-
-  it("shows nothing while the features load, so no plain form gives way to the flow", async () => {
-    vi.mocked(services.features.getMine).mockReturnValue(new Promise(() => {}));
-    vi.mocked(services.timeline.list).mockResolvedValue([]);
-    flow();
-    await waitFor(() => expect(services.features.getMine).toHaveBeenCalled());
-    expect(screen.queryByRole("dialog")).toBeNull();
-  });
-});
-
-describe("LogUpdateFlow — with the reports feature (R-001..R-005)", () => {
+describe("LogUpdateFlow (R-001..R-005)", () => {
   it("asks the last stage's report first; dismissing it cancels the update", async () => {
-    withFeature(true);
     vi.mocked(services.timeline.list).mockResolvedValue([event({})]);
     const user = userEvent.setup();
     const onOpenChange = flow();
@@ -162,7 +132,6 @@ describe("LogUpdateFlow — with the reports feature (R-001..R-005)", () => {
   });
 
   it("an offer or a denial never asks Has it happened? (R-004)", async () => {
-    withFeature(true);
     vi.mocked(services.timeline.list).mockResolvedValue([]);
     const user = userEvent.setup();
     flow();
@@ -182,7 +151,6 @@ describe("LogUpdateFlow — with the reports feature (R-001..R-005)", () => {
   });
 
   it("skip, then the event: Has it happened? is required, Yes asks for its report", async () => {
-    withFeature(true);
     vi.mocked(services.timeline.list).mockResolvedValue([event({})]);
     vi.mocked(services.timeline.create).mockResolvedValue(
       event({
@@ -241,7 +209,6 @@ describe("LogUpdateFlow — with the reports feature (R-001..R-005)", () => {
   });
 
   it("Not yet saves with no report and ends the flow", async () => {
-    withFeature(true);
     vi.mocked(services.timeline.list).mockResolvedValue([]);
     vi.mocked(services.timeline.create).mockResolvedValue(event({ id: "e2" }));
     const user = userEvent.setup();
@@ -263,7 +230,6 @@ describe("LogUpdateFlow — with the reports feature (R-001..R-005)", () => {
   });
 
   it("closing asks the due stage before the close form (R-005)", async () => {
-    withFeature(true);
     vi.mocked(services.timeline.list).mockResolvedValue([
       event({ report_status: "pending", occurred: true }),
     ]);
@@ -286,7 +252,6 @@ describe("LogUpdateFlow — with the reports feature (R-001..R-005)", () => {
   });
 
   it("a close with Denied reads the timeline again and asks the outcome's own report (R-004)", async () => {
-    withFeature(true);
     const reported = event({ report_status: "reported", occurred: true });
     vi.mocked(services.timeline.list)
       .mockResolvedValueOnce([reported])

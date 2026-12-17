@@ -2749,13 +2749,15 @@ test.describe("Logout below md, in a disposable account", () => {
 
       await page.locator('[data-slot="phone-avatar"]').click();
       await page.waitForURL("**/account");
-      // No jobs or cvs beta, no membership: Cycles is the one Workspace row
-      // (a row's name is its label; its meta is its description).
+      // No jobs or cvs beta, no membership: Companies (every user's,
+      // ADR-0033) and Cycles are the Workspace rows (a row's name is its
+      // label; its meta is its description).
       const rows = page
         .getByRole("region", { name: "Workspace" })
         .getByRole("link");
-      await expect(rows).toHaveCount(1);
-      await expect(rows).toHaveAccessibleName("Cycles");
+      await expect(rows).toHaveCount(2);
+      await expect(rows.nth(0)).toHaveAccessibleName("Companies");
+      await expect(rows.nth(1)).toHaveAccessibleName("Cycles");
       await expect(
         page
           .getByRole("region", { name: "Account", exact: true })

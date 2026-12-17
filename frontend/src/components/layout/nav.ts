@@ -73,7 +73,6 @@ export const PRIMARY_NAV: NavItem[] = [
   entry("companies", {
     href: "/companies",
     icon: Building2,
-    feature: "interview_reports",
   }),
   entry("agenda", { href: "/agenda", icon: CalendarClock }),
   entry("reports", {
