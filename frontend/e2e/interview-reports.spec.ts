@@ -1057,8 +1057,9 @@ test.describe("the company page, flags and platform insights", () => {
       ).toBeVisible();
       await expect(page.locator('[data-slot="phone-company"]')).toBeVisible();
       await expect(page.locator('[data-slot="company-report"]')).toHaveCount(2);
+      // Opened directly, not from an application: back to the company search.
       await expect(
-        page.getByRole("banner").getByRole("link", { name: "Application" }),
+        page.getByRole("banner").getByRole("link", { name: "Companies" }),
       ).toBeVisible();
       await expectPhoneTargets(page, 6);
       await expectNoSidewaysScroll(page);

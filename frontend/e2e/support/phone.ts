@@ -20,6 +20,9 @@ const CONTROLS = [
   '[role="tab"]',
 ].join(", ");
 
+/** A hidden input a component mirrors its value into for a native form. */
+const MIRROR_INPUT = 'input[aria-hidden="true"][tabindex="-1"]';
+
 /**
  * Every control the viewport renders (a box of more than 1px each way:
  * hidden trees are 0×0, sr-only text is 1×1) whose box is under 44px either
@@ -33,11 +36,16 @@ export async function undersizedControls(
   exclude: readonly string[] = [],
 ): Promise<{ count: number; small: string[] }> {
   return page.evaluate(
-    ({ selector, skip }) => {
+    ({ selector, skip, mirror }) => {
       const measured = Array.from(
         document.querySelectorAll<HTMLElement>(selector),
       )
         .filter((control) => !skip.some((outside) => control.closest(outside)))
+        // Radix's form mirror of a radio or switch (aria-hidden, out of the
+        // tab order, pointer-events none): nothing a person presses, and the
+        // control it mirrors is measured by its role. It takes the control's
+        // size only after a render, so measuring it was a race (13×13).
+        .filter((control) => !control.matches(mirror))
         .map((control) => ({ control, rect: control.getBoundingClientRect() }))
         .filter(
           ({ control, rect }) =>
@@ -63,7 +71,7 @@ export async function undersizedControls(
           }),
       };
     },
-    { selector: CONTROLS, skip: [...exclude] },
+    { selector: CONTROLS, skip: [...exclude], mirror: MIRROR_INPUT },
   );
 }
 
