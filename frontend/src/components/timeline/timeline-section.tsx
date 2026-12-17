@@ -26,7 +26,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useCycleContext } from "@/contexts/cycle-context";
 import { useDeleteTimelineEvent } from "@/hooks/use-delete-timeline-event";
 import { useInterviewTypeCatalog } from "@/hooks/use-interview-types";
-import { useHasFeature } from "@/hooks/use-features";
 import { useTimeline } from "@/hooks/use-timeline";
 import { word } from "@/i18n/translator";
 import { getApiError } from "@/lib/api-client";
@@ -67,7 +66,6 @@ export function TimelineSection({
   const { data, isPending, isError, refetch, isFetching } =
     useTimeline(applicationId);
   const deleteEvent = useDeleteTimelineEvent();
-  const { has: hasReports } = useHasFeature("interview_reports");
 
   const [formOpen, setFormOpen] = useState(false);
   const [editingEvent, setEditingEvent] = useState<TimelineEventView | null>(
@@ -201,7 +199,6 @@ export function TimelineSection({
         renderReport={(event) => (
           <ReportStageActions
             status={event.reportStatus}
-            canReport={hasReports}
             onReport={() => setReportTarget(event)}
           />
         )}

@@ -6,7 +6,6 @@ import {
   TimelineEventForm,
   type TimelineEventFormProps,
 } from "@/components/timeline/timeline-event-form";
-import { useHasFeature } from "@/hooks/use-features";
 import { useTimeline } from "@/hooks/use-timeline";
 import { toTimelineEventViews } from "@/lib/timeline-view";
 
@@ -17,8 +16,8 @@ export interface LogUpdateFlowProps extends TimelineEventFormProps {
 
 /**
  * Log update, Edit event and Close application, with stage reports
- * (ADR-0029). Without `interview_reports` it is `TimelineEventForm` as it
- * always was. With it (boards Main/DeskReport, NotYet, ClosePending):
+ * (ADR-0029; on for everyone since ADR-0033; boards Main/DeskReport, NotYet,
+ * ClosePending):
  *
  * 1. the last stage's report when it has no answer, before an update or a
  *    close (R-003, R-005); dismissing it cancels and saves nothing;
@@ -28,14 +27,8 @@ export interface LogUpdateFlowProps extends TimelineEventFormProps {
  *    outcome event's.
  *
  * Each report saves on its own button; the event saves with its form.
- * Nothing shows until the features answer (the shell has them cached): the
- * plain form must not open and then give way to the flow, losing what was
- * typed and saving without "Has it happened?".
  */
 export function LogUpdateFlow(props: LogUpdateFlowProps) {
-  const { has, isLoading } = useHasFeature("interview_reports");
-  if (isLoading) return null;
-  if (!has) return <TimelineEventForm {...props} />;
   if (!props.open) return null;
   return <ReportFlowSession {...props} />;
 }

@@ -5,7 +5,6 @@ import { ChevronRight, MessageCircle } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 import { useCompanyProfile } from "@/hooks/use-company-reports";
-import { useHasFeature } from "@/hooks/use-features";
 import { cn } from "@/lib/utils";
 
 /** The company page of `companyId`, opened from `applicationId`. */
@@ -18,8 +17,8 @@ export function companyHref(companyId: string, applicationId?: string): string {
 /**
  * The application's company row (AppTimeline, DeskApp; R-014): a link to
  * the company's page, saying how many reports it holds only above the
- * report floor, and "Not enough reports yet" below it. Nothing without
- * `interview_reports`, without a company, or for a private one (the page
+ * report floor, and "Not enough reports yet" below it. Nothing without a
+ * company, or for a private one (the page
  * answers 404): its reports are kept and show once it is public.
  */
 export function CompanyReportsLink({
@@ -31,8 +30,7 @@ export function CompanyReportsLink({
   applicationId?: string;
   className?: string;
 }) {
-  const { has } = useHasFeature("interview_reports");
-  if (!has || !companyId) return null;
+  if (!companyId) return null;
   return (
     <CompanyReportsLinkData
       companyId={companyId}

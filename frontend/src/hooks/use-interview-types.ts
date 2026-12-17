@@ -60,7 +60,7 @@ export function useInterviewTypes(enabled = true) {
 }
 
 /**
- * `GET /report-stage-types` (ADR-0029, `interview_reports` only): the
+ * `GET /report-stage-types` (ADR-0029, every user since ADR-0033): the
  * stages a new report may pick, with their suggested topics, active rows in
  * the admins' order, Other last. Mount it only where the feature is on (the
  * route is gated: 404 otherwise). Fresh on every mount, like the interview

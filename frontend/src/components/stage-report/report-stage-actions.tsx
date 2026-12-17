@@ -12,25 +12,20 @@ import type { ReportStatus } from "@/services/types/timeline";
  * and DeskApp): its status pill and what can be done. Scheduled: "Not yet
  * happened · we'll ask on your next update"; Report pending: "Add report";
  * Skipped: "Report it after all"; Reported: "View or edit your report".
- * A stage never asked (logged before the feature) shows no pill, and only
- * "Add report" when `canReport` (the user has the feature, PRD 0024
- * assumptions); without the feature, nothing.
+ * A stage never asked (logged before reports existed) shows no pill, only
+ * "Add report" (PRD 0024 assumptions).
  */
 export function ReportStageActions({
   status,
   onReport,
-  canReport = false,
   className,
 }: {
   status: ReportStatus | null | undefined;
   /** Opens the stage's report sheet. */
   onReport: () => void;
-  /** The user has the reports feature: a never-asked stage can be reported. */
-  canReport?: boolean;
   className?: string;
 }) {
   const t = useTranslations("stageReport");
-  if (!status && !canReport) return null;
   return (
     <div
       data-slot="stage-report-actions"

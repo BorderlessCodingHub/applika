@@ -18,9 +18,7 @@ vi.mock("@/services/services", () => ({
   },
 }));
 
-const features: { current: MyFeature[] } = {
-  current: [{ key: "interview_reports", stage: "beta" }],
-};
+const features: { current: MyFeature[] } = { current: [] };
 
 const BELOW: CompanyProfile = {
   id: "c1",
@@ -59,7 +57,7 @@ function renderLink(companyId: string | null = "c1") {
 
 beforeEach(() => {
   getProfile.mockReset();
-  features.current = [{ key: "interview_reports", stage: "beta" }];
+  features.current = [];
 });
 
 describe("the application's company row (R-014)", () => {
@@ -100,14 +98,9 @@ describe("the application's company row (R-014)", () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it("shows nothing and asks nothing with no company or without the feature", () => {
+  it("shows nothing and asks nothing with no company, with no feature needed", () => {
     const none = renderLink(null);
     expect(none.container).toBeEmptyDOMElement();
-    none.unmount();
-
-    features.current = [];
-    const off = renderLink();
-    expect(off.container).toBeEmptyDOMElement();
     expect(getProfile).not.toHaveBeenCalled();
   });
 

@@ -744,6 +744,7 @@ describe("phone-nav", () => {
     expect(workspace.map((row) => [row.label, row.href, row.beta])).toEqual([
       ["Jobs", "/jobs", true],
       ["CVs", "/cvs", true],
+      ["Companies", "/companies", false],
       ["Reports", "/reports", false],
       ["Cycles", "/cycles", false],
     ]);
@@ -762,19 +763,21 @@ describe("phone-nav", () => {
     expect(workspace.map((row) => [row.key, row.beta])).toEqual([
       ["jobs", false],
       ["cvs", true],
+      ["companies", false],
       ["cycles", false],
     ]);
   });
 
   it("shows a feature's row only with the feature, and Reports only with a badge", () => {
     expect(rows(false, [], false).workspace.map((row) => row.key)).toEqual([
+      "companies",
       "cycles",
     ]);
     expect(
       rows(false, [{ key: "cvs", stage: "beta" }], true).workspace.map(
         (row) => row.key,
       ),
-    ).toEqual(["cvs", "reports", "cycles"]);
+    ).toEqual(["cvs", "companies", "reports", "cycles"]);
   });
 
   it("drops a row when its feature is taken away", () => {

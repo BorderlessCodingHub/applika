@@ -147,7 +147,10 @@ describe("Account hub in Portuguese", () => {
     const workspace = screen.getByRole("region", {
       name: "Espaço de trabalho",
     });
-    expect(within(workspace).getAllByRole("link")).toHaveLength(4);
+    expect(within(workspace).getAllByRole("link")).toHaveLength(5);
+    expect(
+      within(workspace).getByRole("link", { name: "Empresas" }),
+    ).toHaveAttribute("href", "/companies");
     expect(
       within(workspace).getByRole("link", { name: "Vagas" }),
     ).toHaveAccessibleDescription("Beta");
