@@ -139,16 +139,17 @@ the Radix portal layer (dialogs, sheets, menus, toasts). A shell root is
 
 ## 5. Components
 
-| Need                           | Desktop                                 | Phone                                                                           |
-| ------------------------------ | --------------------------------------- | ------------------------------------------------------------------------------- |
-| Confirm a destructive action   | `AlertDialog` / `ConfirmDialog`         | `PhoneConfirmSheet` (an `alertdialog` sheet, Cancel first and focused)          |
-| A form or picker in an overlay | `Sheet` (`size` preset) or `Dialog`     | `PhoneSheet` / `PhoneSheetFrame` (closes itself when the width crosses `md`)    |
-| A refused mutation             | Sonner toast                            | Said once, inside the sheet (`toastError: !isPhone`)                            |
-| Loading, empty, failed         | Skeletons, empty states, `role="alert"` | `PhoneLoadable` / `fromQuery`, `PhoneEmptyCard`, `PhoneAlertCard`               |
-| Paging                         | Table pager                             | `PhonePager` (ends `aria-disabled`, focus stays)                                |
-| Choices                        | Radix `RadioGroup`, `Select`, chips     | `PhoneOption`, `PhoneCheckOption`, `PhoneSegmented`, `PhoneChip`, `PhoneSwitch` |
-| Lists                          | Tables, cards                           | `PhoneGroup` / rows, cards from the board                                       |
-| Bottom actions                 | Footer row in the page                  | `PhoneActionBar` (`.ph-bar`), with a bottom reservation                         |
+| Need                           | Desktop                                 | Phone                                                                             |
+| ------------------------------ | --------------------------------------- | --------------------------------------------------------------------------------- |
+| Confirm a destructive action   | `AlertDialog` / `ConfirmDialog`         | `PhoneConfirmSheet` (an `alertdialog` sheet, Cancel first and focused)            |
+| A form or picker in an overlay | `Sheet` (`size` preset) or `Dialog`     | `PhoneSheet` / `PhoneSheetFrame` (closes itself when the width crosses `md`)      |
+| A refused mutation             | Sonner toast                            | Said once, inside the sheet (`toastError: !isPhone`)                              |
+| Loading, empty, failed         | Skeletons, empty states, `role="alert"` | `PhoneLoadable` / `fromQuery`, `PhoneEmptyCard`, `PhoneAlertCard`                 |
+| Paging                         | Table pager                             | `PhonePager` (ends `aria-disabled`, focus stays)                                  |
+| Choices                        | Radix `RadioGroup`, `Select`, chips     | `PhoneOption`, `PhoneCheckOption`, `PhoneSegmented`, `PhoneChip`, `PhoneSwitch`   |
+| Sections of one long screen    | Side by side (columns, an `aside`)      | Radix `Tabs` drawn as `.ph-seg`, panels `forceMount` + `hidden` (`CompanyScreen`) |
+| Lists                          | Tables, cards                           | `PhoneGroup` / rows, cards from the board                                         |
+| Bottom actions                 | Footer row in the page                  | `PhoneActionBar` (`.ph-bar`), with a bottom reservation                           |
 
 Phone primitives live in `components/phone/` and take their words by props.
 

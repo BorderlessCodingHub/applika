@@ -1,9 +1,8 @@
-import { screen } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { renderPhonePage } from "@/test/phone-screens";
-import type { MyFeature } from "@/services/types/features";
+import { renderPhonePage, renderPhoneScreen } from "@/test/phone-screens";
 
 import { CompaniesPage } from "./companies-page";
 
@@ -23,20 +22,22 @@ vi.mock("@/services/services", () => ({
       searchCompanies: (...args: unknown[]) => searchCompanies(...args),
       listTop: () => listTop(),
     },
-    features: {
-      getMine: () =>
-        Promise.resolve([{ key: "interview_reports", stage: "general" }]),
-    },
+    features: { getMine: () => Promise.resolve([]) },
     cycles: { getCycles: () => Promise.resolve([]) },
     users: { getAgenda: () => Promise.resolve([]) },
   },
 }));
 
-const REPORTS: MyFeature[] = [{ key: "interview_reports", stage: "general" }];
+const TOP = [
+  { id: "c9", name: "Contoso", applications: 12, score: 49, average_score: 27 },
+  { id: "c8", name: "Fabrikam", applications: 9, score: 20, average_score: 27 },
+];
 
-beforeEach(() => {
+beforeEach(async () => {
   searchCompanies.mockReset();
   listTop.mockResolvedValue([]);
+  const { setLocation } = await import("@/test/navigation");
+  setLocation("/companies");
 });
 
 describe("CompaniesPage on a phone", () => {
@@ -50,7 +51,7 @@ describe("CompaniesPage on a phone", () => {
         is_public: false,
       },
     ]);
-    renderPhonePage(<CompaniesPage />, { features: REPORTS });
+    renderPhonePage(<CompaniesPage />);
 
     await userEvent.type(await screen.findByRole("searchbox"), "North");
 
@@ -70,7 +71,7 @@ describe("CompaniesPage on a phone", () => {
         average_score: 27,
       },
     ]);
-    renderPhonePage(<CompaniesPage />, { features: REPORTS });
+    renderPhonePage(<CompaniesPage />);
 
     const link = await screen.findByRole("link", { name: /Contoso/ });
     expect(link).toHaveAttribute("href", "/companies/view?id=c9");
@@ -78,12 +79,74 @@ describe("CompaniesPage on a phone", () => {
     expect(screen.getByText("49")).toBeInTheDocument();
   });
 
+  it("ranks the top ten with the score against the average", async () => {
+    listTop.mockResolvedValue(TOP);
+    renderPhonePage(<CompaniesPage />);
+
+    const list = await screen.findByRole("region", {
+      name: "Most applications",
+    });
+    expect(list).toHaveTextContent("Platform average 27");
+    const rows = within(list).getAllByRole("link");
+    expect(rows.map((row) => row.getAttribute("href"))).toEqual([
+      "/companies/view?id=c9",
+      "/companies/view?id=c8",
+    ]);
+    expect(rows[0]).toHaveAccessibleName(/Applika score: 49/);
+  });
+
+  it("goes back to Today when opened from its Companies card", async () => {
+    const { setLocation } = await import("@/test/navigation");
+    setLocation("/companies?from=today");
+    await renderPhoneScreen("/companies", <CompaniesPage />);
+
+    expect(await screen.findByRole("link", { name: "Today" })).toHaveAttribute(
+      "href",
+      "/dashboard",
+    );
+  });
+
   it("asks nothing for one letter", async () => {
-    renderPhonePage(<CompaniesPage />, { features: REPORTS });
+    renderPhonePage(<CompaniesPage />);
 
     await userEvent.type(await screen.findByRole("searchbox"), "n");
 
     expect(screen.getByText("Type at least 2 letters.")).toBeInTheDocument();
     expect(searchCompanies).not.toHaveBeenCalled();
+  });
+});
+
+describe("CompaniesPage at md and up", () => {
+  it("ranks the top ten as a table, beside what the score means and the floor", async () => {
+    listTop.mockResolvedValue(TOP);
+    const { viewport } = renderPhonePage(<CompaniesPage />);
+    viewport.setPhone(false);
+
+    const desk = await waitFor(() => {
+      const node = document.querySelector<HTMLElement>(
+        '[data-slot="companies-desktop"]',
+      );
+      expect(node).not.toBeNull();
+      return node!;
+    });
+    const list = await within(desk).findByRole("region", {
+      name: "Most applications",
+    });
+    expect(within(list).getAllByRole("link")).toHaveLength(2);
+    expect(list).toHaveTextContent("12 applications");
+    expect(
+      within(desk).getByRole("heading", {
+        name: "What the Applika score means",
+      }),
+    ).toBeInTheDocument();
+    // The bands sit around today's average, NEAR_AVERAGE points each way.
+    expect(desk).toHaveTextContent("Above average: 33 and up");
+    expect(desk).toHaveTextContent("Average: 22 to 32");
+    expect(desk).toHaveTextContent("Below average: 21 and under");
+    expect(
+      within(desk).getByRole("heading", {
+        name: "Why some companies show no numbers",
+      }),
+    ).toBeInTheDocument();
   });
 });

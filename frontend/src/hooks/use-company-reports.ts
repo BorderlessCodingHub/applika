@@ -27,8 +27,8 @@ export const COMPANY_QUERY_KEY = {
 };
 
 /**
- * `GET /companies/{id}/profile` (ADR-0029). Pass `null` (no company, or no
- * `interview_reports`) and nothing is sent. A private or unknown company is
+ * `GET /companies/{id}/profile` (ADR-0029). Pass `null` (no company) and
+ * nothing is sent. A private or unknown company is
  * a 404: the caller shows no link and no page.
  */
 export function useCompanyProfile(companyId: string | null) {
@@ -38,6 +38,18 @@ export function useCompanyProfile(companyId: string | null) {
     enabled: companyId !== null,
     // Other users' reports move a company across the floor at any time:
     // every page and row that opens reads it again.
+    staleTime: 0,
+  });
+}
+
+/**
+ * `GET /companies/top` (ADR-0032): the ten companies with most applications,
+ * for the search page and the Companies card on the dashboard.
+ */
+export function useTopCompanies() {
+  return useQuery({
+    queryKey: ["company", "top"] as const,
+    queryFn: () => services.companies.listTop(),
     staleTime: 0,
   });
 }

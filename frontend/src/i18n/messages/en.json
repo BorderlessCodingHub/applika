@@ -3064,7 +3064,15 @@
     "visit": "Company website",
     "linkCount": "{count, plural, one {# interview report} other {# interview reports}}",
     "linkFrom": "From candidates · {company} page",
-    "linkPage": "{company} page"
+    "linkPage": "{company} page",
+    "tabsLabel": "Company sections",
+    "tabOverview": "Overview",
+    "tabReports": "Reports",
+    "tabReportsCount": "Reports · {count}",
+    "readReports": "Read the interview reports",
+    "yourApplication": "Your application",
+    "openApplication": "Open",
+    "applied": "Applied {date}"
   },
   "flagReport": {
     "title": "Flag this report",
@@ -3141,7 +3149,9 @@
     "scoreHint": "Feedback to candidates · average {average}",
     "above": "Above average",
     "near": "Average",
-    "below": "Below average"
+    "below": "Below average",
+    "basedOn": "Based on {count, plural, one {# application} other {# applications}} from Applika users",
+    "average": "Platform average {average}"
   },
   "companySearch": {
     "title": "Companies",
@@ -3152,6 +3162,24 @@
     "empty": "No company found.",
     "error": "Couldn't search companies.",
     "more": "Showing the first {count}. Type more to narrow it down.",
-    "top": "Most applications"
+    "top": "Most applications",
+    "colRank": "#",
+    "colCompany": "Company",
+    "colApplications": "Applications",
+    "colScore": "Applika score",
+    "average": "Platform average {average}",
+    "scoreTitle": "What the Applika score means",
+    "scoreBody": "From 0 to 100: how often a company concludes a process, with an offer or a clear no, instead of leaving people waiting. It is not a rating of the company as a place to work.",
+    "bandAbove": "Above average: {from} and up",
+    "bandNear": "Average: {from} to {to}",
+    "bandBelow": "Below average: {to} and under",
+    "floorTitle": "Why some companies show no numbers",
+    "floorBody": "Numbers show once enough different users have applied there, so nobody can be identified."
+  },
+  "topCompanies": {
+    "title": "Companies",
+    "sub": "See how applications go before you apply",
+    "seeAll": "See all companies",
+    "loading": "Loading companies"
   }
 }
