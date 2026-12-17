@@ -12,7 +12,7 @@ export interface CreateCompanyResult {
   created: boolean;
 }
 
-// ── The company page (ADR-0029, `interview_reports`) ─────────────────────
+// ── The company page (ADR-0029, every user since ADR-0033) ───────────────
 
 /** One stage of the summary: interview reports only, the admins' order, Other last. */
 export interface CompanyStageSummary {

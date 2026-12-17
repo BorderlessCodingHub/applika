@@ -11,7 +11,6 @@ import {
   apiUrl,
   authCookieHeader,
   loginAs,
-  seededUserId,
   type SeededRole,
 } from "./support/auth";
 import {
@@ -316,8 +315,8 @@ test("a user picks the admin's new type in the picker", async ({
 });
 
 // ---------------------------------------------------------------------------
-// Stage reports (ADR-0029, PRD 0024 R-001..R-008, R-013, R-037): e2e-user
-// is on the interview_reports beta list (the seed enrols it).
+// Stage reports (ADR-0029, PRD 0024 R-001..R-008, R-013, R-037): every
+// user has them (ADR-0033).
 // ---------------------------------------------------------------------------
 
 async function newApplication(
@@ -630,10 +629,9 @@ test.describe("stage reports below md", () => {
 
 // ---------------------------------------------------------------------------
 // The company page, its report floor, flags and the admin's Flagged reports
-// (ADR-0029, PRD 0024 R-014..R-020, R-031..R-037). e2e-user and e2e-admin
-// have interview_reports (the seed; an admin has it as an admin); e2e-discord
-// is put on its list here and taken off afterwards. e2e-user has
-// platform_insights too.
+// (ADR-0029, PRD 0024 R-014..R-020, R-031..R-037). Every user has the
+// reports and the company page (ADR-0033); e2e-user has platform_insights
+// too, e2e-discord does not.
 // ---------------------------------------------------------------------------
 
 test.describe("the company page, flags and platform insights", () => {
@@ -713,22 +711,11 @@ test.describe("the company page, flags and platform insights", () => {
     );
   }
 
-  /** The features read holds neither interview_reports nor insights. */
-  async function expectNeither(read: Response) {
+  /** The features read leaves out platform insights. */
+  async function expectNoInsights(read: Response) {
     const body = (await read.json()) as { features: Array<{ key: string }> };
     const keys = body.features.map((feature) => feature.key);
-    expect(keys).not.toContain("interview_reports");
     expect(keys).not.toContain("platform_insights");
-  }
-
-  async function setReportsListed(request: APIRequestContext, on: boolean) {
-    const path = apiUrl(
-      `/admin/features/interview_reports/users/${seededUserId("discord")}`,
-    );
-    const response = on
-      ? await request.put(path, { headers: headers("admin") })
-      : await request.delete(path, { headers: headers("admin") });
-    expect(response.ok(), await response.text()).toBeTruthy();
   }
 
   test.beforeAll(async ({ request }) => {
@@ -738,7 +725,6 @@ test.describe("the company page, flags and platform insights", () => {
     });
     expect(company.ok(), await company.text()).toBeTruthy();
     companyId = ((await company.json()) as { id: string }).id;
-    await setReportsListed(request, true);
   });
 
   test.afterAll(async ({ request }) => {
@@ -752,7 +738,6 @@ test.describe("the company page, flags and platform insights", () => {
         headers: headers("admin"),
       });
     }
-    await setReportsListed(request, false);
   });
 
   test("Not enough reports yet until three users report, then the reports with their month only, and a flag hides one for its flagger", async ({
@@ -808,7 +793,12 @@ test.describe("the company page, flags and platform insights", () => {
     const metrics = page.locator('[data-slot="company-metrics"]');
     await expect(metrics).toHaveAttribute("data-enough", "false");
     await expect(page.locator('[data-slot="company-roles"]')).toHaveCount(0);
-    await expect(page.locator("main")).not.toContainText("Secret role");
+    // The one role on the page is the user's own application, opened from
+    // its row: never another user's.
+    await expect(page.locator("main").getByText(/Secret role/)).toHaveCount(1);
+    await expect(
+      page.locator('[data-slot="company-your-application"]'),
+    ).toContainText(`Secret role of user ${STAMP}`);
 
     // A third: every visible report shows at once (R-016).
     await report(request, "discord");
@@ -912,59 +902,49 @@ test.describe("the company page, flags and platform insights", () => {
     await expect(card.getByRole("button", { name: "Restore" })).toHaveCount(0);
   });
 
-  test("a user off both beta lists gets page not found, and sees no card and no company row", async ({
+  test("a user on no beta list opens the company page and its row, but not the platform insights", async ({
     page,
     request,
   }) => {
     // e2e-discord reported above; the seed leaves it off platform_insights.
-    await setReportsListed(request, false);
-    try {
-      await loginAs(page, "discord");
-      for (const path of [
-        `/companies/view?id=${companyId}`,
-        "/insights/platforms",
-      ]) {
-        await page.goto(path);
-        await expect(
-          page.getByText("Oops! Page not found"),
-          path,
-        ).toBeVisible();
-      }
-      // The absence checks wait for the user's features to be read, and
-      // for them to leave both features out.
-      let features = featuresRead(page);
-      await page.goto("/dashboard");
-      await expectNeither(await features);
-      await expect(
-        page.getByRole("heading", { level: 1, name: "Dashboard" }),
-      ).toBeVisible();
-      await expect(page.getByRole("region", { name: "Funnel" })).toBeVisible();
-      await expect(page.locator('[data-slot="platforms-card"]')).toHaveCount(0);
-      features = featuresRead(page);
-      await page.goto("/applications");
-      await expectNeither(await features);
-      await page
-        .getByText(`Secret role of discord ${STAMP}`, { exact: true })
-        .click();
-      await expect(
-        page.getByRole("button", { name: /add event/i }).first(),
-      ).toBeVisible();
-      await expect(
-        page.locator('[data-slot="company-reports-link"]'),
-      ).toHaveCount(0);
-      // The API is the rule: both routes are unknown to it.
-      for (const path of [
-        `/companies/${companyId}/profile`,
-        "/insights/platforms",
-      ]) {
-        const response = await request.get(apiUrl(path), {
-          headers: headers("discord"),
-        });
-        expect(response.status(), path).toBe(404);
-      }
-    } finally {
-      await setReportsListed(request, true);
-    }
+    // The reports and the company page are every user's (ADR-0033).
+    await loginAs(page, "discord");
+    await page.goto(`/companies/view?id=${companyId}`);
+    await expect(
+      page.getByRole("heading", { level: 1, name: COMPANY }),
+    ).toBeVisible();
+    await page.goto("/insights/platforms");
+    await expect(page.getByText("Oops! Page not found")).toBeVisible();
+
+    // The absence check waits for the user's features to be read.
+    let features = featuresRead(page);
+    await page.goto("/dashboard");
+    await expectNoInsights(await features);
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Dashboard" }),
+    ).toBeVisible();
+    await expect(page.getByRole("region", { name: "Funnel" })).toBeVisible();
+    await expect(page.locator('[data-slot="platforms-card"]')).toHaveCount(0);
+    await expect(page.getByRole("region", { name: "Companies" })).toBeVisible();
+    features = featuresRead(page);
+    await page.goto("/applications");
+    await expectNoInsights(await features);
+    await page
+      .getByText(`Secret role of discord ${STAMP}`, { exact: true })
+      .click();
+    await expect(
+      page.locator('[data-slot="company-reports-link"]'),
+    ).toHaveCount(1);
+    // The API is the rule: the company is open, the insights unknown.
+    const profile = await request.get(
+      apiUrl(`/companies/${companyId}/profile`),
+      { headers: headers("discord") },
+    );
+    expect(profile.status()).toBe(200);
+    const insights = await request.get(apiUrl("/insights/platforms"), {
+      headers: headers("discord"),
+    });
+    expect(insights.status()).toBe(404);
   });
 
   test("the new screens and the flag sheet draw in dark and in light at md and up", async ({
@@ -1056,11 +1036,20 @@ test.describe("the company page, flags and platform insights", () => {
         page.getByRole("heading", { level: 1, name: COMPANY }),
       ).toBeVisible();
       await expect(page.locator('[data-slot="phone-company"]')).toBeVisible();
-      await expect(page.locator('[data-slot="company-report"]')).toHaveCount(2);
       // Opened directly, not from an application: back to the company search.
       await expect(
         page.getByRole("banner").getByRole("link", { name: "Companies" }),
       ).toBeVisible();
+      // It opens on Overview; the reports are a tab away.
+      const tabs = page.getByRole("tablist", { name: "Company sections" });
+      await expect(tabs.getByRole("tab", { name: "Overview" })).toHaveAttribute(
+        "aria-selected",
+        "true",
+      );
+      await expectPhoneTargets(page, 3);
+      await expectNoSidewaysScroll(page);
+      await tabs.getByRole("tab", { name: /^Reports/ }).click();
+      await expect(page.locator('[data-slot="company-report"]')).toHaveCount(2);
       await expectPhoneTargets(page, 6);
       await expectNoSidewaysScroll(page);
       await expectDocumentScrolls(page);
@@ -1203,6 +1192,13 @@ test.describe("the company page, flags and platform insights", () => {
         role: "user",
         path: `/companies/view?id=${companyId}`,
         paint: async (page) => {
+          // Below md the reports are on their own tab.
+          if (phone) {
+            await page
+              .getByRole("tablist", { name: "Company sections" })
+              .getByRole("tab", { name: /^Reports/ })
+              .click();
+          }
           // The page first: its heading and a report's card.
           const card = page.locator('[data-slot="company-report"]').first();
           const onPage = await paintOf(

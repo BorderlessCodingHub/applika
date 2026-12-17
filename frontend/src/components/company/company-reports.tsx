@@ -166,25 +166,12 @@ function AboveFloor({
   reports: ReportsQuery;
   headingRef: RefObject<HTMLHeadingElement | null>;
 }) {
-  const desktop = layout === "desktop";
-  const shown = <ReportSummary summary={summary} />;
-  const reportList = (
-    <ReportList {...list} layout={layout} summary={summary.stages} />
-  );
-
-  return desktop ? (
-    <div className="flex flex-wrap items-start gap-6">
-      <div className="flex min-w-0 flex-[1_1_300px] flex-col gap-4">
-        {shown}
-      </div>
-      <div className="flex min-w-0 flex-[999_1_460px] flex-col gap-3.5">
-        {reportList}
-      </div>
-    </div>
-  ) : (
+  // At md and up the section sits in the page's wide column, beside the
+  // company's own numbers: the summary stacks above the list there too.
+  return (
     <>
-      {shown}
-      {reportList}
+      <ReportSummary summary={summary} layout={layout} />
+      <ReportList {...list} layout={layout} summary={summary.stages} />
     </>
   );
 }
