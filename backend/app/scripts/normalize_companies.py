@@ -27,6 +27,7 @@ import csv
 from collections import defaultdict
 
 from sqlalchemy import func, select, update
+from sqlalchemy.engine import CursorResult
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config.db import AsyncLocalSession
@@ -39,6 +40,12 @@ from app.lib.company_names import company_key, company_site
 from app.lib.urls import normalize_company_url
 
 REPORT_MIN_USERS = 3
+
+
+def _rowcount(result: object) -> int:
+    """The rows an ``UPDATE`` matched (a ``CursorResult`` at run time)."""
+    assert isinstance(result, CursorResult)
+    return result.rowcount
 
 
 async def _apply_mapping(
@@ -97,15 +104,14 @@ async def normalize(
             select(CompanyModel).where(CompanyModel.is_active.is_(True))
         )
     )
-    uses = dict(
-        (
-            await session.execute(
-                select(ApplicationModel.company_id, func.count()).group_by(
-                    ApplicationModel.company_id
-                )
-            )
-        ).all()
+    counted = await session.execute(
+        select(ApplicationModel.company_id, func.count()).group_by(
+            ApplicationModel.company_id
+        )
     )
+    uses: dict[int | None, int] = {
+        company_id: count for company_id, count in counted.all()
+    }
 
     # 1. Public duplicates.
     groups: dict[tuple[str, str], list[CompanyModel]] = defaultdict(list)
@@ -131,7 +137,7 @@ async def normalize(
             )
             extra.is_active = False
             done['duplicates_merged'] += 1
-            done['applications_moved'] += moved.rowcount
+            done['applications_moved'] += _rowcount(moved)
 
     # 2. Private rows that spell a public one.
     for company in companies:
@@ -146,7 +152,7 @@ async def normalize(
             .where(ApplicationModel.company_id == company.id)
             .values(company_id=target.id)
         )
-        done['applications_moved'] += moved.rowcount
+        done['applications_moved'] += _rowcount(moved)
 
     # 3. Applications with no company.
     by_key: dict[str, set[int]] = defaultdict(set)
@@ -218,7 +224,7 @@ async def _run(args: argparse.Namespace) -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
+    parser = argparse.ArgumentParser(description=(__doc__ or '').split('\n')[0])
     parser.add_argument('--apply', action='store_true')
     parser.add_argument('--mapping')
     parser.add_argument('--report')

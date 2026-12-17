@@ -943,8 +943,8 @@ show stays stable across releases. `steps_definition` keeps its name for it;
 |--------|-------|------|-------------|
 | GET | `/companies` | Yes | List/search companies visible to the caller |
 | POST | `/companies` | Yes | `{name, url}` → 201 new private company, or 200 reusing an existing visible one |
-| GET | `/companies/top` | `interview_reports` | (ADR-0032) ten public companies with most applications, only those with 3+ users: `{id, name, applications, score, average_score}`; the score is `lib/company_score.py` |
-| GET | `/companies/{id}/metrics` | `interview_reports` | (ADR-0032) score and average, total applications, the three most applied roles (no floor of their own), response rate, offer rate, share reaching each report stage, median days to first reply; below `COMPANY_METRICS_MIN_USERS` (3) distinct users only `{enough_data: false, min_users}`; never a user count; 404 for a private company |
+| GET | `/companies/top` | Yes | (ADR-0032) ten public companies with most applications, only those with 3+ users: `{id, name, applications, score, average_score}`; the score is `lib/company_score.py` |
+| GET | `/companies/{id}/metrics` | Yes | (ADR-0032) score and average, total applications, the three most applied roles (no floor of their own), response rate, offer rate, share reaching each report stage, median days to first reply; below `COMPANY_METRICS_MIN_USERS` (3) distinct users only `{enough_data: false, min_users}`; never a user count; 404 for a private company |
 
 **One row per company (ADR-0032).** `lib/company_names.py` gives the comparison key; `company_aliases` holds other
 spellings. `resolve_company` and `POST /companies` link a spelling of a known public company

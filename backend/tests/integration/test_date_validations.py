@@ -197,11 +197,17 @@ async def test_create_event_after_application_date_succeeds(
 async def test_create_event_earlier_than_previous_event_is_allowed(
     async_client: AsyncClient, db_session: AsyncSession
 ):
-    """No chronological rule any more: the timeline orders by date."""
+    """No chronological rule any more: the timeline orders by date. The
+    first interview's stage is skipped so its report does not hold the
+    next write (EVT-1017, ADR-0029)."""
     await _seed_app(db_session, application_date=date(2026, 4, 1))
 
     first = await async_client.post(EVENTS, json=_event('2026-04-05'))
     assert first.status_code == 201, msg(201, first.status_code)
+    skipped = await async_client.put(
+        f'{EVENTS}/{first.json()["id"]}/report', json={'skipped': True}
+    )
+    assert skipped.status_code == 200, skipped.text
 
     second = await async_client.post(EVENTS, json=_event('2026-04-03'))
 

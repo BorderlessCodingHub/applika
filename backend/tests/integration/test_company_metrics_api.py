@@ -1,9 +1,9 @@
-"""Company metrics and their floor (ADR-0032). Authors are seeded straight
-into the tables (``company_reports_seed``)."""
+"""Company metrics and their floor (ADR-0032), open to every signed-in
+user (ADR-0033). Authors are seeded straight into the tables
+(``company_reports_seed``)."""
 
 from datetime import date
 
-import pytest
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -24,7 +24,15 @@ METRICS = f'/companies/{COMPANY_ID}/metrics'
 A, B, _ = OTHER_IDS
 
 
-pytestmark = pytest.mark.usefixtures('interview_reports_beta')
+async def test_a_user_with_no_feature_reaches_the_metrics_routes(
+    async_client: AsyncClient,
+):
+    """No feature row exists at all: the routes answer, never the
+    unknown-route 404."""
+    metrics = await async_client.get(METRICS)
+    assert metrics.json() == {'enough_data': False, 'min_users': 3}
+    top = await async_client.get('/companies/top')
+    assert (top.status_code, top.json()) == (200, [])
 
 
 async def test_below_three_users_only_the_rule_is_sent(

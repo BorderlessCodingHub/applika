@@ -297,7 +297,7 @@ async def finalize_application(
     timeline_repo = TimelineEventRepository(ctx.session)
     report_repo = StageReportRepository(ctx.session)
     model = read_model(ctx.session)
-    reports = report_request(ctx, args.report, args.pending_report)
+    reports = report_request(args.report, args.pending_report)
     if args.outcome is None:
         closed = await FinalizeApplicationUseCase(
             app_repo, model, timeline_repo, report_repo
@@ -400,18 +400,15 @@ TOOLS = (
             '(denied_reason optional) it also records that event, on '
             "event_date (not in the future; absent, today's UTC date, so "
             "send the user's local date). Reopen it with "
-            'reopen_application.'
+            'reopen_application. Interview reports: pending_report answers '
+            'the last stage when it has no report (else the close is '
+            "refused, EVT-1017) and report is the outcome's own report, in "
+            'this same call.'
         ),
         scope=McpScope.WRITE,
         input_model=FinalizeApplicationIn,
         handler=finalize_application,
         output_schema=object_output(ClosedApplication),
-        report_fields=True,
-        reports_note=(
-            'With interview reports: pending_report answers the last stage '
-            'when it has no report (else the close is refused, EVT-1017) '
-            "and report is the outcome's own report, in this same call."
-        ),
     ),
     McpTool(
         name='reopen_application',

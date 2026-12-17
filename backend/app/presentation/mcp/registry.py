@@ -17,12 +17,8 @@ as ``structuredContent`` (a list is wrapped as ``{"result": [...]}``: the
 spec wants an object).
 
 Tools are shown per caller (ADR-0029, :func:`for_caller`): an input's
-``interview_type`` and ``stage_type`` list the active managed keys. A
-caller without ``interview_reports`` sees none of the feature: the tools
-that carry it (``report_fields``) lose the report fields (``occurred``,
-``report``, ``pending_report``, ``report_status``, ``pending_reports``)
-from their schemas and answers, and no description carries its
-``reports_note``.
+``interview_type`` and ``stage_type`` list the active managed keys. Every
+caller gets the interview reports fields (ADR-0033).
 """
 
 import base64
@@ -80,47 +76,19 @@ class McpTool:
     prepare: Callable[[dict[str, Any]], dict[str, Any]] | None = None
     # Applied to the published input schema (e.g. ids made optional).
     input_schema_hook: Callable[[dict[str, Any]], dict[str, Any]] | None = None
-    # ADR-0029: the tool's schemas and answers carry the report fields,
-    # taken out for a caller without ``interview_reports``.
-    report_fields: bool = False
-    # ADR-0029: the description's interview reports sentences, appended for
-    # a caller with ``interview_reports`` only.
-    reports_note: str | None = None
-
-    def description_for(self, caller: McpCaller | None = None) -> str:
-        if self.reports_note is None or caller is None:
-            return self.description
-        if not caller.has_reports:
-            return self.description
-        return f'{self.description} {self.reports_note}'
-
-    def strips_reports(self, caller: McpCaller | None) -> bool:
-        """Whether this caller gets the tool without the report fields."""
-        return (
-            self.report_fields
-            and caller is not None
-            and (not caller.has_reports)
-        )
 
     def input_schema(self, caller: McpCaller | None = None) -> dict[str, Any]:
         schema = self.input_model.model_json_schema()
         if self.input_schema_hook is not None:
             schema = self.input_schema_hook(schema)
-        return for_caller(
-            schema, caller, enums=True, strip=self.strips_reports(caller)
-        )
+        return for_caller(schema, caller, enums=True)
 
     def output_schema_for(
         self, caller: McpCaller | None = None
     ) -> dict[str, Any] | None:
         if self.output_schema is None:
             return None
-        return for_caller(
-            self.output_schema,
-            caller,
-            enums=False,
-            strip=self.strips_reports(caller),
-        )
+        return for_caller(self.output_schema, caller, enums=False)
 
     def annotations(self) -> types.ToolAnnotations:
         if self.scope is McpScope.READ:
@@ -138,7 +106,7 @@ class McpTool:
         return types.Tool(
             name=self.name,
             title=self.title,
-            description=self.description_for(caller),
+            description=self.description,
             inputSchema=self.input_schema(caller),
             outputSchema=self.output_schema_for(caller),
             annotations=self.annotations(),
@@ -146,15 +114,6 @@ class McpTool:
 
 
 # --- per-caller schemas (ADR-0029) ----------------------------------------------
-
-# The fields of the interview reports feature, in inputs and answers.
-REPORT_FIELDS = frozenset({
-    'occurred',
-    'report',
-    'pending_report',
-    'report_status',
-    'pending_reports',
-})
 
 
 def _set_enum(prop: dict[str, Any], keys: Sequence[str]) -> None:
@@ -200,13 +159,10 @@ def for_caller(
     schema: dict[str, Any],
     caller: McpCaller | None,
     enums: bool,
-    strip: bool = False,
 ) -> dict[str, Any]:
-    """``schema`` as this caller sees it: without the report fields when
-    ``strip`` (a report tool, a user without ``interview_reports``); on an
-    input (``enums``), the active interview types (and, with reports, stage
-    types) as the enums of ``interview_type`` and ``stage_type``. No
-    caller: as built."""
+    """``schema`` as this caller sees it: on an input (``enums``), the
+    active interview types and report stage types as the enums of
+    ``interview_type`` and ``stage_type``. No caller: as built."""
     if caller is None:
         return schema
     schema = copy.deepcopy(schema)
@@ -221,14 +177,6 @@ def for_caller(
             return
         props = node.get('properties')
         if isinstance(props, dict):
-            if strip:
-                for name in REPORT_FIELDS & props.keys():
-                    del props[name]
-                required = node.get('required')
-                if isinstance(required, list):
-                    node['required'] = [
-                        name for name in required if name not in REPORT_FIELDS
-                    ]
             if enums and type_keys and 'interview_type' in props:
                 _set_enum(props['interview_type'], type_keys)
             if enums and caller.stage_types and 'stage_type' in props:
@@ -239,20 +187,6 @@ def for_caller(
     walk(schema)
     _drop_unused_defs(schema)
     return schema
-
-
-def without_report_fields(payload: Any) -> Any:
-    """A REST answer with the report fields taken out (a caller without
-    ``interview_reports`` gets today's answers, key for key)."""
-    if isinstance(payload, list):
-        return [without_report_fields(item) for item in payload]
-    if isinstance(payload, dict):
-        return {
-            key: without_report_fields(value)
-            for key, value in payload.items()
-            if key not in REPORT_FIELDS
-        }
-    return payload
 
 
 # --- results -----------------------------------------------------------------
@@ -270,14 +204,10 @@ def to_json(value: Any) -> Any:
     return value
 
 
-def json_result(
-    value: Any, drop_report_fields: bool = False
-) -> types.CallToolResult:
+def json_result(value: Any) -> types.CallToolResult:
     """The REST body as text, and as ``structuredContent`` (an object; a
     list becomes ``{"result": [...]}``)."""
     payload = to_json(value)
-    if drop_report_fields:
-        payload = without_report_fields(payload)
     structured = payload if isinstance(payload, dict) else {'result': payload}
     return types.CallToolResult(
         content=[
@@ -430,6 +360,4 @@ class ToolRegistry:
                 return exception_error(exc, tool.name)
         if isinstance(output, types.CallToolResult):
             return output
-        return json_result(
-            output, drop_report_fields=tool.strips_reports(caller)
-        )
+        return json_result(output)

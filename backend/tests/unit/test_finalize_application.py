@@ -509,7 +509,6 @@ async def test_a_failed_stage_answer_rolls_the_close_back():
             application.id,
             1,
             ReportRequestDTO(
-                enabled=True,
                 pending=PendingAnswerDTO(
                     event_id=stage.id, report=ReportInputDTO(skipped=True)
                 ),

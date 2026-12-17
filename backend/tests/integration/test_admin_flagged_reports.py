@@ -13,7 +13,6 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.models import StageReportFlagModel, StageReportModel
-from tests.features_seed import INTERVIEW_REPORTS_FEATURE_ID, enrol
 from tests.integration.company_reports_seed import (
     ADMIN_ID,
     COMPANY_ID,
@@ -58,10 +57,8 @@ async def _flag(client: AsyncClient, user_id: int, public_id: str, **body):
 
 
 async def _seeded(db_session: AsyncSession) -> tuple[str, str]:
-    """Three authors at Acme, A, B and C enrolled; two of the reports."""
+    """Three authors at Acme, A, B and C; two of the reports."""
     await add_users(db_session, A, B, C)
-    for user_id in (A, B, C):
-        await enrol(db_session, user_id, INTERVIEW_REPORTS_FEATURE_ID)
     await author(db_session, USER_ID)
     # A second report each: hiding one keeps the company above the floor.
     first = await author(
@@ -71,9 +68,7 @@ async def _seeded(db_session: AsyncSession) -> tuple[str, str]:
     return first.public_ids[0], second.public_ids[0]
 
 
-async def test_a_non_admin_is_refused(
-    async_client: AsyncClient, interview_reports_beta
-):
+async def test_a_non_admin_is_refused(async_client: AsyncClient):
     for response in (
         await async_client.get(LIST),
         await async_client.post(_rule('x' * 22, 'restore')),
@@ -95,7 +90,6 @@ async def test_the_list_shows_company_content_reasons_never_who(
     async_client: AsyncClient,
     admin_client: AsyncClient,
     db_session: AsyncSession,
-    interview_reports_beta,
 ):
     flagged, _ = await _seeded(db_session)
     await _flag(async_client, USER_ID, flagged, details='Names Ana.')
@@ -128,7 +122,6 @@ async def test_open_hidden_and_all(
     async_client: AsyncClient,
     admin_client: AsyncClient,
     db_session: AsyncSession,
-    interview_reports_beta,
 ):
     hidden, open_one = await _seeded(db_session)
     for user_id in (USER_ID, A, C):
@@ -155,7 +148,6 @@ async def test_restore_shows_it_again_but_not_to_its_flaggers(
     async_client: AsyncClient,
     admin_client: AsyncClient,
     db_session: AsyncSession,
-    interview_reports_beta,
 ):
     """PRD 0024 edge case: earlier flags stop counting; the users who
     flagged it still don't see it."""
@@ -195,7 +187,6 @@ async def test_remove_hides_it_for_good_and_keeps_it_stored(
     async_client: AsyncClient,
     admin_client: AsyncClient,
     db_session: AsyncSession,
-    interview_reports_beta,
 ):
     target, _ = await _seeded(db_session)
     await _flag(async_client, C, target)
@@ -222,12 +213,10 @@ async def test_a_removal_can_put_the_company_back_below_the_floor(
     async_client: AsyncClient,
     admin_client: AsyncClient,
     db_session: AsyncSession,
-    interview_reports_beta,
 ):
     """PRD 0024 edge case: three authors, one report each; removing one
     leaves two, and the page says "Not enough reports yet" again."""
     await add_users(db_session, A, B, C)
-    await enrol(db_session, C, INTERVIEW_REPORTS_FEATURE_ID)
     await author(db_session, USER_ID)
     target = (await author(db_session, A)).public_ids[0]
     await author(db_session, B)
@@ -252,7 +241,6 @@ async def test_a_second_ruling_is_refused(
     async_client: AsyncClient,
     admin_client: AsyncClient,
     db_session: AsyncSession,
-    interview_reports_beta,
     first,
     second,
 ):

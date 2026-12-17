@@ -4,12 +4,10 @@ hints AI apps read; and the instructions built per caller."""
 
 from dataclasses import replace
 from datetime import UTC, datetime
-from typing import Any
 
 import pytest
 from jsonschema import Draft202012Validator
 from mcp import types
-from pydantic import BaseModel
 
 from app.application.dto.user import UserDTO
 from app.application.use_cases.mcp_tokens.authenticate import McpPrincipal
@@ -18,13 +16,11 @@ from app.lib.types import SnowflakeID
 from app.presentation.mcp.auth import McpCaller, McpInterviewType
 from app.presentation.mcp.instructions import build_instructions
 from app.presentation.mcp.registry import (
-    REPORT_FIELDS,
     McpTool,
     ToolRegistry,
     any_of_output,
     json_result,
     list_output,
-    without_report_fields,
 )
 from app.presentation.mcp.server import registry
 from app.presentation.mcp.tools.common import NoInput, item_ids_optional
@@ -297,9 +293,9 @@ def test_duplicate_tool_names_are_refused():
 def test_instructions_show_the_cv_part_only_to_cvs_users():
     with_cvs = build_instructions(caller(FULL, True))
     without = build_instructions(caller(FULL, False))
-    assert '## 8. CVs' in with_cvs
+    assert '## 9. CVs' in with_cvs
     assert 'create_cv' in with_cvs
-    assert '## 8. CVs' not in without
+    assert '## 9. CVs' not in without
     assert 'create_cv' not in without
     assert 'cvs:start' not in with_cvs + without
     assert 'whoami' in without
@@ -375,16 +371,14 @@ async def test_the_route_refuses_while_the_session_manager_is_not_running():
 # --- per-caller schemas (ADR-0029, R-030) ----------------------------------------
 
 
-def _reports_caller(has_reports: bool) -> McpCaller:
-    base = caller()
+def _reports_caller() -> McpCaller:
     return replace(
-        base,
-        has_reports=has_reports,
+        caller(),
         interview_types=(
             McpInterviewType('unknown', 'Unknown', 'Desconhecido', 'other'),
             McpInterviewType('panel', 'Panel', 'Painel', 'other'),
         ),
-        stage_types=('technical', 'other') if has_reports else (),
+        stage_types=('technical', 'other'),
     )
 
 
@@ -397,7 +391,7 @@ def _string_branch(prop: dict) -> dict:
 def test_the_type_enums_come_from_the_callers_rows():
     add = registry.get('add_timeline_event')
     assert add is not None
-    schema = add.input_schema(_reports_caller(True))
+    schema = add.input_schema(_reports_caller())
     assert _string_branch(schema['properties']['interview_type'])['enum'] == [
         'unknown',
         'panel',
@@ -410,137 +404,30 @@ def test_the_type_enums_come_from_the_callers_rows():
     assert 'enum' not in _string_branch(plain['properties']['interview_type'])
 
 
-def test_the_report_fields_are_stripped_without_the_feature():
-    for name in (
-        'add_timeline_event',
-        'edit_timeline_event',
-        'finalize_application',
-    ):
+_REPORT_TOOLS = (
+    'add_timeline_event',
+    'edit_timeline_event',
+    'finalize_application',
+)
+
+
+def test_every_caller_gets_the_report_fields_and_guidance():
+    """ADR-0033: no feature gate; a caller with no feature at all (no
+    ``cvs`` either) gets the report fields in the schemas and the reports
+    sentences in the descriptions."""
+    plain = caller(has_cvs=False)
+    for name in _REPORT_TOOLS:
         tool = registry.get(name)
         assert tool is not None
-        schema = tool.input_schema(_reports_caller(False))
-        assert not REPORT_FIELDS & set(schema['properties']), name
-        assert not any('Report' in d for d in schema.get('$defs', {})), name
-        output = tool.output_schema_for(_reports_caller(False))
-        assert output is not None
-        assert 'pending_reports' not in str(output), name
-        assert 'report_status' not in str(output), name
-        full = tool.input_schema(_reports_caller(True))
-        assert 'report' in full['properties'], name
-
-
-def test_answers_drop_the_report_fields_key_for_key():
-    payload = {
-        'id': '1',
-        'occurred': None,
-        'report': None,
-        'nested': [{'report_status': None, 'kept': 1}],
-    }
-    assert without_report_fields(payload) == {
-        'id': '1',
-        'nested': [{'kept': 1}],
-    }
-
-
-# The reports guidance a description may carry (R-030).
-_GUIDANCE = ('occurred', 'pending_report', 'evt-1017', 'report')
-
-
-def test_report_guidance_is_in_descriptions_for_reports_users_only():
-    without = _reports_caller(False)
-    for tool in registry.tools:
-        text = (tool.as_mcp(without).description or '').lower()
-        assert not any(word in text for word in _GUIDANCE), tool.name
-    with_reports = _reports_caller(True)
-    noted = {
-        tool.name
-        for tool in registry.tools
-        if 'interview reports' in (tool.as_mcp(with_reports).description or '')
-    }
-    assert noted == {
-        'add_timeline_event',
-        'edit_timeline_event',
-        'finalize_application',
-    }
+        published = tool.as_mcp(plain)
+        assert 'report' in published.inputSchema['properties'], name
+        assert 'Interview reports' in (published.description or ''), name
+        assert 'pending_reports' in str(published.outputSchema), name
     add = registry.get('add_timeline_event')
     assert add is not None
-    assert 'EVT-1017' in (add.as_mcp(with_reports).description or '')
-
-
-# What a schema's own descriptions may not say to a user without reports.
-_SCHEMA_GUIDANCE = (*_GUIDANCE, 'pending', 'stage', 'happened')
-
-
-def _descriptions(node: Any) -> list[str]:
-    """Every ``description`` a JSON schema carries, nested ones too."""
-    if isinstance(node, list):
-        return [text for item in node for text in _descriptions(item)]
-    if not isinstance(node, dict):
-        return []
-    own = node.get('description')
-    found = [own] if isinstance(own, str) else []
-    return found + [
-        text
-        for key, value in node.items()
-        if key != 'description'
-        for text in _descriptions(value)
-    ]
-
-
-def test_schema_descriptions_speak_of_reports_to_reports_users_only():
-    """The models' docstrings and field descriptions become the schemas'
-    ``description``: the output schema too reads nothing of reports
-    without the feature (R-030)."""
-    without = _reports_caller(False)
-    for tool in registry.tools:
-        published = tool.as_mcp(without)
-        for schema in (published.inputSchema, published.outputSchema):
-            for text in _descriptions(schema):
-                lowered = text.lower()
-                assert not any(word in lowered for word in _SCHEMA_GUIDANCE), (
-                    tool.name,
-                    text,
-                )
-    with_reports = _reports_caller(True)
-    for name in (
-        'add_timeline_event',
-        'edit_timeline_event',
-        'finalize_application',
-    ):
-        tool = registry.get(name)
-        assert tool is not None
-        output = tool.as_mcp(with_reports).outputSchema
-        assert any('no report' in text for text in _descriptions(output)), name
-
-
-class _ReportNamed(BaseModel):
-    report: str | None = None
-    occurred: bool | None = None
-
-
-def test_only_report_tools_lose_fields_named_like_the_reports_ones():
-    """A field of another tool that happens to be called ``report`` or
-    ``occurred`` stays: only the timeline and close tools carry the
-    feature."""
-    other = McpTool(
-        name='other',
-        title='Other',
-        description='Not a reports tool.',
-        scope=McpScope.READ,
-        input_model=_ReportNamed,
-        handler=_noop,
-        output_schema=_ReportNamed.model_json_schema(),
-    )
-    without = _reports_caller(False)
-    assert not other.strips_reports(without)
-    assert {'report', 'occurred'} <= set(
-        other.input_schema(without)['properties']
-    )
-    output = other.output_schema_for(without)
-    assert output is not None
-    assert 'report' in output['properties']
-    tagged = replace(other, report_fields=True)
-    assert tagged.strips_reports(without)
-    assert not tagged.strips_reports(_reports_caller(True))
-    assert not tagged.strips_reports(None)
-    assert 'report' not in tagged.input_schema(without)['properties']
+    add_schema = add.input_schema(plain)['properties']
+    assert {'occurred', 'report', 'pending_report'} <= set(add_schema)
+    assert 'EVT-1017' in (add.as_mcp(plain).description or '')
+    listed = registry.get('list_timeline')
+    assert listed is not None
+    assert 'report_status' in str(listed.output_schema_for(plain))

@@ -92,9 +92,10 @@ class CompanyMetricsUseCase:
             median = await self.metrics_repo.median_days_to_reply(company_id)
         since = _waiting_since()
         average = await _average(self.metrics_repo, since)
-        score = company_score(
-            *await self.metrics_repo.score_counts(since, company_id), average
+        concluded, counted = await self.metrics_repo.score_counts(
+            since, company_id
         )
+        score = company_score(concluded, counted, average)
         return CompanyMetricsDTO(
             enough_data=True,
             score=score,
