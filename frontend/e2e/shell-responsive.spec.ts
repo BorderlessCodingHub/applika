@@ -49,6 +49,7 @@ const PRIMARY_LABELS = [
   "Applications",
   "Jobs",
   "CVs",
+  "Companies",
   "Agenda",
   "Reports",
   "Cycles",
@@ -309,10 +310,11 @@ test.describe("below md the phone shell carries a bottom tab bar", () => {
     await openPhone(page, "/account");
 
     // e2e-user is on the jobs and cvs beta lists and holds PSP (the seed).
-    await expect(workspaceRows(page)).toHaveCount(4);
+    await expect(workspaceRows(page)).toHaveCount(5);
     for (const [index, name] of [
       "Jobs",
       "CVs",
+      "Companies",
       "Reports",
       "Cycles",
     ].entries()) {
@@ -541,7 +543,7 @@ test.describe("at md and above the shell renders a fixed rail", () => {
     // three tests away instead of here, naming the real cause.
     // PRD 0013: the Jobs link's TEXT also holds its "Beta" badge while the
     // seeded user's `jobs` is in beta; its accessible name stays "Jobs". The
-    // CVs link does the same while `cvs` is in beta.
+    // CVs link does the same while `cvs` is in beta, and the Companies link while `interview_reports` is.
     await expect(
       primary.getByRole("link"),
       "the rail's entries no longer match PRIMARY_LABELS — update the constant to mirror PRIMARY_NAV in src/components/layout/nav.ts",
@@ -551,7 +553,9 @@ test.describe("at md and above the shell renders a fixed rail", () => {
           ? /^Jobs(?: Beta)?$/
           : label === "CVs"
             ? /^CVs(?: Beta)?$/
-            : label,
+            : label === "Companies"
+              ? /^Companies(?: Beta)?$/
+              : label,
       ),
     );
 
