@@ -1,6 +1,5 @@
-"""Company metrics (ADR-0032), on the company page and so behind
-``interview_reports``: without it the route is unknown (404 GEN-1001,
-ADR-0018)."""
+"""Company metrics (ADR-0032), on the company page: open to every
+signed-in user (ADR-0033)."""
 
 from fastapi import APIRouter
 
@@ -8,14 +7,11 @@ from app.application.use_cases.companies.company_metrics import (
     CompanyMetricsUseCase,
     TopCompaniesUseCase,
 )
-from app.core.features import FeatureKey
 from app.lib.types import SnowflakeID
 from app.presentation.dependencies import (
     CompanyMetricsRepositoryDp,
     StageReportRepositoryDp,
-    require_feature,
 )
-from app.presentation.gated_slash import add_slash_twins
 from app.presentation.schemas import DetailSchema
 from app.presentation.schemas.company_metrics import (
     CompanyMetricsBelowFloor,
@@ -25,7 +21,6 @@ from app.presentation.schemas.company_metrics import (
 
 router = APIRouter(
     tags=['Companies'],
-    dependencies=[require_feature(FeatureKey.INTERVIEW_REPORTS)],
     responses={'401': {'model': DetailSchema}},
 )
 
@@ -59,7 +54,3 @@ async def get_company_metrics(
     if not metrics.enough_data:
         return CompanyMetricsBelowFloor(min_users=metrics.min_users)
     return CompanyMetricsOut.model_validate(metrics.model_dump())
-
-
-# ADR-0018: the slash forms hit the gate too, never Starlette's 307.
-add_slash_twins(router)

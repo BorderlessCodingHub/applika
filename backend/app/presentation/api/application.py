@@ -11,7 +11,6 @@ from app.application.dto.application import (
     ApplicationUpdateDTO,
     FinalizeOutcomeDTO,
 )
-from app.application.dto.stage_report import ReportRequestDTO
 from app.application.use_cases.applications.create_application import (
     CreateApplicationUseCase,
 )
@@ -37,7 +36,6 @@ from app.presentation.dependencies import (
     ApplicationRepositoryDp,
     CompanyRepositoryDp,
     CurrentUserDp,
-    HasInterviewReportsDp,
     PlatformRepositoryDp,
     StageReportRepositoryDp,
     TimelineEventRepositoryDp,
@@ -283,11 +281,10 @@ async def finalize_application(
     read_model: ApplicationReadModelDp,
     timeline_repo: TimelineEventRepositoryDp,
     report_repo: StageReportRepositoryDp,
-    has_reports: HasInterviewReportsDp,
 ):
     """Close the application (R-007). Reversible with ``/reopen``.
 
-    With the interview reports feature, closing an open application is
+    Closing an open application is
     refused (409 EVT-1017) while its last stage has no answer: the web
     asks for that stage's report first (ADR-0029, R-005).
 
@@ -299,13 +296,12 @@ async def finalize_application(
     (``FinalizeWithOutcome`` forbids extras): the retired 0.1.4 body
     (``step_id``, ``feedback_id``) closes nothing.
     """
-    reports = ReportRequestDTO(enabled=has_reports)
     plain = FinalizeApplicationUseCase(
         app_repo, read_model, timeline_repo, report_repo
     )
     body = _finalize_body(await request.body())
     if body is None:
-        application = await plain.execute(application_id, c_user.id, reports)
+        application = await plain.execute(application_id, c_user.id)
         return Application.model_validate(application)
 
     try:
@@ -320,7 +316,7 @@ async def finalize_application(
         # Every field is absent/null (schema validation refuses any other
         # combination without an outcome): the same idempotent close as no
         # body at all.
-        application = await plain.execute(application_id, c_user.id, reports)
+        application = await plain.execute(application_id, c_user.id)
         return Application.model_validate(application)
 
     outcome_use_case = FinalizeApplicationWithOutcomeUseCase(
@@ -330,7 +326,6 @@ async def finalize_application(
         application_id,
         c_user.id,
         FinalizeOutcomeDTO(**outcome_payload.model_dump()),
-        reports,
     )
     return Application.model_validate(application)
 

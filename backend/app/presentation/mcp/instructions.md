@@ -92,12 +92,10 @@ server answers the web app's refusal (`APP-1002`).
 - Answers for `offer` and `denied` events leave out `start_time`, `end_time` and `timezone`.
 - A closed application refuses timeline writes (`APP-1003`): reopen it first with `reopen_application`. An
   application in an archived cycle refuses them for good (`APP-1002`); reading its timeline still works.
-<!-- reports:start -->
 - Interview reports (section 6): interviews take `occurred` (has it happened?); every event may carry `report`, and
   `add_timeline_event` also `pending_report` for an earlier stage. Answers carry `occurred`, `report_status`
   (`reported`, `skipped`, `not_yet`, `pending`), the user's own `report` and `pending_reports`. A report sent on its
   own (`edit_timeline_event` with only `report`) is not an edit: closed and archived applications take it too.
-<!-- reports:end -->
 
 ### 5.1 Interview types
 
@@ -105,7 +103,6 @@ The admins manage this list; it is read from Applika on every request. Send the 
 
 <!-- interview-types -->
 
-<!-- reports:start -->
 ## 6. Interview reports — always ask, never force
 
 A report tells the next candidate what a stage at this company was like. Reports are optional, but treat every one as
@@ -150,7 +147,6 @@ none), and never invent report content.
 - Say once per conversation that reports appear on the company page without the user's name.
 - Every answer of `add_timeline_event`, `edit_timeline_event` and `finalize_application` lists the stages still
   waiting in `pending_reports`, and ends with a reminder while there is one: ask about it on the next update.
-<!-- reports:end -->
 
 ## 7. Closing and reopening
 
@@ -160,10 +156,8 @@ none), and never invent report content.
   server uses today's date in UTC, which can be a day off the user's own date: send the user's local date.
 - `reopen_application` reopens a closed application so its timeline can be edited again (safe to repeat).
 - Applications in an archived cycle can be neither closed nor reopened (`APP-1002`).
-<!-- reports:start -->
 - Closing an open application whose last stage has no answer is refused (`EVT-1017`): ask for that stage's report
   and send it as `pending_report`. With an `outcome`, `report` is the outcome's own report (section 6).
-<!-- reports:end -->
 
 ## 8. Common workflows
 
@@ -177,13 +171,11 @@ none), and never invent report content.
 - Record an offer: `add_timeline_event` with `event_type: "offer"` closes the application with it; add
   `keep_open: true` to keep it open.
 - Find an application to edit: `list_applications` with `search`, then use the `id` it answers.
-<!-- reports:start -->
 - Log an interview that just happened: ask if it happened and for its report (and any pending one) in one message,
   then ONE `add_timeline_event`.
 - Log an interview booked for later: `occurred: false`, no report.
 - Record a rejection or an offer: ask for its report and any pending one, then ONE `add_timeline_event` (it closes
   the application unless `keep_open`).
-<!-- reports:end -->
 
 <!-- cvs:start -->
 ## 9. CVs

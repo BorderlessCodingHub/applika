@@ -42,7 +42,6 @@ from tests.fake_auth import ACCOUNTS, ISSUER, FakeAuth
 from tests.features_seed import (
     enrol,
     seed_cvs_feature,
-    seed_interview_reports_feature,
     seed_jobs_feature,
     seed_platform_insights_feature,
 )
@@ -372,17 +371,6 @@ async def cvs_beta(db_session) -> int:
     its beta list. ``admin_client`` has ``cvs`` as an admin once the row
     exists. Returns the feature id."""
     feature_id = await seed_cvs_feature(db_session)
-    await enrol(db_session, base_data()['user'].id, feature_id)
-    return feature_id
-
-
-@pytest_asyncio.fixture
-async def interview_reports_beta(db_session) -> int:
-    """ADR-0029: the ``interview_reports`` feature row as revision
-    ``8064c71d218a`` seeds it (``create_all`` has no seed rows), with the
-    ``async_client`` user on its beta list. ``admin_client`` has it as an
-    admin once the row exists. Returns the feature id."""
-    feature_id = await seed_interview_reports_feature(db_session)
     await enrol(db_session, base_data()['user'].id, feature_id)
     return feature_id
 

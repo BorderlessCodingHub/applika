@@ -1578,6 +1578,14 @@ async def test_release_c_api_runs_on_the_post_r2_schema(
     reopened = await contract_client.post(f'/applications/{app_id}/reopen')
     assert reopened.status_code == 200
     assert reopened.json()['finalized'] is False
+    # The denial is a stage too: skipped, so it does not hold the close
+    # (EVT-1017, ADR-0029).
+    denial_id = outcome.json()['last_event']['id']
+    skipped = await contract_client.put(
+        f'/applications/{app_id}/timeline/{denial_id}/report',
+        json={'skipped': True},
+    )
+    assert skipped.status_code == 200, skipped.text
 
     closed = await contract_client.post(f'/applications/{app_id}/finalize')
     assert closed.status_code == 200

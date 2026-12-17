@@ -39,12 +39,10 @@ class PendingAnswerDTO(BaseModel):
 class ReportRequestDTO(BaseModel):
     """What one timeline write carries for the reports feature.
 
-    ``enabled``: the acting user has ``interview_reports`` now (read per
-    write). ``report`` answers the event written; ``pending`` an earlier
+    ``report`` answers the event written; ``pending`` an earlier
     stage still due.
     """
 
-    enabled: bool = False
     report: ReportInputDTO | None = None
     pending: PendingAnswerDTO | None = None
 

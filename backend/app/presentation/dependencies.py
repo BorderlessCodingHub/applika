@@ -812,20 +812,6 @@ async def user_has_feature(
     return await feature_repo.has_feature(key.value, user.id, user.is_admin)
 
 
-async def _has_interview_reports(
-    user: CurrentUserDp, feature_repo: FeatureRepositoryDp
-) -> bool:
-    return await user_has_feature(
-        FeatureKey.INTERVIEW_REPORTS, user, feature_repo
-    )
-
-
-# Whether the acting user has ``interview_reports`` now (ADR-0029): the
-# shared timeline and finalize routes ask for stage reports, and accept
-# their values, only then (one query per write, never cached).
-HasInterviewReportsDp = Annotated[bool, Depends(_has_interview_reports)]
-
-
 def require_feature(key: FeatureKey):
     """A dependency that answers
     ``404 {"detail": "Not Found", "code": "GEN-1001"}`` - the same body as

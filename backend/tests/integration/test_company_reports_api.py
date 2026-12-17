@@ -1,7 +1,7 @@
 """The company page and its report floor (ADR-0029, R-014..R-019).
 
-``async_client`` is user 1; ``interview_reports_beta`` seeds the feature
-row and enrols that user (admins have it as admins). Authors are seeded
+``async_client`` is user 1; every user reaches the company page
+(ADR-0033: no feature gate). Authors are seeded
 straight into the tables (``company_reports_seed``). End to end: router,
 use case, repository, Postgres.
 """
@@ -24,11 +24,6 @@ from app.domain.models import (
     TimelineEventModel,
 )
 from tests.base_db_setup import base_data
-from tests.features_seed import (
-    INTERVIEW_REPORTS_FEATURE_ID,
-    enrol,
-    seed_interview_reports_feature,
-)
 from tests.integration.company_reports_seed import (
     ADMIN_ID,
     COMPANY_ID,
@@ -95,35 +90,28 @@ async def _flag_as(
         return await client.post(_flags(public_id), json={'reason': reason})
 
 
-# --- the gate (R-036, ADR-0018) --------------------------------------------------
+# --- no gate (ADR-0033) ------------------------------------------------------------
 
 
-async def _every_company_route(client: AsyncClient) -> list:
-    """Each company route and its slash form, as user 1 asks them."""
-    flag = {'reason': 'false'}
-    return [
-        await client.get(PROFILE),
-        await client.get(f'{PROFILE}/'),
-        await client.get(REPORTS),
-        await client.get(f'{REPORTS}/'),
-        await client.post(_flags('x' * 22), json=flag),
-        await client.post(f'{_flags("x" * 22)}/', json=flag),
-    ]
-
-
-async def test_without_the_feature_every_company_route_is_unknown(
-    async_client: AsyncClient, db_session: AsyncSession
+async def test_a_user_with_no_feature_reaches_every_company_route(
+    async_client: AsyncClient,
 ):
-    for response in await _every_company_route(async_client):
-        assert (response.status_code, response.json()) == (404, NOT_FOUND)
-    await seed_interview_reports_feature(db_session)
-    # The row exists, user 1 is not on the list.
-    for response in await _every_company_route(async_client):
-        assert (response.status_code, response.json()) == (404, NOT_FOUND)
+    """No feature row exists at all: the routes answer, never the
+    unknown-route 404."""
+    profile = await async_client.get(PROFILE)
+    assert profile.status_code == 200, profile.text
+    assert profile.json()['enough_reports'] is False
+    reports = await async_client.get(REPORTS)
+    assert reports.json() == {'enough_reports': False, 'items': []}
+    flagged = await async_client.post(
+        _flags('x' * 22), json={'reason': 'false'}
+    )
+    assert flagged.status_code == 404
+    assert flagged.json()['code'] == 'EVT-1018'
 
 
 async def test_a_private_or_unknown_company_is_an_unknown_page(
-    async_client: AsyncClient, db_session: AsyncSession, interview_reports_beta
+    async_client: AsyncClient, db_session: AsyncSession
 ):
     private = await add_private_company(db_session)
     for company_id in (private, 9_999_999):
@@ -139,7 +127,6 @@ async def test_two_authors_send_no_content_no_count_no_summary(
     async_client: AsyncClient,
     admin_client: AsyncClient,
     db_session: AsyncSession,
-    interview_reports_beta,
 ):
     """Below the floor, for an author too, and for an admin."""
     await add_users(db_session, A)
@@ -147,8 +134,6 @@ async def test_two_authors_send_no_content_no_count_no_summary(
     await author(db_session, A)
     # Both clients share one user override: say who asks.
     for user_id, is_admin in ((USER_ID, False), (A, False), (ADMIN_ID, True)):
-        if user_id == A:
-            await enrol(db_session, A, INTERVIEW_REPORTS_FEATURE_ID)
         async with as_user(user_id, f'u{user_id % 1000}', is_admin=is_admin):
             profile = (await async_client.get(PROFILE)).json()
             listed = (await admin_client.get(REPORTS)).json()
@@ -164,7 +149,7 @@ async def test_two_authors_send_no_content_no_count_no_summary(
 
 
 async def test_one_author_with_many_reports_stays_below(
-    async_client: AsyncClient, db_session: AsyncSession, interview_reports_beta
+    async_client: AsyncClient, db_session: AsyncSession
 ):
     await add_users(db_session, A)
     await author(db_session, USER_ID, *[Report() for _ in range(6)])
@@ -173,7 +158,7 @@ async def test_one_author_with_many_reports_stays_below(
 
 
 async def test_a_third_author_shows_every_visible_report_at_once(
-    async_client: AsyncClient, db_session: AsyncSession, interview_reports_beta
+    async_client: AsyncClient, db_session: AsyncSession
 ):
     await add_users(db_session, A, B)
     await author(db_session, USER_ID)
@@ -197,7 +182,6 @@ async def test_a_third_author_shows_every_visible_report_at_once(
 async def test_skipped_hidden_and_removed_reports_do_not_count(
     async_client: AsyncClient,
     db_session: AsyncSession,
-    interview_reports_beta,
     gone,
 ):
     await add_users(db_session, A, B)
@@ -208,10 +192,11 @@ async def test_skipped_hidden_and_removed_reports_do_not_count(
 
 
 async def test_a_report_whose_event_changed_type_does_not_count(
-    async_client: AsyncClient, db_session: AsyncSession, interview_reports_beta
+    async_client: AsyncClient, db_session: AsyncSession
 ):
-    """A user without the feature turned the interview into an offer: the
-    interview report it kept describes a stage that is no longer there."""
+    """The interview became an offer while its report was kept (an edit
+    from before ADR-0033): the report describes a stage that is no longer
+    there."""
     await add_users(db_session, A, B)
     await author(db_session, USER_ID)
     await author(db_session, A)
@@ -224,7 +209,7 @@ async def test_a_report_whose_event_changed_type_does_not_count(
 
 
 async def test_drafts_and_reports_without_a_company_do_not_count(
-    async_client: AsyncClient, db_session: AsyncSession, interview_reports_beta
+    async_client: AsyncClient, db_session: AsyncSession
 ):
     await add_users(db_session, A, B)
     await author(db_session, USER_ID)
@@ -235,7 +220,7 @@ async def test_drafts_and_reports_without_a_company_do_not_count(
 
 
 async def test_a_report_without_a_company_counts_once_it_gets_one(
-    async_client: AsyncClient, db_session: AsyncSession, interview_reports_beta
+    async_client: AsyncClient, db_session: AsyncSession
 ):
     """PRD 0024 edge case: the report is kept while the application has
     no company, and counts once it names a public one."""
@@ -257,7 +242,7 @@ async def test_a_report_without_a_company_counts_once_it_gets_one(
 
 
 async def test_reports_at_a_private_company_show_once_it_is_public(
-    async_client: AsyncClient, db_session: AsyncSession, interview_reports_beta
+    async_client: AsyncClient, db_session: AsyncSession
 ):
     """PRD 0024 edge case: the reports are kept; no page while private."""
     private = await add_private_company(db_session)
@@ -279,7 +264,7 @@ async def test_reports_at_a_private_company_show_once_it_is_public(
 
 
 async def test_answers_carry_no_author_no_ids_no_role_no_date(
-    async_client: AsyncClient, db_session: AsyncSession, interview_reports_beta
+    async_client: AsyncClient, db_session: AsyncSession
 ):
     seeded = await _three_authors(db_session)
     profile = await async_client.get(PROFILE)
@@ -347,7 +332,7 @@ async def test_answers_carry_no_author_no_ids_no_role_no_date(
 
 
 async def test_the_users_own_report_shows_unmarked(
-    async_client: AsyncClient, db_session: AsyncSession, interview_reports_beta
+    async_client: AsyncClient, db_session: AsyncSession
 ):
     seeded = await _three_authors(db_session)
     items = (await async_client.get(REPORTS)).json()['items']
@@ -357,7 +342,7 @@ async def test_the_users_own_report_shows_unmarked(
 
 
 async def test_the_summary_and_the_list(
-    async_client: AsyncClient, db_session: AsyncSession, interview_reports_beta
+    async_client: AsyncClient, db_session: AsyncSession
 ):
     await add_users(db_session, A, B)
     own = await author(
@@ -463,7 +448,7 @@ async def test_the_summary_and_the_list(
     [{'limit': 0}, {'limit': 21}, {'offset': -1}, {'stage': 'Not a key'}],
 )
 async def test_bad_paging_or_stage_is_a_validation_error(
-    async_client: AsyncClient, interview_reports_beta, params
+    async_client: AsyncClient, params
 ):
     response = await async_client.get(REPORTS, params=params)
     assert (response.status_code, response.json()['code']) == (
@@ -476,10 +461,9 @@ async def test_bad_paging_or_stage_is_a_validation_error(
 
 
 async def test_a_flag_hides_the_report_for_its_flagger_only(
-    async_client: AsyncClient, db_session: AsyncSession, interview_reports_beta
+    async_client: AsyncClient, db_session: AsyncSession
 ):
     seeded = await _three_authors(db_session)
-    await enrol(db_session, A, INTERVIEW_REPORTS_FEATURE_ID)
     target = seeded[1].public_ids[0]
     response = await async_client.post(
         _flags(target), json={'reason': 'identifies', 'details': 'A name.'}
@@ -506,13 +490,11 @@ async def test_a_flag_hides_the_report_for_its_flagger_only(
 
 
 async def test_three_users_hide_a_report_for_everyone_and_the_floor_drops(
-    async_client: AsyncClient, db_session: AsyncSession, interview_reports_beta
+    async_client: AsyncClient, db_session: AsyncSession
 ):
     """R-019, and the edge case: a hidden report can put the company back
     below the floor."""
     await add_users(db_session, A, B, C)
-    for user_id in (A, B, C):
-        await enrol(db_session, user_id, INTERVIEW_REPORTS_FEATURE_ID)
     seeded = await _three_authors_with(db_session)
     target = seeded[2].public_ids[0]
     for user_id in (USER_ID, A):
@@ -552,7 +534,7 @@ async def _three_authors_with(db_session: AsyncSession) -> list[Seeded]:
 
 
 async def test_flagging_a_report_nobody_can_see_is_not_found(
-    async_client: AsyncClient, db_session: AsyncSession, interview_reports_beta
+    async_client: AsyncClient, db_session: AsyncSession
 ):
     await add_users(db_session, A)
     seeded = await author(db_session, A)
@@ -574,7 +556,6 @@ async def test_flagging_a_report_nobody_can_see_is_not_found(
 async def test_each_reason_is_taken_with_500_characters_of_details(
     async_client: AsyncClient,
     db_session: AsyncSession,
-    interview_reports_beta,
     reason,
 ):
     seeded = await _three_authors(db_session)
@@ -599,7 +580,7 @@ async def test_each_reason_is_taken_with_500_characters_of_details(
     ],
 )
 async def test_a_bad_flag_is_a_validation_error(
-    async_client: AsyncClient, interview_reports_beta, body
+    async_client: AsyncClient, body
 ):
     response = await async_client.post(_flags('n' * 22), json=body)
     assert (response.status_code, response.json()['code']) == (
@@ -609,7 +590,7 @@ async def test_a_bad_flag_is_a_validation_error(
 
 
 async def test_the_flag_answer_never_says_who_wrote_it(
-    async_client: AsyncClient, db_session: AsyncSession, interview_reports_beta
+    async_client: AsyncClient, db_session: AsyncSession
 ):
     """Flagging one's own report is the same 204: the page never says
     which reports are the caller's."""
@@ -624,7 +605,7 @@ async def test_the_flag_answer_never_says_who_wrote_it(
 
 
 async def test_a_kind_change_takes_a_flagged_report_and_its_flags(
-    async_client: AsyncClient, db_session: AsyncSession, interview_reports_beta
+    async_client: AsyncClient, db_session: AsyncSession
 ):
     """Its author turns the interview into a denial through the edit: the
     interview report, flagged twice and still counted, is deleted with its
@@ -632,8 +613,6 @@ async def test_a_kind_change_takes_a_flagged_report_and_its_flags(
     floor."""
     seeded = await _three_authors(db_session)
     await add_users(db_session, C)
-    for user_id in (A, C):
-        await enrol(db_session, user_id, INTERVIEW_REPORTS_FEATURE_ID)
     own = seeded[0]
     for user_id in (A, C):
         flagged = await _flag_as(async_client, user_id, own.public_ids[0])
@@ -661,7 +640,7 @@ async def test_a_kind_change_takes_a_flagged_report_and_its_flags(
 
 
 async def test_deleting_the_event_takes_the_report_and_its_flags(
-    async_client: AsyncClient, db_session: AsyncSession, interview_reports_beta
+    async_client: AsyncClient, db_session: AsyncSession
 ):
     seeded = await _three_authors(db_session)
     await async_client.post(

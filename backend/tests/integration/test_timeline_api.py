@@ -12,7 +12,7 @@ from typing import Any
 
 import pytest
 import sqlalchemy as sa
-from httpx import AsyncClient
+from httpx import AsyncClient, Response
 from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
@@ -26,7 +26,6 @@ from app.core.enums import (
 )
 from app.domain.models import (
     CycleModel,
-    ReportStageTypeModel,
     StageReportModel,
     TimelineEventModel,
 )
@@ -88,6 +87,17 @@ def _interview(kind: str | None = None, **overrides: object) -> dict:
         data['interview_type'] = kind
     data.update(overrides)
     return data
+
+
+async def _skip(client: AsyncClient, created: Response) -> Response:
+    """Skip the report of the event just created, so it does not hold the
+    next write (409 EVT-1017, ADR-0029) in a test about something else."""
+    assert created.status_code == 201, created.text
+    skipped = await client.put(
+        f'{BASE}/{created.json()["id"]}/report', json={'skipped': True}
+    )
+    assert skipped.status_code == 200, skipped.text
+    return created
 
 
 def _denied(reason: str | None = None, **overrides: object) -> dict:
@@ -658,7 +668,10 @@ async def test_second_initial_screening_is_409(
 ):
     await ts.seed_open_application(db_session)
 
-    first = await async_client.post(BASE, json=_interview('initial_screening'))
+    first = await _skip(
+        async_client,
+        await async_client.post(BASE, json=_interview('initial_screening')),
+    )
     second = await async_client.post(BASE, json=_interview('initial_screening'))
     other = await async_client.post(BASE, json=_interview('technical'))
 
@@ -675,7 +688,10 @@ async def test_put_into_a_second_initial_screening_is_409_but_itself_is_ok(
     async_client: AsyncClient, db_session: AsyncSession
 ):
     await ts.seed_open_application(db_session)
-    first = await async_client.post(BASE, json=_interview('initial_screening'))
+    first = await _skip(
+        async_client,
+        await async_client.post(BASE, json=_interview('initial_screening')),
+    )
     other = await async_client.post(BASE, json=_interview('unknown'))
 
     same = await async_client.put(
@@ -769,9 +785,12 @@ async def test_writes_on_closed_application_conflict_then_reopen_lifts_it(
     async_client: AsyncClient, db_session: AsyncSession
 ):
     await ts.seed_open_application(db_session)
-    created = await async_client.post(BASE, json=_plain())
+    created = await _skip(
+        async_client, await async_client.post(BASE, json=_plain())
+    )
     event_id = created.json()['id']
-    await async_client.post('/applications/1/finalize')
+    closed = await async_client.post('/applications/1/finalize')
+    assert closed.status_code == 200, closed.text
 
     post = await async_client.post(BASE, json=_plain())
     put = await async_client.put(f'{BASE}/{event_id}', json=_plain())
@@ -852,8 +871,12 @@ async def test_application_list_derives_the_last_event(
     async_client: AsyncClient, db_session: AsyncSession
 ):
     await ts.seed_open_application(db_session)
-    await async_client.post(BASE, json=_interview('initial_screening'))
-    await async_client.post(BASE, json=_offer(salary_amount='4200.50'))
+    await _skip(
+        async_client,
+        await async_client.post(BASE, json=_interview('initial_screening')),
+    )
+    posted = await async_client.post(BASE, json=_offer(salary_amount='4200.50'))
+    assert posted.status_code == 201, posted.text
 
     [application] = (await async_client.get('/applications')).json()
 
@@ -978,36 +1001,8 @@ def _report_url(event_id: int | str) -> str:
     return f'{BASE}/{event_id}/report'
 
 
-async def test_occurred_without_the_feature_is_a_validation_error(
-    async_client: AsyncClient, db_session: AsyncSession
-):
-    await ts.seed_open_application(db_session)
-    answer = await async_client.post(BASE, json=_interview(occurred=True))
-    assert answer.status_code == 422
-    assert answer.json()['code'] == 'GEN-1003'
-
-
-async def test_without_the_feature_an_update_is_never_refused_for_a_report(
-    async_client: AsyncClient, db_session: AsyncSession
-):
-    await ts.seed(
-        db_session,
-        *ts.catalog(),
-        ts.application(),
-        ts.event(10, occurred=False),
-    )
-    answer = await async_client.post(BASE, json=_interview('technical'))
-    assert answer.status_code == 201, answer.text
-    body = answer.json()
-    assert (body['occurred'], body['report_status'], body['report']) == (
-        None,
-        None,
-        None,
-    )
-
-
 async def test_an_interview_left_unanswered_is_not_yet_and_has_no_report(
-    async_client: AsyncClient, db_session: AsyncSession, interview_reports_beta
+    async_client: AsyncClient, db_session: AsyncSession
 ):
     await ts.seed_open_application(db_session)
     answer = await async_client.post(BASE, json=_interview('technical'))
@@ -1018,7 +1013,7 @@ async def test_an_interview_left_unanswered_is_not_yet_and_has_no_report(
 
 
 async def test_an_interview_that_happened_is_pending_until_reported(
-    async_client: AsyncClient, db_session: AsyncSession, interview_reports_beta
+    async_client: AsyncClient, db_session: AsyncSession
 ):
     await ts.seed_open_application(db_session)
     answer = await async_client.post(
@@ -1034,7 +1029,6 @@ async def test_an_interview_that_happened_is_pending_until_reported(
 async def test_occurred_belongs_to_interviews_only(
     async_client: AsyncClient,
     db_session: AsyncSession,
-    interview_reports_beta,
     body,
 ):
     await ts.seed_open_application(db_session)
@@ -1044,7 +1038,7 @@ async def test_occurred_belongs_to_interviews_only(
 
 
 async def test_offers_and_denials_always_happened(
-    async_client: AsyncClient, db_session: AsyncSession, interview_reports_beta
+    async_client: AsyncClient, db_session: AsyncSession
 ):
     await ts.seed_open_application(db_session)
     answer = await async_client.post(BASE, json=_denied())
@@ -1056,7 +1050,6 @@ async def test_offers_and_denials_always_happened(
 async def test_the_next_update_is_refused_while_the_last_stage_is_due(
     async_client: AsyncClient,
     db_session: AsyncSession,
-    interview_reports_beta,
     occurred,
 ):
     """R-028 widened: logged Not yet, or happened with no answer."""
@@ -1100,7 +1093,7 @@ async def test_the_next_update_is_refused_while_the_last_stage_is_due(
 
 
 async def test_an_earlier_stage_still_due_never_blocks(
-    async_client: AsyncClient, db_session: AsyncSession, interview_reports_beta
+    async_client: AsyncClient, db_session: AsyncSession
 ):
     await ts.seed(
         db_session,
@@ -1122,7 +1115,7 @@ async def test_an_earlier_stage_still_due_never_blocks(
 
 
 async def test_an_edit_is_never_refused_and_keeps_occurred_unless_sent(
-    async_client: AsyncClient, db_session: AsyncSession, interview_reports_beta
+    async_client: AsyncClient, db_session: AsyncSession
 ):
     await ts.seed(
         db_session,
@@ -1142,25 +1135,6 @@ async def test_an_edit_is_never_refused_and_keeps_occurred_unless_sent(
     )
     assert happened.json()['occurred'] is True
     assert happened.json()['report_status'] == 'pending'
-
-
-async def test_an_edit_without_the_feature_never_clears_occurred(
-    async_client: AsyncClient, db_session: AsyncSession
-):
-    await ts.seed(
-        db_session,
-        *ts.catalog(),
-        ts.application(),
-        ts.event(10, occurred=False),
-    )
-    edited = await async_client.put(f'{BASE}/10', json=_interview('technical'))
-    assert edited.status_code == 200, edited.text
-    # The stored answer is kept, and never shown without the feature.
-    assert edited.json()['occurred'] is None
-    db_session.expire_all()
-    stored = await db_session.get(TimelineEventModel, 10)
-    assert stored is not None
-    assert stored.occurred is False
 
 
 # --- an edit that changes the report's kind (D1) --------------------------------
@@ -1185,7 +1159,7 @@ async def _stored_reports(db_session: AsyncSession) -> list[StageReportModel]:
 
 
 async def test_an_interview_turned_denied_drops_its_report_and_asks_again(
-    async_client: AsyncClient, db_session: AsyncSession, interview_reports_beta
+    async_client: AsyncClient, db_session: AsyncSession
 ):
     await ts.seed(
         db_session,
@@ -1220,7 +1194,7 @@ async def test_an_interview_turned_denied_drops_its_report_and_asks_again(
 
 
 async def test_an_offer_turned_interview_drops_its_report(
-    async_client: AsyncClient, db_session: AsyncSession, interview_reports_beta
+    async_client: AsyncClient, db_session: AsyncSession
 ):
     await ts.seed(
         db_session,
@@ -1244,7 +1218,7 @@ async def test_an_offer_turned_interview_drops_its_report(
 
 
 async def test_a_skip_of_another_kind_is_dropped_too(
-    async_client: AsyncClient, db_session: AsyncSession, interview_reports_beta
+    async_client: AsyncClient, db_session: AsyncSession
 ):
     await ts.seed(
         db_session,
@@ -1260,7 +1234,7 @@ async def test_a_skip_of_another_kind_is_dropped_too(
 
 
 async def test_another_interview_type_keeps_the_report_and_its_stage(
-    async_client: AsyncClient, db_session: AsyncSession, interview_reports_beta
+    async_client: AsyncClient, db_session: AsyncSession
 ):
     await ts.seed(
         db_session,
@@ -1277,74 +1251,3 @@ async def test_another_interview_type_keeps_the_report_and_its_stage(
     assert edited.json()['report']['public_id'] == shared.json()['public_id']
     assert edited.json()['report']['stage_type'] == 'technical'
     assert len(await _stored_reports(db_session)) == 1
-
-
-async def test_without_the_feature_a_kind_change_keeps_the_report(
-    async_client: AsyncClient, db_session: AsyncSession
-):
-    """D8, edge case 27: a user who lost the feature keeps their shared
-    reports, whatever an edit does to the event, and reads none of them."""
-    technical = await db_session.scalar(
-        select(ReportStageTypeModel.id).where(
-            ReportStageTypeModel.key == 'technical'
-        )
-    )
-    await ts.seed(
-        db_session,
-        *ts.catalog(),
-        ts.application(),
-        ts.event(10, interview_type='technical', occurred=True),
-        StageReportModel(
-            timeline_event_id=10,
-            user_id=ts.USER_ID,
-            public_id='p' * 22,
-            kind='interview',
-            skipped=False,
-            report_stage_type_id=technical,
-            difficulty=4,
-            notes='Joins and indexes.',
-        ),
-    )
-
-    def snapshot(rows: list[StageReportModel]) -> list[tuple]:
-        return [
-            (
-                row.id,
-                row.timeline_event_id,
-                row.public_id,
-                row.kind,
-                row.skipped,
-                row.report_stage_type_id,
-                row.difficulty,
-                row.notes,
-                row.updated_at,
-            )
-            for row in rows
-        ]
-
-    before = snapshot(await _stored_reports(db_session))
-    assert len(before) == 1
-    for body in (
-        _interview('final', event_date='2025-12-05'),
-        _denied(),
-        _offer(),
-    ):
-        edited = await async_client.put(f'{BASE}/10', json=body)
-        assert edited.status_code == 200, edited.text
-        answer = edited.json()
-        assert (
-            answer['occurred'],
-            answer['report_status'],
-            answer['report'],
-        ) == (None, None, None), body
-        assert snapshot(await _stored_reports(db_session)) == before, body
-    listed = (await async_client.get(BASE)).json()
-    assert (
-        listed[0]['occurred'],
-        listed[0]['report_status'],
-        listed[0]['report'],
-    ) == (None, None, None)
-    db_session.expire_all()
-    stored = await db_session.get(TimelineEventModel, 10)
-    assert stored is not None
-    assert stored.event_type is EventType.OFFER

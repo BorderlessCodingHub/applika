@@ -9,7 +9,6 @@ from app.application.use_cases.applications.guards import ensure_mutable
 from app.application.use_cases.stage_reports.timeline_reports import (
     TimelineReports,
     ensure_occurred_on_interview,
-    ensure_reports_allowed,
     new_occurred,
 )
 from app.application.use_cases.timeline_events.list import (
@@ -40,10 +39,9 @@ class CreateTimelineEventUseCase:
 
     ``user_id`` and ``application_id`` are stamped by the caller. Order:
     ownership (404), the write guards (archived 422, closed 409), the event
-    rules (422), ``occurred`` (422 GEN-1003 without the reports feature,
-    422 EVT-1011 off an interview), an active managed interview type (422
-    EVT-1014), one initial screening per application (409), then, with the
-    reports feature, the stage reports (:mod:`timeline_reports`): the
+    rules (422), ``occurred`` (422 EVT-1011 off an interview), an active
+    managed interview type (422 EVT-1014), one initial screening per
+    application (409), then the stage reports (:mod:`timeline_reports`): the
     earlier stage's answer (422 EVT-1015 for a stage not due, then its
     content), the last stage answered (409 EVT-1017, unless that answer is
     its own), the event's own report (EVT-1012, its content). Only then the
@@ -76,14 +74,13 @@ class CreateTimelineEventUseCase:
 
         ensure_mutable(application)
         data = normalize_event(data)
-        ensure_reports_allowed(reports, data.occurred)
         ensure_occurred_on_interview(data.event_type, data.occurred)
         await ensure_interview_type(self.timeline_event_repo, data)
         await ensure_one_initial_screening(
             self.timeline_event_repo, data.application_id, data
         )
 
-        if not reports.enabled or self.report_repo is None:
+        if self.report_repo is None:
             event = await self.timeline_event_repo.create(data.model_dump())
             self._log(event)
             return TimelineEventDTO.model_validate(event)

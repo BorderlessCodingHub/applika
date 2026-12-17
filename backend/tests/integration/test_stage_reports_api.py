@@ -1,7 +1,7 @@
 """Stage reports on the web routes (ADR-0029, R-001..R-013, R-036).
 
-``async_client`` is user 1; ``interview_reports_beta`` seeds the feature
-row and enrols that user. End to end: router, use case, repository,
+``async_client`` is user 1; every user has stage reports (ADR-0033: no
+feature gate). End to end: router, use case, repository,
 Postgres.
 """
 
@@ -61,12 +61,10 @@ from app.domain.repositories.stage_report_repository import (
 from app.domain.repositories.timeline_event_repository import (
     TimelineEventRepository,
 )
-from tests.features_seed import seed_interview_reports_feature
 from tests.integration import timeline_seed as ts
 from tests.interview_types_seed import SEED_STAGE_TYPES
 
 BASE = '/applications/1/timeline'
-NOT_FOUND = {'detail': 'Not Found', 'code': 'GEN-1001'}
 
 INTERVIEW_REPORT = {
     'topics': ['System design', '  SQL ', 'sql', 'Kafka'],
@@ -108,43 +106,29 @@ async def _reports(db_session: AsyncSession) -> list[StageReportModel]:
     return list(rows.all())
 
 
-# --- the gate (R-036, ADR-0018) ------------------------------------------------
+# --- no gate (ADR-0033) ---------------------------------------------------------
 
 
-async def test_without_the_feature_row_every_report_route_is_unknown(
+async def test_a_user_with_no_feature_reaches_every_report_route(
     async_client: AsyncClient, db_session: AsyncSession
 ):
+    """No feature row exists at all: the routes answer, never the
+    unknown-route 404."""
     await _seed(db_session, ts.event(10))
     stages = await async_client.get('/report-stage-types')
+    assert stages.status_code == 200, stages.text
     report = await async_client.put(_report_url(10), json={'skipped': True})
-    assert (stages.status_code, stages.json()) == (404, NOT_FOUND)
-    assert (report.status_code, report.json()) == (404, NOT_FOUND)
-
-
-async def test_a_user_off_the_beta_list_gets_the_unknown_route(
-    async_client: AsyncClient, db_session: AsyncSession
-):
-    await seed_interview_reports_feature(db_session)
-    await _seed(db_session, ts.event(10))
-    answer = await async_client.put(_report_url(10), json={'skipped': True})
-    slash = await async_client.get('/report-stage-types/')
-    assert (answer.status_code, answer.json()) == (404, NOT_FOUND)
-    assert (slash.status_code, slash.json()) == (404, NOT_FOUND)
-
-
-async def test_an_admin_has_the_feature_like_any_user(
-    admin_client: AsyncClient, db_session: AsyncSession
-):
-    await seed_interview_reports_feature(db_session)
-    answer = await admin_client.get('/report-stage-types')
-    assert answer.status_code == 200
+    assert report.status_code == 200, report.text
+    assert report.json()['skipped'] is True
+    timeline = await async_client.get(f'/applications/{ts.APP_ID}/timeline')
+    assert timeline.json()[0]['report_status'] == 'skipped'
 
 
 # --- GET /report-stage-types -----------------------------------------------------
 
 
 async def test_stage_types_are_the_active_rows_other_last_with_topics(
-    async_client: AsyncClient, db_session: AsyncSession, interview_reports_beta
+    async_client: AsyncClient, db_session: AsyncSession
 ):
     await db_session.execute(
         update(ReportStageTypeModel)
@@ -184,7 +168,7 @@ async def test_stage_types_are_the_active_rows_other_last_with_topics(
 
 
 async def test_an_interview_report_prefills_its_stage_and_matches_topics(
-    async_client: AsyncClient, db_session: AsyncSession, interview_reports_beta
+    async_client: AsyncClient, db_session: AsyncSession
 ):
     await _seed(
         db_session, ts.event(10, interview_type='technical', occurred=True)
@@ -221,7 +205,7 @@ async def test_an_interview_report_prefills_its_stage_and_matches_topics(
 
 
 async def test_an_offer_and_a_denied_report(
-    async_client: AsyncClient, db_session: AsyncSession, interview_reports_beta
+    async_client: AsyncClient, db_session: AsyncSession
 ):
     await _seed(
         db_session,
@@ -250,7 +234,7 @@ async def test_an_offer_and_a_denied_report(
 
 
 async def test_skip_answers_the_stage_and_carries_nothing(
-    async_client: AsyncClient, db_session: AsyncSession, interview_reports_beta
+    async_client: AsyncClient, db_session: AsyncSession
 ):
     await _seed(db_session, ts.event(10, occurred=False))
     answer = await async_client.put(_report_url(10), json={'skipped': True})
@@ -266,7 +250,7 @@ async def test_skip_answers_the_stage_and_carries_nothing(
 
 
 async def test_a_report_on_a_stage_logged_not_yet_says_it_happened(
-    async_client: AsyncClient, db_session: AsyncSession, interview_reports_beta
+    async_client: AsyncClient, db_session: AsyncSession
 ):
     await _seed(
         db_session, ts.event(10, interview_type='technical', occurred=False)
@@ -279,7 +263,7 @@ async def test_a_report_on_a_stage_logged_not_yet_says_it_happened(
 
 
 async def test_replacing_a_report_keeps_its_public_id(
-    async_client: AsyncClient, db_session: AsyncSession, interview_reports_beta
+    async_client: AsyncClient, db_session: AsyncSession
 ):
     await _seed(db_session, ts.event(10, occurred=True))
     first = await async_client.put(_report_url(10), json={'skipped': True})
@@ -294,7 +278,7 @@ async def test_replacing_a_report_keeps_its_public_id(
 
 
 async def test_reports_work_on_closed_and_archived_applications(
-    async_client: AsyncClient, db_session: AsyncSession, interview_reports_beta
+    async_client: AsyncClient, db_session: AsyncSession
 ):
     await ts.seed(
         db_session,
@@ -338,7 +322,7 @@ async def test_reports_work_on_closed_and_archived_applications(
 
 
 async def test_another_users_event_is_not_found(
-    async_client: AsyncClient, db_session: AsyncSession, interview_reports_beta
+    async_client: AsyncClient, db_session: AsyncSession
 ):
     await ts.seed(
         db_session,
@@ -355,7 +339,7 @@ async def test_another_users_event_is_not_found(
 
 
 async def test_deleting_the_event_deletes_its_report(
-    async_client: AsyncClient, db_session: AsyncSession, interview_reports_beta
+    async_client: AsyncClient, db_session: AsyncSession
 ):
     await _seed(db_session, ts.event(10, occurred=True))
     await async_client.put(_report_url(10), json=INTERVIEW_REPORT)
@@ -373,7 +357,7 @@ async def test_deleting_the_event_deletes_its_report(
 
 
 async def test_unknown_prefills_other_which_needs_a_stage_name(
-    async_client: AsyncClient, db_session: AsyncSession, interview_reports_beta
+    async_client: AsyncClient, db_session: AsyncSession
 ):
     await _seed(db_session, ts.event(10, occurred=True))
     refused = await async_client.put(_report_url(10), json=INTERVIEW_REPORT)
@@ -420,7 +404,6 @@ async def test_unknown_prefills_other_which_needs_a_stage_name(
 async def test_an_incomplete_interview_report_names_its_field(
     async_client: AsyncClient,
     db_session: AsyncSession,
-    interview_reports_beta,
     body,
     field,
 ):
@@ -446,7 +429,6 @@ async def test_an_incomplete_interview_report_names_its_field(
 async def test_an_offer_report_takes_only_its_own_fields(
     async_client: AsyncClient,
     db_session: AsyncSession,
-    interview_reports_beta,
     body,
     field,
 ):
@@ -465,7 +447,7 @@ async def test_an_offer_report_takes_only_its_own_fields(
 
 
 async def test_an_archived_or_unknown_stage_type_is_refused(
-    async_client: AsyncClient, db_session: AsyncSession, interview_reports_beta
+    async_client: AsyncClient, db_session: AsyncSession
 ):
     await _seed(db_session, ts.event(10, occurred=True))
     await db_session.execute(
@@ -484,7 +466,7 @@ async def test_an_archived_or_unknown_stage_type_is_refused(
 
 
 async def test_an_archived_stage_stays_on_the_reports_that_hold_it(
-    async_client: AsyncClient, db_session: AsyncSession, interview_reports_beta
+    async_client: AsyncClient, db_session: AsyncSession
 ):
     await _seed(db_session, ts.event(10, occurred=True))
     await async_client.put(
@@ -515,7 +497,7 @@ async def test_an_archived_stage_stays_on_the_reports_that_hold_it(
 
 
 async def test_remapping_an_interview_type_keeps_shared_reports_stage(
-    async_client: AsyncClient, db_session: AsyncSession, interview_reports_beta
+    async_client: AsyncClient, db_session: AsyncSession
 ):
     """R-012: the report keeps its own copy; new reports pre-fill the new
     stage."""
@@ -558,7 +540,7 @@ async def test_remapping_an_interview_type_keeps_shared_reports_stage(
 
 
 async def test_changing_an_other_report_keeps_its_stage_name(
-    async_client: AsyncClient, db_session: AsyncSession, interview_reports_beta
+    async_client: AsyncClient, db_session: AsyncSession
 ):
     await _seed(db_session, ts.event(10, occurred=True))
     named = await async_client.put(
@@ -576,7 +558,7 @@ async def test_changing_an_other_report_keeps_its_stage_name(
 
 
 async def test_an_answer_finds_the_row_another_answer_committed_first(
-    db_session: AsyncSession, async_engine, interview_reports_beta
+    db_session: AsyncSession, async_engine
 ):
     """Another first answer committed its row before this one took the
     event's lock: this one finds that row under the lock and replaces it
@@ -622,7 +604,7 @@ async def test_an_answer_finds_the_row_another_answer_committed_first(
 
 
 async def test_a_save_keeps_the_callers_unflushed_change_to_the_event(
-    db_session: AsyncSession, async_engine, interview_reports_beta
+    db_session: AsyncSession, async_engine
 ):
     """``save`` reads the event afresh under its lock. A change the caller
     made to that event on the same session and has not flushed yet (the
@@ -710,7 +692,7 @@ async def _waiting_on_a_lock(
 
 
 async def test_a_save_writes_the_callers_pending_rows_under_the_events_lock(
-    db_session: AsyncSession, async_engine, interview_reports_beta
+    db_session: AsyncSession, async_engine
 ):
     """``save`` locks the event before it writes what the caller left
     unflushed on another row (here an earlier stage's ``occurred``). An
@@ -760,7 +742,7 @@ async def test_a_save_writes_the_callers_pending_rows_under_the_events_lock(
 
 
 async def test_a_pending_change_to_an_event_deleted_meanwhile_is_not_found(
-    db_session: AsyncSession, async_engine, interview_reports_beta
+    db_session: AsyncSession, async_engine
 ):
     """The caller changed the event on its session, not yet flushed, and
     another session deleted the event and committed: the save is 404
@@ -789,7 +771,7 @@ async def test_a_pending_change_to_an_event_deleted_meanwhile_is_not_found(
 
 
 async def test_an_edit_and_a_first_report_on_one_stage_queue_on_the_event(
-    db_session: AsyncSession, async_engine, interview_reports_beta
+    db_session: AsyncSession, async_engine
 ):
     """An edit that writes the event, then its report (the MCP edit with
     fields and a report), and a first report on the same Not yet stage
@@ -848,7 +830,7 @@ async def test_an_edit_and_a_first_report_on_one_stage_queue_on_the_event(
 
 
 async def test_an_edit_and_a_replacing_answer_on_one_stage_queue_on_the_event(
-    db_session: AsyncSession, async_engine, interview_reports_beta
+    db_session: AsyncSession, async_engine
 ):
     """A Not yet stage already answered with a skip: an edit that writes
     the event, then the stage's report (the MCP edit with fields and a
@@ -983,7 +965,6 @@ async def test_a_skip_written_after_a_concurrent_report_stores_the_skip(
     async_client: AsyncClient,
     db_session: AsyncSession,
     async_engine,
-    interview_reports_beta,
 ):
     """A writer read the stage's skip, then another shared a report and
     committed before this writer took the event's lock: ``save`` reads
@@ -1027,7 +1008,7 @@ async def test_a_skip_written_after_a_concurrent_report_stores_the_skip(
 
 
 async def test_a_write_after_a_concurrent_delete_makes_the_row_anew(
-    db_session: AsyncSession, async_engine, interview_reports_beta
+    db_session: AsyncSession, async_engine
 ):
     """A writer read the stage's report, then another transaction deleted
     that report and committed, the event's kind unchanged: the write finds
@@ -1119,7 +1100,7 @@ def _edit(session: AsyncSession) -> UpdateTimelineEventUseCase:
 
 
 async def test_an_edit_waits_for_a_first_answer_and_drops_it_as_stale(
-    db_session: AsyncSession, async_engine, interview_reports_beta
+    db_session: AsyncSession, async_engine
 ):
     """A first report on an interview (the report route) holds the
     event's lock, not yet committed, when an edit with no report (the MCP
@@ -1150,7 +1131,7 @@ async def test_an_edit_waits_for_a_first_answer_and_drops_it_as_stale(
                 UpdateTimelineEventDTO(
                     event_type=EventType.DENIED, event_date=date(2025, 12, 5)
                 ),
-                ReportRequestDTO(enabled=True),
+                ReportRequestDTO(),
             )
         )
         async with _waiting_on_a_lock(async_engine, edit):
@@ -1165,7 +1146,7 @@ async def test_an_edit_waits_for_a_first_answer_and_drops_it_as_stale(
 
 
 async def test_an_edit_waits_for_an_answer_and_keeps_the_stage_it_chose(
-    db_session: AsyncSession, async_engine, interview_reports_beta
+    db_session: AsyncSession, async_engine
 ):
     """An answer that moves a Technical report to Final holds the event's
     lock, not yet committed, when an edit sends the stage's report again
@@ -1204,7 +1185,6 @@ async def test_an_edit_waits_for_an_answer_and_keeps_the_stage_it_chose(
                     observation='Panel of three.',
                 ),
                 ReportRequestDTO(
-                    enabled=True,
                     report=ReportInputDTO(
                         topics=['Kafka'], difficulty=2, notes='From the edit.'
                     ),
@@ -1239,7 +1219,6 @@ def _add_answering_10(session: AsyncSession):
             event_date=date(2025, 12, 9),
         ),
         ReportRequestDTO(
-            enabled=True,
             pending=PendingAnswerDTO(
                 event_id=10,
                 report=ReportInputDTO.model_validate(INTERVIEW_REPORT),
@@ -1260,7 +1239,6 @@ def _close_answering_10(session: AsyncSession):
         ts.USER_ID,
         FinalizeOutcomeDTO(outcome='denied', event_date=date(2025, 12, 9)),
         ReportRequestDTO(
-            enabled=True,
             pending=PendingAnswerDTO(
                 event_id=10,
                 report=ReportInputDTO.model_validate(INTERVIEW_REPORT),
@@ -1273,7 +1251,7 @@ def _close_answering_10(session: AsyncSession):
     'write', [_add_answering_10, _close_answering_10], ids=['add', 'close']
 )
 async def test_an_answer_to_a_stage_an_edit_retyped_meanwhile_is_dropped(
-    db_session: AsyncSession, async_engine, interview_reports_beta, write
+    db_session: AsyncSession, async_engine, write
 ):
     """An add or a close (the MCP tools) answers the interview that is
     the last stage with ``pending_report``. It checked that answer against
@@ -1321,7 +1299,7 @@ async def test_an_answer_to_a_stage_an_edit_retyped_meanwhile_is_dropped(
 
 
 async def test_an_answer_whose_event_left_meanwhile_is_not_found(
-    db_session: AsyncSession, async_engine, interview_reports_beta
+    db_session: AsyncSession, async_engine
 ):
     """The event was deleted between the read and the write: the answer
     is 404 EVT-1001, never a foreign-key 500."""
@@ -1356,7 +1334,6 @@ async def test_the_route_answers_404_for_an_event_deleted_while_it_waited(
     async_client: AsyncClient,
     db_session: AsyncSession,
     async_engine,
-    interview_reports_beta,
 ):
     """The event's delete is in flight when the answer arrives: the
     answer waits on the event's row, then finds it gone. The route says
@@ -1382,7 +1359,7 @@ async def test_the_route_answers_404_for_an_event_deleted_while_it_waited(
 
 
 async def test_the_timeline_carries_each_stage_status_and_own_report(
-    async_client: AsyncClient, db_session: AsyncSession, interview_reports_beta
+    async_client: AsyncClient, db_session: AsyncSession
 ):
     await _seed(
         db_session,
@@ -1404,7 +1381,7 @@ async def test_the_timeline_carries_each_stage_status_and_own_report(
     assert listed['11']['report_status'] == 'pending'
     assert listed['12']['report_status'] == 'skipped'
     assert listed['12']['report']['skipped'] is True
-    # Never asked (logged without the feature).
+    # Never asked (``occurred`` NULL: logged before stage reports).
     assert listed['13']['report_status'] is None
     assert listed['14']['report_status'] == 'not_yet'
     assert listed['14']['occurred'] is False
@@ -1412,27 +1389,3 @@ async def test_the_timeline_carries_each_stage_status_and_own_report(
     assert listed['15']['report_status'] == 'pending'
     assert listed['15']['occurred'] is True
     assert listed['15']['report'] is None
-
-
-async def test_without_the_feature_the_timeline_has_no_status(
-    async_client: AsyncClient, db_session: AsyncSession
-):
-    """A user who lost the feature sees no status, and keeps their
-    reports."""
-    await _seed(db_session, ts.event(10, occurred=True))
-    db_session.add(
-        StageReportModel(
-            timeline_event_id=10,
-            user_id=ts.USER_ID,
-            public_id='p' * 22,
-            kind='interview',
-            skipped=True,
-        )
-    )
-    await db_session.commit()
-    listed = (await async_client.get(BASE)).json()
-    assert listed[0]['report_status'] is None
-    assert listed[0]['report'] is None
-    # The stored answer stays, unseen.
-    assert listed[0]['occurred'] is None
-    assert len(await _reports(db_session)) == 1

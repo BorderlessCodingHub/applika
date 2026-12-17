@@ -13,8 +13,8 @@ one each time the app's lifespan starts.
 
 The tool schemas are built per caller (``McpTool.as_mcp(caller)``): the
 interview and stage type enums come from the managed lists the guard read
-for this request, and a caller without ``interview_reports`` sees no
-report field (ADR-0029). An answer that leaves a stage without its report
+for this request; every caller sees the report fields (ADR-0029,
+ADR-0033). An answer that leaves a stage without its report
 ends with the reports reminder, after the guide tip.
 """
 
