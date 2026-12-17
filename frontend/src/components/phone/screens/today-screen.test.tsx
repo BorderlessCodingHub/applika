@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
   toastSuccess: vi.fn(),
   getMine: vi.fn(),
   timelineList: vi.fn(),
+  listTop: vi.fn(),
 }));
 
 let currentUser: User = SAM;
@@ -43,6 +44,7 @@ vi.mock("@/services/services", () => ({
     users: { getAgenda: mocks.getAgenda },
     cycles: { getCycles: () => Promise.resolve([]) },
     features: { getMine: mocks.getMine },
+    companies: { listTop: mocks.listTop },
     timeline: {
       list: mocks.timelineList,
       listReportStageTypes: () =>
@@ -120,6 +122,7 @@ beforeEach(() => {
   currentUser = SAM;
   mocks.getMine.mockReset().mockResolvedValue([]);
   mocks.timelineList.mockReset().mockResolvedValue([]);
+  mocks.listTop.mockReset().mockResolvedValue([]);
   mocks.getApplications.mockReset().mockResolvedValue([
     app({
       id: "fresh",
@@ -450,9 +453,6 @@ describe("TodayScreen", () => {
   });
 
   it("names the company under a stage report's title (ADR-0029)", async () => {
-    mocks.getMine.mockResolvedValue([
-      { key: "interview_reports", stage: "beta" },
-    ]);
     mocks.timelineList.mockResolvedValue([
       {
         id: "e1",
@@ -632,5 +632,49 @@ describe("TodayScreen", () => {
     await waitFor(() =>
       expect(screen.queryByRole("button", { name: "Retry" })).toBeNull(),
     );
+  });
+});
+
+describe("TodayScreen: the Companies card", () => {
+  const TOP = Array.from({ length: 10 }, (_, index) => ({
+    id: `c${index}`,
+    name: `Company ${index}`,
+    applications: 40 - index,
+    score: 50 + index,
+    average_score: 55,
+  }));
+
+  it("shows three of the top ten under the numbers, and See all goes to the search", async () => {
+    mocks.listTop.mockResolvedValue(TOP);
+    await renderToday();
+
+    const card = await screen.findByRole("region", { name: "Companies" });
+    const rows = await within(card).findAllByRole("listitem");
+    expect(rows).toHaveLength(3);
+    const ids = rows.map((row) => row.getAttribute("data-company"));
+    expect(new Set(ids).size).toBe(3);
+    for (const id of ids) {
+      expect(TOP.map((company) => company.id)).toContain(id);
+    }
+    expect(
+      within(card).getByRole("link", { name: "See all companies" }),
+    ).toHaveAttribute("href", "/companies?from=today");
+    // Right under the numbers, before what needs attention.
+    const attention = screen.getByRole("region", {
+      name: "Needs your attention",
+    });
+    expect(
+      card.compareDocumentPosition(attention) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("draws nothing with no company to show", async () => {
+    await renderToday();
+    await screen.findByRole("region", { name: "Needs your attention" });
+    await waitFor(() => expect(mocks.listTop).toHaveBeenCalled());
+    expect(
+      screen.queryByRole("region", { name: "Companies" }),
+    ).not.toBeInTheDocument();
   });
 });
