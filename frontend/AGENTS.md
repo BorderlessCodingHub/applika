@@ -1737,25 +1737,23 @@ ${role} at ${company}` ``, WCAG 2.5.3) live in `src/components/applications/`.
 
 ### Stage reports (`src/components/stage-report/`, ADR-0029, PRD 0024)
 
-Behind `interview_reports` (`useHasFeature`); the API is the rule (it
-refuses an update with 409 EVT-1017 while the last stage has no answer),
-the web only asks first.
+Every user's since ADR-0033 (the `interview_reports` flag is gone); the API
+is the rule (it refuses an update with 409 EVT-1017 while the last stage has
+no answer), the web only asks first.
 
 - **`LogUpdateFlow`** wraps `TimelineEventForm` wherever an update is logged
   or an application closed: `TimelineSection` (desktop), the list's close
   (`applications-page.tsx`) and `PhoneTimelineDialog` (Application and
-  Today). Without the feature it renders the form exactly as before. With
-  it, `useLogUpdateFlow` runs: the last stage's report when it is due
+  Today). `useLogUpdateFlow` runs: the last stage's report when it is due
   (`dueStage`: the timeline's last event in the API's order, status
   `pending` or `not_yet`), then the form, then the new event's own report
   (a created event the API answers `pending`; after a close with an
   outcome, the timeline is read again and the newest offer or denial is
   reported). Dismissing step 1 cancels the update; each report saves on
-  its own button. It renders nothing until the features answer, so the
-  plain form never opens and then gives way to the flow.
+  its own button.
 - **`TimelineEventForm`** takes `reportStep` (set by the flow only) to ask
   "Has it happened?" on an interview (`occurred`, required when adding via
-  `occurred_required` in the zod values, never sent without the feature)
+  `occurred_required` in the zod values)
   and to show the step eyebrow; `onSaved` tells the flow what a save did.
 - **`ReportSheet`** is one body at both widths: `PhoneSheetFrame` below md,
   a 600px `Dialog` without a close button at md and up. It looks required
@@ -1775,24 +1773,38 @@ the web only asks first.
   closed or archived application) and on the phone history rows; "Add
   report", "Report it after all" and "View or edit your report" open the
   sheet in its `later` context.
-- **E2E**: the seed enrols `e2e-user`; `e2e/support/reports.ts` has
+- **E2E**: every seeded user gets the flow; `e2e/support/reports.ts` has
   `answerHappened` and `skipReport` for specs about something else.
 
 ### Company page and platform insights (ADR-0029, PRD 0024)
 
-- **`/companies/view?id=<company>&app=<application>`** (`FeatureGate
-interview_reports`): a public company's head (`CompanyHeader`: initials,
-  name, its site), its numbers (`CompanyMetricsSection`, ADR-0032:
-  `GET /companies/{id}/metrics`, "Not enough data yet" below the floor) and
-  its reports (`CompanyReports`). Below md
-  the CompanyReports board (`phone/screens/company-screen.tsx`, back bar
-  "Companies", or "Application" to `?focus=<app>` through `PhoneBackHref`
-  with its `label`), at md and up
-  DeskCompany (a trail back, the summary left, the list right). A private or
-  unknown company is the API's 404 and reads as page not found.
-- **`/companies`** (ADR-0032, same gate): search public companies by name
-  (2+ letters, first 30), each opening its page; a nav entry and an Account
-  hub row.
+- **`/companies/view?id=<company>&app=<application>`** (every user,
+  ADR-0033): a public company's head (`CompanyHeader`: initials, name, its
+  site, and `meta`: `CompanyBasis`, "Based on N applications"), the
+  application it was opened from (`YourApplication`, `?app=`, found in the
+  current cycle), its numbers (`company-metrics.tsx`, ADR-0032,
+  `GET /companies/{id}/metrics`: `CompanySummary` is the score ring and the
+  three rates, "Not enough data yet" below the floor; `CompanyMetricsDetails`
+  is how far applications get and the most applied roles, nothing below it)
+  and its reports (`CompanyReports`). Below md the CompanyReports board
+  (`phone/screens/company-screen.tsx`, back bar "Companies", or
+  "Application" to `?focus=<app>` through `PhoneBackHref` with its `label`)
+  splits into **Overview** and **Reports** tabs (Radix `Tabs` drawn as
+  `.ph-seg`; both panels stay mounted, the other one `hidden`, so a filter
+  and loaded pages survive a switch). At md and up DeskCompany: a trail
+  back, the head card, the summary row, then the reports in the wide column
+  and the detail cards in an `aside`. A private or unknown company is the
+  API's 404 and reads as page not found.
+- **`/companies`** (ADR-0032, every user): the ten with most applications
+  (`useTopCompanies`, `GET /companies/top`) ranked, each score against the
+  average (`ScoreBar`, `scoreStanding`, `STANDING_PILL`), or a search by name
+  (2+ letters, first 30), each opening its page. At md and up a side column
+  says what the score means (bands `NEAR_AVERAGE` around today's average)
+  and why some companies show no numbers. Reached from the nav, the Account
+  hub, and the dashboard's **Companies card** (`TopCompaniesCard`: three of
+  the top ten drawn by `drawCompanies` once per visit; on Today under the
+  numbers, linking `/companies?from=today`, whose back bar then says Today;
+  at md and up beside the Funnel and Job platforms cards).
 - **The floor is the API's**: `GET /companies/{id}/profile` answers
   `enough_reports: false` with no count and no summary below `min_authors`
   different authors (3 by default; the API sends the number in both shapes
@@ -1820,8 +1832,8 @@ interview_reports`): a public company's head (`CompanyHeader`: initials,
   refusal is said once in the sheet.
 - **Company row** (`CompanyReportsLink`): under the Application board's
   head (`companyRow` slot) and in `TimelinePanel` (`company` prop) on the
-  desktop row expansion. Nothing without the feature, a company, or a 200
-  from the profile; "N interview reports" above the floor, "Not enough
+  desktop row expansion. Nothing without a company or a 200 from the
+  profile; "N interview reports" above the floor, "Not enough
   reports yet" below.
 - **Platform insights** (`platform_insights`): `GET /insights/platforms`
   answers `{min_users, items}`: every public platform and the user's private
@@ -1839,11 +1851,12 @@ interview_reports`): a public company's head (`CompanyHeader`: initials,
   different users, 3 by default, ADR-0031), "You haven't applied here" where
   it sends `you: null`, and the reply definition (`ReplyDefinition`, its floor
   the API's).
-- **E2E** (`interview-reports.spec.ts`): an admin creates a public company,
-  e2e-discord joins the `interview_reports` list for the spec; three users
-  report through the API (two stay below the floor), the page crosses it, a
-  user flags, the admin restores; e2e-discord off both lists gets page not
-  found and no card or row; the four new screens and the flag sheet draw in
+- **E2E** (`interview-reports.spec.ts`, `companies.spec.ts`): an admin
+  creates a public company; three users report through the API (two stay
+  below the floor), the page crosses it, a user flags, the admin restores;
+  e2e-discord, on no beta list, opens the company page and its row but not
+  the platform insights; Today's Companies card leads to the search and
+  back; the four new screens and the flag sheet draw in
   dark and in light at both widths; phone checks of the four new pages.
 
 ### Agenda (`src/components/agenda/`, `app/(protected)/agenda/agenda-page.tsx`)

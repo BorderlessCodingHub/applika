@@ -4,18 +4,29 @@ import { useLocale, useTranslations } from "next-intl";
 
 import { useFormatNumber } from "@/i18n/format-number";
 import { endedCounts, localName, topicLabel } from "@/lib/company-reports";
+import { cn } from "@/lib/utils";
 import type { CompanyProfile } from "@/services/interfaces/i-company-service";
 
 type Summary = Extract<CompanyProfile, { enough_reports: true }>["summary"];
 
 const CARD = "flex flex-col rounded-[20px] bg-surface p-4 shadow-card";
 
+const STEPS = [1, 2, 3, 4, 5] as const;
+
 /**
  * The reports' summary (CompanyReports, DeskCompany; R-017): the average
- * difficulty per stage, the topics that came up with their counts, and how
- * the process ended. Shown only above the floor.
+ * difficulty per stage as a five-step meter (a tile each at md and up), the
+ * topics that came up with their counts, and how the process ended, as a
+ * split bar and in words. Shown only above the floor.
  */
-export function ReportSummary({ summary }: { summary: Summary }) {
+export function ReportSummary({
+  summary,
+  layout,
+}: {
+  summary: Summary;
+  layout: "phone" | "desktop";
+}) {
+  const desktop = layout === "desktop";
   const t = useTranslations("companyPage");
   const locale = useLocale();
   const formatNumber = useFormatNumber();
@@ -26,16 +37,17 @@ export function ReportSummary({ summary }: { summary: Summary }) {
       {summary.stages.length > 0 ? (
         <div data-slot="company-stages" className={`${CARD} gap-3`}>
           <p className="text-sm font-semibold">{t("stagesTitle")}</p>
-          {summary.stages.map((stage) => {
-            const name = localName(stage, locale);
-            const average = formatNumber(stage.avg_difficulty, 1);
-            return (
-              <div
-                key={stage.stage_type}
-                data-stage={stage.stage_type}
-                className="grid grid-cols-[96px_minmax(0,1fr)_56px] items-center gap-2.5"
-              >
-                <span className="truncate text-sm">{name}</span>
+          <div
+            className={cn(
+              desktop
+                ? "grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-2.5"
+                : "flex flex-col gap-3",
+            )}
+          >
+            {summary.stages.map((stage) => {
+              const name = localName(stage, locale);
+              const average = formatNumber(stage.avg_difficulty, 1);
+              const meter = (
                 <span
                   role="img"
                   aria-label={t("stageAria", {
@@ -43,26 +55,53 @@ export function ReportSummary({ summary }: { summary: Summary }) {
                     average,
                     count: stage.reports,
                   })}
-                  className="block h-2 overflow-hidden rounded-full bg-muted"
+                  className="grid grid-cols-5 gap-[3px]"
                 >
-                  <span
-                    className="block h-full rounded-full bg-primary"
-                    style={{ width: `${(stage.avg_difficulty / 5) * 100}%` }}
-                  />
+                  {STEPS.map((step) => (
+                    <span
+                      key={step}
+                      className={cn(
+                        "block h-1.5 rounded-full",
+                        step <= Math.round(stage.avg_difficulty)
+                          ? "bg-primary"
+                          : "bg-border",
+                      )}
+                    />
+                  ))}
                 </span>
-                <span
-                  aria-hidden="true"
-                  className="text-right font-numeric text-[13px]"
-                >
-                  <b>{average}</b>
+              );
+              const figures = (
+                <span aria-hidden="true" className="font-numeric text-[13px]">
+                  <b className={desktop ? "text-xl" : undefined}>{average}</b>
                   <span className="text-muted-foreground">
-                    {" · "}
+                    {desktop ? " / 5 · " : " · "}
                     {formatNumber(stage.reports)}
                   </span>
                 </span>
-              </div>
-            );
-          })}
+              );
+              return desktop ? (
+                <div
+                  key={stage.stage_type}
+                  data-stage={stage.stage_type}
+                  className="flex min-w-0 flex-col gap-2 rounded-[14px] bg-background p-3"
+                >
+                  <span className="truncate text-xs font-semibold">{name}</span>
+                  {figures}
+                  {meter}
+                </div>
+              ) : (
+                <div
+                  key={stage.stage_type}
+                  data-stage={stage.stage_type}
+                  className="grid grid-cols-[96px_minmax(0,1fr)_56px] items-center gap-2.5"
+                >
+                  <span className="truncate text-sm">{name}</span>
+                  {meter}
+                  <span className="text-right">{figures}</span>
+                </div>
+              );
+            })}
+          </div>
           <p className="text-[13px] leading-[1.45] text-muted-foreground">
             {t("stagesHint")}
           </p>
@@ -98,10 +137,26 @@ export function ReportSummary({ summary }: { summary: Summary }) {
             </ul>
           </>
         ) : null}
+        {ended.denied + ended.offers > 0 ? (
+          <span
+            aria-hidden="true"
+            className={cn(
+              "flex h-2.5 gap-0.5 overflow-hidden rounded-full",
+              summary.top_topics.length > 0 && "mt-1",
+            )}
+          >
+            {ended.offers > 0 ? (
+              <span className="bg-success" style={{ flexGrow: ended.offers }} />
+            ) : null}
+            {ended.denied > 0 ? (
+              <span className="bg-warning" style={{ flexGrow: ended.denied }} />
+            ) : null}
+          </span>
+        ) : null}
         <p
           data-slot="company-ended"
           className={
-            summary.top_topics.length > 0
+            summary.top_topics.length > 0 && ended.denied + ended.offers === 0
               ? "mt-1 border-t border-border pt-2.5 text-sm"
               : "text-sm"
           }

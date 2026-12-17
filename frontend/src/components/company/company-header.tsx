@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
 
 import { companyInitials } from "@/lib/phone-format";
@@ -15,16 +16,18 @@ function host(url: string): string | null {
 
 /**
  * The company page's head (CompanyReports, DeskCompany): its initials, its
- * name and its address.
+ * name, its address and, under them, `meta` (what the numbers rest on).
  */
 export function CompanyHeader({
   name,
   url,
   layout,
+  meta,
 }: {
   name: string;
   url: string;
   layout: "phone" | "desktop";
+  meta?: ReactNode;
 }) {
   const t = useTranslations("companyPage");
   const desktop = layout === "desktop";
@@ -63,6 +66,7 @@ export function CompanyHeader({
             {site}
           </a>
         ) : null}
+        {meta}
       </div>
     </div>
   );

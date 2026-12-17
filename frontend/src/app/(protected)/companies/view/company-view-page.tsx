@@ -5,43 +5,35 @@ import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 
 import { CompanyHeader } from "@/components/company/company-header";
-import { CompanyMetricsSection } from "@/components/company/company-metrics";
+import {
+  CompanyBasis,
+  CompanyMetricsDetails,
+  CompanySummary,
+} from "@/components/company/company-metrics";
 import { CompanyReports } from "@/components/company/company-reports";
-import { BetaBadge } from "@/components/features/beta-badge";
-import { FeatureGate } from "@/components/features/feature-gate";
+import { YourApplication } from "@/components/company/your-application";
 import { NotFoundMessage } from "@/components/layout/not-found-message";
 import { CompanyScreen } from "@/components/phone/screens/company-screen";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCompanyProfile } from "@/hooks/use-company-reports";
-import { useHasFeature } from "@/hooks/use-features";
 import { useIsPhone } from "@/hooks/use-is-phone";
 import { apiStatus } from "@/hooks/use-jobs";
 import { errorWords } from "@/lib/api-error-message";
 import type { CompanyProfile } from "@/services/interfaces/i-company-service";
 
 /**
- * `/companies/view?id=` (R-014..R-018), behind `interview_reports`: a public
- * company's name, its metrics and its reports section. Below md the CompanyReports
- * board, at md and up DeskCompany; a private or unknown company reads like
- * a mistyped address.
+ * `/companies/view?id=` (R-014..R-018, ADR-0033: open to every user): a
+ * public company's name, its metrics and its reports section. Below md the
+ * CompanyReports board, at md and up DeskCompany; a private or unknown
+ * company reads like a mistyped address.
  */
 export function CompanyViewPage() {
-  return (
-    <FeatureGate feature="interview_reports">
-      <CompanyView />
-    </FeatureGate>
-  );
-}
-
-/** Mounted only with the feature, so the requests never go out without it. */
-function CompanyView() {
   const t = useTranslations("companyPage");
   const params = useSearchParams();
   const companyId = params.get("id")?.trim() || null;
   const applicationId = params.get("app")?.trim() || null;
   const profile = useCompanyProfile(companyId);
-  const beta = useHasFeature("interview_reports").stage === "beta";
   const isPhone = useIsPhone();
 
   // 404: private or unknown; 422: not an id at all (`?id=abc`). Either is
@@ -87,29 +79,23 @@ function CompanyView() {
   }
 
   return isPhone ? (
-    <CompanyScreen
-      profile={profile.data}
-      applicationId={applicationId}
-      beta={beta}
-    />
+    <CompanyScreen profile={profile.data} applicationId={applicationId} />
   ) : (
-    <CompanyDesktop
-      profile={profile.data}
-      applicationId={applicationId}
-      beta={beta}
-    />
+    <CompanyDesktop profile={profile.data} applicationId={applicationId} />
   );
 }
 
-/** DeskCompany at md and up: the trail back, the head, the reports. */
+/**
+ * DeskCompany at md and up: the trail back; the head with what the numbers
+ * rest on and the application it was opened from; the summary row; then the
+ * reports in the wide column beside the company's own numbers.
+ */
 function CompanyDesktop({
   profile,
   applicationId,
-  beta,
 }: {
   profile: CompanyProfile;
   applicationId: string | null;
-  beta: boolean;
 }) {
   const t = useTranslations("companyPage");
   const tNav = useTranslations("nav");
@@ -121,7 +107,7 @@ function CompanyDesktop({
     <div
       data-slot="company-desktop"
       data-company-id={profile.id}
-      className="flex flex-col gap-6"
+      className="flex flex-col gap-5"
     >
       <p className="text-[13px] text-muted-foreground">
         <Link href={back} className="text-primary hover:text-accent-foreground">
@@ -132,16 +118,32 @@ function CompanyDesktop({
         <span aria-hidden="true">{" › "}</span>
         {t("crumbCompany")}
       </p>
-      <div className="flex flex-wrap items-center gap-3">
-        <CompanyHeader name={profile.name} url={profile.url} layout="desktop" />
-        {beta ? <BetaBadge /> : null}
+      <div className="flex flex-wrap items-center gap-5 rounded-[20px] bg-surface p-6 shadow-card">
+        <div className="min-w-0 flex-[1_1_320px]">
+          <CompanyHeader
+            name={profile.name}
+            url={profile.url}
+            layout="desktop"
+            meta={<CompanyBasis companyId={profile.id} className="mt-1" />}
+          />
+        </div>
+        {applicationId ? (
+          <YourApplication applicationId={applicationId} layout="desktop" />
+        ) : null}
       </div>
-      <CompanyMetricsSection companyId={profile.id} layout="desktop" />
-      <CompanyReports
-        companyId={profile.id}
-        profile={profile}
-        layout="desktop"
-      />
+      <CompanySummary companyId={profile.id} layout="desktop" />
+      <div className="flex flex-wrap items-start gap-5">
+        <div className="flex min-w-0 flex-[999_1_560px] flex-col">
+          <CompanyReports
+            companyId={profile.id}
+            profile={profile}
+            layout="desktop"
+          />
+        </div>
+        <aside className="flex min-w-0 flex-[1_1_300px] flex-col gap-4 empty:hidden">
+          <CompanyMetricsDetails companyId={profile.id} layout="desktop" />
+        </aside>
+      </div>
     </div>
   );
 }

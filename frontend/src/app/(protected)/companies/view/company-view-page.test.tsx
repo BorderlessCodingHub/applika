@@ -22,6 +22,7 @@ const {
   flagReport,
   getMine,
   stageTypes,
+  getApplications,
   toast,
 } = vi.hoisted(() => ({
   getProfile: vi.fn(),
@@ -30,6 +31,7 @@ const {
   flagReport: vi.fn(),
   getMine: vi.fn(),
   stageTypes: vi.fn(),
+  getApplications: vi.fn(),
   toast: { success: vi.fn(), error: vi.fn() },
 }));
 
@@ -49,13 +51,15 @@ vi.mock("@/services/services", () => ({
       flagReport: (...args: unknown[]) => flagReport(...args),
     },
     features: { getMine: () => getMine() },
+    applications: { getApplications: () => getApplications() },
     timeline: { listReportStageTypes: () => stageTypes() },
     cycles: { getCycles: () => Promise.resolve([]) },
     users: { getAgenda: () => Promise.resolve([]) },
   },
 }));
 
-const REPORTS: MyFeature[] = [{ key: "interview_reports", stage: "beta" }];
+/** Open to every user (ADR-0033): no feature to hold. */
+const NONE: MyFeature[] = [];
 
 /** Reads the page's profile query beside it and says whether it failed. */
 function ProfileProbe() {
@@ -184,6 +188,24 @@ function notAnId() {
 
 const BELOW_PAGE: CompanyReportsPage = { enough_reports: false, items: [] };
 
+/**
+ * Below md the page opens on Overview: these cases read the Reports tab
+ * (Radix tabs switch on mouse down).
+ */
+async function renderOnReports(
+  options: Parameters<typeof renderPhoneScreen>[2] = { features: NONE },
+) {
+  const result = await renderPhoneScreen(
+    "/companies/view",
+    <CompanyViewPage />,
+    options,
+  );
+  fireEvent.mouseDown(
+    await screen.findByRole("tab", { name: /^(Reports|Relatos)/ }),
+  );
+  return result;
+}
+
 async function reportsSection() {
   const section = await screen.findByRole("region", {
     name: "Interview reports",
@@ -252,7 +274,8 @@ beforeEach(async () => {
   flagReport.mockReset();
   toast.success.mockReset();
   toast.error.mockReset();
-  getMine.mockResolvedValue(REPORTS);
+  getMine.mockResolvedValue(NONE);
+  getApplications.mockResolvedValue([]);
   stageTypes.mockResolvedValue(STAGES);
   const { setLocation } = await import("@/test/navigation");
   setLocation("/companies/view?id=c1&app=a7");
@@ -261,8 +284,8 @@ beforeEach(async () => {
 describe("the company page below the floor", () => {
   it("says Not enough reports yet, with no count, no summary and no report (phone)", async () => {
     getProfile.mockResolvedValue(BELOW);
-    await renderPhoneScreen("/companies/view", <CompanyViewPage />, {
-      features: REPORTS,
+    await renderOnReports({
+      features: NONE,
     });
 
     const phone = await waitFor(() => {
@@ -293,7 +316,7 @@ describe("the company page below the floor", () => {
   it("says the same at md and up, under the trail back", async () => {
     getProfile.mockResolvedValue(BELOW);
     const { viewport } = renderPhonePage(<CompanyViewPage />, {
-      features: REPORTS,
+      features: NONE,
     });
     viewport.setPhone(false);
 
@@ -312,8 +335,8 @@ describe("the company page below the floor", () => {
 
   it("reads in Portuguese", async () => {
     getProfile.mockResolvedValue({ ...BELOW, min_authors: 4 });
-    await renderPhoneScreen("/companies/view", <CompanyViewPage />, {
-      features: REPORTS,
+    await renderOnReports({
+      features: NONE,
       locale: "pt-BR",
     });
     expect(
@@ -334,8 +357,8 @@ describe("the company page above the floor", () => {
     getProfile.mockResolvedValue(ABOVE);
     serveReports();
     const user = userEvent.setup();
-    await renderPhoneScreen("/companies/view", <CompanyViewPage />, {
-      features: REPORTS,
+    await renderOnReports({
+      features: NONE,
     });
 
     const section = await screen.findByRole("region", {
@@ -424,8 +447,8 @@ describe("the company page above the floor", () => {
     serveReports();
     flagReport.mockResolvedValue(undefined);
     const user = userEvent.setup();
-    await renderPhoneScreen("/companies/view", <CompanyViewPage />, {
-      features: REPORTS,
+    await renderOnReports({
+      features: NONE,
     });
     const section = await screen.findByRole("region", {
       name: "Interview reports",
@@ -511,8 +534,8 @@ describe("the company page above the floor", () => {
     serveReports();
     flagReport.mockResolvedValue(undefined);
     const user = userEvent.setup();
-    await renderPhoneScreen("/companies/view", <CompanyViewPage />, {
-      features: REPORTS,
+    await renderOnReports({
+      features: NONE,
     });
     const section = await reportsSection();
     expect(section).toHaveTextContent("6 reports from candidates");
@@ -550,8 +573,8 @@ describe("the company page above the floor", () => {
     getProfile.mockResolvedValue(ABOVE);
     serveReports();
     const user = userEvent.setup();
-    await renderPhoneScreen("/companies/view", <CompanyViewPage />, {
-      features: REPORTS,
+    await renderOnReports({
+      features: NONE,
     });
     const section = await reportsSection();
     // Meanwhile a report was removed elsewhere: two authors left.
@@ -584,8 +607,8 @@ describe("the company page above the floor", () => {
       ),
     );
     const user = userEvent.setup();
-    await renderPhoneScreen("/companies/view", <CompanyViewPage />, {
-      features: REPORTS,
+    await renderOnReports({
+      features: NONE,
     });
     const section = await reportsSection();
     await user.click(
@@ -612,8 +635,8 @@ describe("the company page above the floor", () => {
     getProfile.mockResolvedValue(ABOVE);
     serveReports();
     const user = userEvent.setup();
-    await renderPhoneScreen("/companies/view", <CompanyViewPage />, {
-      features: REPORTS,
+    await renderOnReports({
+      features: NONE,
       extra: <ProfileProbe />,
     });
     const section = await reportsSection();
@@ -653,7 +676,7 @@ describe("the company page above the floor", () => {
     serveReports();
     const user = userEvent.setup();
     const { viewport } = renderPhonePage(<CompanyViewPage />, {
-      features: REPORTS,
+      features: NONE,
     });
     viewport.setPhone(false);
     const desk = await waitFor(() => {
@@ -711,7 +734,7 @@ describe("the company page above the floor", () => {
     );
     const user = userEvent.setup();
     const { viewport } = renderPhonePage(<CompanyViewPage />, {
-      features: REPORTS,
+      features: NONE,
     });
     viewport.setPhone(false);
     const desk = await waitFor(() => {
@@ -754,8 +777,8 @@ describe("the company page above the floor", () => {
     serveReports();
     flagReport.mockRejectedValue(new Error("Network Error"));
     const user = userEvent.setup();
-    await renderPhoneScreen("/companies/view", <CompanyViewPage />, {
-      features: REPORTS,
+    await renderOnReports({
+      features: NONE,
     });
     const section = await reportsSection();
     await user.click(
@@ -776,8 +799,8 @@ describe("the company page above the floor", () => {
   it("reads in Portuguese above the floor: the summary, the chips and Show more", async () => {
     getProfile.mockResolvedValue(ABOVE);
     serveReports();
-    await renderPhoneScreen("/companies/view", <CompanyViewPage />, {
-      features: REPORTS,
+    await renderOnReports({
+      features: NONE,
       locale: "pt-BR",
     });
     const section = await screen.findByRole("region", {
@@ -823,8 +846,8 @@ describe("the company page above the floor", () => {
     getProfile.mockResolvedValue(ABOVE);
     serveReports();
     const user = userEvent.setup();
-    await renderPhoneScreen("/companies/view", <CompanyViewPage />, {
-      features: REPORTS,
+    await renderOnReports({
+      features: NONE,
       locale: "pt-BR",
     });
     const section = await screen.findByRole("region", {
@@ -868,11 +891,14 @@ describe("the company page above the floor", () => {
 });
 
 describe("the company page's gate and address", () => {
-  it("is a page not found without interview_reports, and asks for nothing", async () => {
+  it("opens for a user with no feature at all (ADR-0033)", async () => {
     getMine.mockResolvedValue([]);
+    getProfile.mockResolvedValue(BELOW);
     await renderPhoneScreen("/companies/view", <CompanyViewPage />);
-    expect(await screen.findByText("Oops! Page not found")).toBeVisible();
-    expect(getProfile).not.toHaveBeenCalled();
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Northwind Labs" }),
+    ).toBeVisible();
+    expect(getProfile).toHaveBeenCalledWith("c1");
   });
 
   it("reads a private or unknown company like a mistyped address", async () => {
@@ -881,7 +907,7 @@ describe("the company page's gate and address", () => {
       defaultOptions: { queries: { retry: false } },
     });
     await renderPhoneScreen("/companies/view", <CompanyViewPage />, {
-      features: REPORTS,
+      features: NONE,
       client,
     });
     expect(await screen.findByText("Oops! Page not found")).toBeVisible();
@@ -896,7 +922,7 @@ describe("the company page's gate and address", () => {
       defaultOptions: { queries: { retry: false } },
     });
     await renderPhoneScreen("/companies/view", <CompanyViewPage />, {
-      features: REPORTS,
+      features: NONE,
       client,
     });
     expect(await screen.findByText("Oops! Page not found")).toBeVisible();
@@ -929,7 +955,7 @@ describe("the company's numbers (ADR-0032)", () => {
       ],
     });
     await renderPhoneScreen("/companies/view", <CompanyViewPage />, {
-      features: REPORTS,
+      features: NONE,
     });
 
     expect(await screen.findByText("67%")).toBeVisible();
@@ -938,7 +964,9 @@ describe("the company's numbers (ADR-0032)", () => {
     expect(
       screen.getByRole("img", { name: "Technical: 50% of applications" }),
     ).toBeInTheDocument();
-    expect(screen.getByText("30 applications")).toBeVisible();
+    expect(
+      screen.getByText("Based on 30 applications from Applika users"),
+    ).toBeVisible();
     expect(screen.getByText("49")).toBeVisible();
     expect(screen.getByText("Above average")).toBeVisible();
     expect(screen.getByText("Senior AI Engineer")).toBeVisible();
@@ -949,9 +977,133 @@ describe("the company's numbers (ADR-0032)", () => {
   it("says Not enough data yet below the floor", async () => {
     getProfile.mockResolvedValue(BELOW);
     await renderPhoneScreen("/companies/view", <CompanyViewPage />, {
-      features: REPORTS,
+      features: NONE,
     });
 
     expect(await screen.findByText("Not enough data yet")).toBeVisible();
+  });
+});
+
+const METRICS = {
+  enough_data: true,
+  min_users: 3,
+  response_rate: 0.67,
+  median_days_to_reply: 4,
+  offer_rate: 0.33,
+  applications: 30,
+  score: 49,
+  average_score: 27,
+  top_roles: [{ name: "Senior AI Engineer", applications: 18 }],
+  stages: [
+    {
+      stage_type: "technical",
+      name_en: "Technical",
+      name_pt_br: "Técnica",
+      rate: 0.5,
+    },
+  ],
+};
+
+describe("the redesigned layout", () => {
+  it("opens on Overview below md; Reports is a tab away, and the button goes there", async () => {
+    getProfile.mockResolvedValue(ABOVE);
+    getMetrics.mockResolvedValue(METRICS);
+    serveReports();
+    await renderPhoneScreen("/companies/view", <CompanyViewPage />, {
+      features: NONE,
+    });
+
+    const tabs = await screen.findByRole("tablist", {
+      name: "Company sections",
+    });
+    const overview = within(tabs).getByRole("tab", { name: "Overview" });
+    const reports = within(tabs).getByRole("tab", { name: "Reports · 6" });
+    expect(overview).toHaveAttribute("aria-selected", "true");
+    expect(await screen.findByText("67%")).toBeVisible();
+    expect(
+      screen.queryByRole("region", { name: "Interview reports" }),
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Read the interview reports" }),
+    );
+    expect(reports).toHaveAttribute("aria-selected", "true");
+    expect(
+      await screen.findByRole("region", { name: "Interview reports" }),
+    ).toBeVisible();
+    expect(screen.getByText("67%")).not.toBeVisible();
+  });
+
+  it("names the application it came from, with the way back to it", async () => {
+    getProfile.mockResolvedValue(BELOW);
+    getApplications.mockResolvedValue([
+      {
+        id: "a7",
+        company_id: "c1",
+        company_name: "Northwind Labs",
+        role: "Backend Engineer",
+        application_date: "2026-11-12",
+      },
+    ]);
+    await renderPhoneScreen("/companies/view", <CompanyViewPage />, {
+      features: NONE,
+    });
+
+    const row = await screen.findByRole("link", { name: /Your application/ });
+    expect(row).toHaveTextContent("Backend Engineer");
+    expect(row).toHaveAttribute("href", "/applications?focus=a7");
+  });
+
+  it("puts the numbers in one row at md and up, the details beside the reports", async () => {
+    getProfile.mockResolvedValue(ABOVE);
+    getMetrics.mockResolvedValue(METRICS);
+    serveReports();
+    getApplications.mockResolvedValue([
+      {
+        id: "a7",
+        company_id: "c1",
+        company_name: "Northwind Labs",
+        role: "Backend Engineer",
+        application_date: "2026-11-12",
+      },
+    ]);
+    const { viewport } = renderPhonePage(<CompanyViewPage />, {
+      features: NONE,
+    });
+    viewport.setPhone(false);
+
+    const desk = await waitFor(() => {
+      const node = document.querySelector<HTMLElement>(
+        '[data-slot="company-desktop"]',
+      );
+      expect(node).not.toBeNull();
+      return node!;
+    });
+    expect(
+      await within(desk).findByText(
+        "Based on 30 applications from Applika users",
+      ),
+    ).toBeVisible();
+    const summary = within(desk).getByRole("region", {
+      name: "How applications go here",
+    });
+    expect(summary).toHaveTextContent("Applika score");
+    expect(summary).toHaveTextContent("67%");
+    expect(summary).toHaveTextContent("33%");
+    const aside = within(desk).getByRole("complementary");
+    expect(
+      within(aside).getByRole("img", {
+        name: "Technical: 50% of applications",
+      }),
+    ).toBeInTheDocument();
+    expect(aside).toHaveTextContent("Senior AI Engineer");
+    expect(
+      await within(desk).findByRole("link", { name: "Open: Backend Engineer" }),
+    ).toHaveAttribute("href", "/applications?focus=a7");
+    // No tabs at md and up: the reports are on the page.
+    expect(within(desk).queryByRole("tablist")).not.toBeInTheDocument();
+    expect(
+      within(desk).getByRole("region", { name: "Interview reports" }),
+    ).toBeVisible();
   });
 });
