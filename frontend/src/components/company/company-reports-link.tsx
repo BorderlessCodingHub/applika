@@ -4,6 +4,11 @@ import Link from "next/link";
 import { ChevronRight, MessageCircle } from "lucide-react";
 import { useTranslations } from "next-intl";
 
+import {
+  CARD_SURFACE,
+  TILE_RADIUS,
+  type CompanyLayout,
+} from "@/components/company/surfaces";
 import { useCompanyProfile } from "@/hooks/use-company-reports";
 import { cn } from "@/lib/utils";
 
@@ -24,10 +29,13 @@ export function companyHref(companyId: string, applicationId?: string): string {
 export function CompanyReportsLink({
   companyId,
   applicationId,
+  layout = "desktop",
   className,
 }: {
   companyId: string | null;
   applicationId?: string;
+  /** The tree it sits in: the desktop row expansion, or the Application board. */
+  layout?: CompanyLayout;
   className?: string;
 }) {
   if (!companyId) return null;
@@ -35,6 +43,7 @@ export function CompanyReportsLink({
     <CompanyReportsLinkData
       companyId={companyId}
       applicationId={applicationId}
+      layout={layout}
       className={className}
     />
   );
@@ -43,10 +52,12 @@ export function CompanyReportsLink({
 function CompanyReportsLinkData({
   companyId,
   applicationId,
+  layout,
   className,
 }: {
   companyId: string;
   applicationId?: string;
+  layout: CompanyLayout;
   className?: string;
 }) {
   const t = useTranslations("companyPage");
@@ -60,13 +71,17 @@ function CompanyReportsLinkData({
       data-slot="company-reports-link"
       data-enough={profile.data.enough_reports}
       className={cn(
-        "flex min-h-11 items-center gap-3 rounded-[20px] bg-surface p-4 text-foreground no-underline shadow-card hover:text-foreground",
+        "flex min-h-11 items-center gap-3 p-4 text-foreground no-underline hover:text-foreground",
+        CARD_SURFACE[layout],
         className,
       )}
     >
       <span
         aria-hidden="true"
-        className="flex size-10 flex-none items-center justify-center rounded-xl bg-primary-muted text-accent-foreground"
+        className={cn(
+          "flex size-10 flex-none items-center justify-center bg-primary-muted text-accent-foreground",
+          TILE_RADIUS[layout],
+        )}
       >
         <MessageCircle className="size-5" />
       </span>

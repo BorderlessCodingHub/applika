@@ -3,6 +3,7 @@
 import { Flag, MoreHorizontal } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 
+import { CARD_SURFACE } from "@/components/company/surfaces";
 import { useIntlLocale } from "@/i18n/intl-locale";
 import { monthDate, reportStageName } from "@/lib/company-reports";
 import { cn } from "@/lib/utils";
@@ -84,7 +85,8 @@ export function ReportCard({
       data-report={report.public_id}
       data-kind={report.kind}
       className={cn(
-        "flex flex-col gap-2.5 rounded-[20px] bg-surface shadow-card",
+        "flex flex-col gap-2.5",
+        CARD_SURFACE[layout],
         desktop ? "p-5" : "p-4",
       )}
     >

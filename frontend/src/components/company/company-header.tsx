@@ -39,9 +39,7 @@ export function CompanyHeader({
         aria-hidden="true"
         className={cn(
           "flex flex-none items-center justify-center bg-primary-muted font-bold text-accent-foreground",
-          desktop
-            ? "size-16 rounded-[20px] text-xl"
-            : "size-14 rounded-[18px] text-lg",
+          desktop ? "size-14 rounded-xl text-lg" : "size-14 rounded-xl text-lg",
         )}
       >
         {companyInitials(name)}

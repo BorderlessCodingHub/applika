@@ -14,6 +14,11 @@ import {
   ScoreBar,
   scoreStanding,
 } from "@/components/company/company-metrics";
+import {
+  CARD_SURFACE,
+  TILE_RADIUS,
+  type CompanyLayout,
+} from "@/components/company/surfaces";
 import { PhoneBackHref } from "@/components/layout/phone-shell";
 import { Input } from "@/components/ui/input";
 import { useTopCompanies } from "@/hooks/use-company-reports";
@@ -30,8 +35,6 @@ const WAIT_MS = 250;
 
 /** `?from=today`: opened from the dashboard's Companies card. */
 export const FROM_TODAY = "today";
-
-const CARD = "rounded-[20px] bg-surface shadow-card";
 
 /**
  * `/companies` (ADR-0032, open to every user since ADR-0033): the ten
@@ -81,7 +84,10 @@ export function CompaniesPage() {
     </p>
   ) : (
     <>
-      <FoundList companies={found.slice(0, SHOWN)} />
+      <FoundList
+        companies={found.slice(0, SHOWN)}
+        layout={isPhone ? "phone" : "desktop"}
+      />
       {found.length > SHOWN ? (
         <p className="text-[13px] text-muted-foreground">
           {t("more", { count: SHOWN })}
@@ -115,7 +121,7 @@ export function CompaniesPage() {
         placeholder={t("placeholder")}
         value={text}
         onChange={(event) => setText(event.target.value)}
-        className={cn("text-base", isPhone ? "min-h-12" : "h-14 rounded-2xl")}
+        className={cn("text-base", isPhone && "min-h-12")}
       />
       {!searching ? (
         <p className="text-[13px] text-muted-foreground">{t("hint")}</p>
@@ -129,12 +135,7 @@ export function CompaniesPage() {
           </div>
           <aside className="flex min-w-0 flex-[1_1_300px] flex-col gap-4">
             {average !== null ? <ScoreExplainer average={average} /> : null}
-            <section
-              className={cn(
-                CARD,
-                "flex gap-3 bg-primary-muted px-5 py-[18px] shadow-none",
-              )}
-            >
+            <section className="flex gap-3 rounded-xl border border-primary/20 bg-primary-muted px-5 py-4">
               <ShieldCheck
                 aria-hidden="true"
                 className="mt-0.5 size-5 flex-none text-accent-foreground"
@@ -172,7 +173,7 @@ function TopList({
   return (
     <section
       aria-labelledby={titleId}
-      className={cn(CARD, desktop ? "py-2" : "flex flex-col")}
+      className={cn(CARD_SURFACE[layout], desktop ? "py-2" : "flex flex-col")}
     >
       <div
         className={cn(
@@ -228,7 +229,10 @@ function TopList({
                 <span className="flex min-w-0 flex-1 items-center gap-3">
                   <span
                     aria-hidden="true"
-                    className="flex size-9 flex-none items-center justify-center rounded-[10px] bg-primary-muted text-[13px] font-bold text-accent-foreground"
+                    className={cn(
+                      "flex size-9 flex-none items-center justify-center bg-primary-muted text-[13px] font-bold text-accent-foreground",
+                      TILE_RADIUS[layout],
+                    )}
                   >
                     {companyInitials(company.name)}
                   </span>
@@ -268,7 +272,7 @@ function TopList({
                 ) : (
                   <span
                     className={cn(
-                      "min-w-10 flex-none rounded-[10px] px-2 py-1 text-center font-numeric text-[15px] font-bold",
+                      "min-w-10 flex-none rounded-md px-2 py-1 text-center font-numeric text-sm font-bold",
                       STANDING_PILL[standing],
                     )}
                   >
@@ -292,8 +296,10 @@ function TopList({
 /** A search's matches: a row each, no numbers (the search API sends none). */
 function FoundList({
   companies,
+  layout,
 }: {
   companies: { id: string | number; name: string }[];
+  layout: CompanyLayout;
 }) {
   return (
     <ul className="m-0 flex list-none flex-col gap-2 p-0">
@@ -302,13 +308,16 @@ function FoundList({
           <Link
             href={companyHref(String(company.id))}
             className={cn(
-              CARD,
+              CARD_SURFACE[layout],
               "flex min-h-11 items-center gap-3 p-3 text-foreground no-underline hover:text-foreground",
             )}
           >
             <span
               aria-hidden="true"
-              className="flex size-10 flex-none items-center justify-center rounded-xl bg-primary-muted text-sm font-bold text-accent-foreground"
+              className={cn(
+                "flex size-10 flex-none items-center justify-center bg-primary-muted text-sm font-bold text-accent-foreground",
+                TILE_RADIUS[layout],
+              )}
             >
               {companyInitials(company.name)}
             </span>
@@ -329,28 +338,28 @@ function FoundList({
 /** What the score measures, and its three bands around today's average. */
 function ScoreExplainer({ average }: { average: number }) {
   const t = useTranslations("companySearch");
+  // Kept inside 0..100: a band that falls outside it is not drawn.
+  const low = Math.max(0, average - NEAR_AVERAGE);
+  const high = Math.min(100, average + NEAR_AVERAGE);
   const bands = [
-    {
+    high < 100 && {
       key: "above",
       dot: "bg-success",
-      text: t("bandAbove", { from: average + NEAR_AVERAGE + 1 }),
+      text: t("bandAbove", { from: high + 1 }),
     },
     {
       key: "near",
       dot: "bg-primary",
-      text: t("bandNear", {
-        from: average - NEAR_AVERAGE,
-        to: average + NEAR_AVERAGE,
-      }),
+      text: t("bandNear", { from: low, to: high }),
     },
-    {
+    low > 0 && {
       key: "below",
       dot: "bg-warning",
-      text: t("bandBelow", { to: average - NEAR_AVERAGE - 1 }),
+      text: t("bandBelow", { to: low - 1 }),
     },
-  ];
+  ].filter((band) => band !== false);
   return (
-    <section className={cn(CARD, "flex flex-col gap-2.5 p-5")}>
+    <section className={cn(CARD_SURFACE.desktop, "flex flex-col gap-2.5 p-5")}>
       <h2 className="text-[15px] font-bold">{t("scoreTitle")}</h2>
       <p className="text-[13px] leading-[1.5] text-muted-foreground">
         {t("scoreBody")}
