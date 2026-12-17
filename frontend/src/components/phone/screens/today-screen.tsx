@@ -6,6 +6,7 @@ import { Clock } from "lucide-react";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { getDisplayTime } from "@/components/agenda/agenda-view";
+import { TopCompaniesCard } from "@/components/company/top-companies-card";
 import { PlatformsCard } from "@/components/insights/platforms-card";
 import { PhoneAvatar } from "@/components/phone/phone-avatar";
 import { OpensOnCurrentCycle } from "@/components/phone/current-cycle-links";
@@ -105,6 +106,8 @@ export interface TodayScreenViewProps {
   funnel: PhoneLoad<readonly FunnelRow[]>;
   /** The "Job platforms" card under the funnel (`platform_insights` only). */
   platforms?: ReactNode;
+  /** The Companies card under the numbers: three of the top ten. */
+  companies?: ReactNode;
   /** Always the current cycle's open applications, most days first. */
   attention: PhoneLoad<readonly TodayAttentionItem[]>;
   /** Opens today's `TimelineEventDialog` in add mode. */
@@ -126,6 +129,7 @@ export function TodayScreenView({
   stats,
   funnel,
   platforms,
+  companies,
   attention,
   onLogUpdate,
   onCloseApplication,
@@ -174,6 +178,8 @@ export function TodayScreenView({
       >
         {(data) => <StatsRow stats={data} />}
       </PhoneLoadable>
+
+      {companies}
 
       <section aria-labelledby={attentionId} data-slot="today-attention">
         <div className="ph-sec-head">
@@ -596,6 +602,7 @@ export function TodayScreen() {
         stats={stats}
         funnel={funnel}
         platforms={<PlatformsCard layout="phone" />}
+        companies={<TopCompaniesCard layout="phone" />}
         attention={attention}
         onLogUpdate={(applicationId) => openDialog(applicationId, "event")}
         onCloseApplication={(applicationId) =>

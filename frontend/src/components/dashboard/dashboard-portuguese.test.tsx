@@ -46,6 +46,22 @@ vi.mock("@/hooks/use-features", () => ({
   useHasFeature: () => ({ has: false, stage: null }),
 }));
 
+// The Companies card: one company of the top ten, read in Portuguese.
+vi.mock("@/hooks/use-company-reports", () => ({
+  useTopCompanies: () => ({
+    isError: false,
+    data: [
+      {
+        id: "c1",
+        name: "Northwind",
+        applications: 12,
+        score: 61,
+        average_score: 55,
+      },
+    ],
+  }),
+}));
+
 vi.mock("@/contexts/cycle-context", () => ({
   useCycleContext: () => ({ selectedCycleId: null, isViewingPastCycle: true }),
 }));
@@ -88,6 +104,9 @@ describe("dashboard in Portuguese", () => {
       screen.getByRole("heading", { level: 2, name: "Funil de etapas" }),
     ).toBeVisible();
     expect(screen.getByText("Até onde suas candidaturas chegam")).toBeVisible();
+    const companies = screen.getByRole("region", { name: "Empresas" });
+    expect(companies).toHaveTextContent("12 candidaturas");
+    expect(companies).toHaveTextContent("Ver todas as empresas");
   });
 
   it("shows platform names as sent, with Portuguese percentages", async () => {
