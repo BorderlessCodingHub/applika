@@ -123,20 +123,35 @@ export function rail(page: Page): Locator {
  * answer: the gated entries join the rail only after it, so a rail assertion
  * made earlier could pass against the not-yet-gated nav. Returns the caller's
  * feature keys, sorted.
+ *
+ * The body is read inside the predicate: a features call the previous page
+ * had in flight can answer while `navigate` leaves it, and its body is gone
+ * by then ("No resource with given identifier found"). That one is skipped
+ * and the new page's own call is the one read.
  */
 export async function settleFeatures(
   page: Page,
   navigate: () => Promise<unknown>,
 ): Promise<string[]> {
-  const features = page.waitForResponse(
-    (response) =>
-      new URL(response.url()).pathname.endsWith("/users/me/features") &&
-      response.request().method() === "GET",
-  );
+  type Features = { features: Array<{ key: string }> };
+  let body: Features | undefined;
+  const features = page.waitForResponse(async (response) => {
+    if (
+      !new URL(response.url()).pathname.endsWith("/users/me/features") ||
+      response.request().method() !== "GET"
+    ) {
+      return false;
+    }
+    try {
+      body = (await response.json()) as Features;
+      return true;
+    } catch {
+      return false;
+    }
+  });
   await navigate();
-  const body = (await (await features).json()) as {
-    features: Array<{ key: string }>;
-  };
+  await features;
+  if (!body) throw new Error("the /users/me/features answer had no body");
   await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
   await expect(rail(page)).toBeVisible();
   return body.features.map((feature) => feature.key).sort();

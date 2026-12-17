@@ -32,10 +32,10 @@ const COOKIE_NOTICE = '[role="dialog"][aria-label="Cookie notice"]';
 const MCP_BANNER = '[role="region"][aria-label="Applika MCP announcement"]';
 
 /**
- * The primary entries a non-admin sees, in display order. "Jobs" and "CVs"
- * are there because the seeded `e2e-user` is on both the `jobs` and the `cvs`
- * beta lists (the e2e seed); a user with one of them sees seven, with neither
- * six.
+ * The primary entries a non-admin sees, in display order. "Jobs", "CVs" and
+ * "Companies" are there because the seeded `e2e-user` is on the `jobs`, `cvs`
+ * and `interview_reports` beta lists (the e2e seed); each list a user is off
+ * takes one entry away.
  *
  * Kept BY HAND rather than derived from `PRIMARY_NAV`: this suite asserts tab
  * order and hit-testing against the list, so a derived copy would follow an
@@ -304,12 +304,13 @@ test.describe("below md the phone shell carries a bottom tab bar", () => {
     }
   });
 
-  test("the Account hub lists Jobs and CVs and no Admin for a user", async ({
+  test("the Account hub lists Jobs, CVs and Companies and no Admin for a user", async ({
     page,
   }) => {
     await openPhone(page, "/account");
 
-    // e2e-user is on the jobs and cvs beta lists and holds PSP (the seed).
+    // e2e-user is on the jobs, cvs and interview_reports beta lists and holds
+    // PSP (the seed).
     await expect(workspaceRows(page)).toHaveCount(5);
     for (const [index, name] of [
       "Jobs",
