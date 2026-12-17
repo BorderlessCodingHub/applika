@@ -8,6 +8,7 @@ import { AvgDaysPerStepChart } from "@/components/dashboard/avg-days-per-step-ch
 import { PlatformBreakdown } from "@/components/dashboard/platform-breakdown";
 import { ActiveVsPassiveChart } from "@/components/dashboard/active-vs-passive-chart";
 import { FunnelPanel } from "@/components/dashboard/funnel-panel";
+import { TopCompaniesCard } from "@/components/company/top-companies-card";
 import { PlatformsCard } from "@/components/insights/platforms-card";
 import { useCycleContext } from "@/contexts/cycle-context";
 import { TodayScreen } from "@/components/phone/screens/today-screen";
@@ -59,6 +60,10 @@ function DashboardDesktopPage() {
         <PlatformsCard
           layout="desktop"
           className="flex-[999_1_520px] rounded-xl border bg-card p-5 shadow-sm"
+        />
+        <TopCompaniesCard
+          layout="desktop"
+          className="flex-[1_1_300px] rounded-xl border bg-card p-5 shadow-sm"
         />
       </div>
     </div>
