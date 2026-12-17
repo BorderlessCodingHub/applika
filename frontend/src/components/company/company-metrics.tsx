@@ -2,6 +2,10 @@
 
 import { useLocale, useTranslations } from "next-intl";
 
+import {
+  CARD_SURFACE,
+  type CompanyLayout,
+} from "@/components/company/surfaces";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCompanyMetrics } from "@/hooks/use-company-reports";
 import { useFormatNumber } from "@/i18n/format-number";
@@ -9,10 +13,10 @@ import { localName } from "@/lib/company-reports";
 import { cn } from "@/lib/utils";
 import type { CompanyMetrics } from "@/services/interfaces/i-company-service";
 
-type Layout = "phone" | "desktop";
+type Layout = CompanyLayout;
 type Enough = Extract<CompanyMetrics, { enough_data: true }>;
 
-const CARD = "flex flex-col rounded-[20px] bg-surface shadow-card";
+const card = (layout: Layout) => cn("flex flex-col", CARD_SURFACE[layout]);
 
 /** Points from the average still read as "on the average". */
 export const NEAR_AVERAGE = 5;
@@ -27,6 +31,7 @@ export function scoreStanding(score: number, average: number): ScoreStanding {
 
 /** The pill a score wears in a list: green above, amber below, plain near. */
 export const STANDING_PILL: Record<ScoreStanding, string> = {
+  // A score pill's shape is the app's badge-sized rounding, at both widths.
   above: "bg-success/15 text-success",
   near: "bg-muted text-foreground",
   below: "bg-warning/15 text-warning",
@@ -92,7 +97,9 @@ export function CompanySummary({
   if (!data) {
     return (
       <div role="status" aria-label={t("loading")}>
-        <Skeleton className="h-32 rounded-[20px]" />
+        <Skeleton
+          className={cn("h-32", desktop ? "rounded-xl" : "rounded-[20px]")}
+        />
       </div>
     );
   }
@@ -101,7 +108,7 @@ export function CompanySummary({
       <div
         data-slot="company-metrics"
         data-enough="false"
-        className={cn(CARD, "gap-1.5 p-4")}
+        className={cn(card(layout), "gap-1.5 p-4", desktop && "p-5")}
       >
         <p className="text-sm font-semibold">{t("notEnough")}</p>
         <p className="text-[13px] leading-[1.45] text-muted-foreground">
@@ -151,18 +158,22 @@ export function CompanySummary({
         layout={layout}
       />
       <dl
-        className={cn("m-0 grid gap-2", desktop ? "contents" : "grid-cols-3")}
+        className={cn(
+          "m-0",
+          desktop
+            ? "contents"
+            : cn(card(layout), "grid grid-cols-3 gap-2 px-[18px] py-4"),
+        )}
       >
         {stats.map((stat) => (
           <div
             key={stat.key}
             data-stat={stat.key}
             className={cn(
-              CARD,
-              "min-w-0",
+              "flex min-w-0",
               desktop
-                ? "gap-2 p-[18px]"
-                : "flex-col-reverse justify-end gap-1 p-3",
+                ? cn(card(layout), "gap-2 p-5")
+                : "flex-col-reverse justify-end gap-1",
             )}
           >
             <dt
@@ -219,7 +230,9 @@ export function CompanyMetricsDetails({
       {data.stages.length > 0 ? (
         <StagesCard stages={data.stages} layout={layout} />
       ) : null}
-      {data.top_roles.length > 0 ? <RolesCard roles={data.top_roles} /> : null}
+      {data.top_roles.length > 0 ? (
+        <RolesCard roles={data.top_roles} layout={layout} />
+      ) : null}
     </>
   );
 }
@@ -238,7 +251,7 @@ function StagesCard({
   return (
     <section
       data-slot="company-funnel"
-      className={cn(CARD, "gap-3", desktop ? "p-5" : "p-4")}
+      className={cn(card(layout), "gap-3", desktop ? "p-5" : "p-4")}
     >
       <h2 className="text-[15px] font-bold">{t("stagesTitle")}</h2>
       {stages.map((stage) => {
@@ -274,11 +287,23 @@ function StagesCard({
   );
 }
 
-function RolesCard({ roles }: { roles: Enough["top_roles"] }) {
+function RolesCard({
+  roles,
+  layout,
+}: {
+  roles: Enough["top_roles"];
+  layout: Layout;
+}) {
   const t = useTranslations("companyMetrics");
   const formatNumber = useFormatNumber();
   return (
-    <section className={cn(CARD, "gap-2.5 p-4 md:p-5")}>
+    <section
+      className={cn(
+        card(layout),
+        "gap-2.5",
+        layout === "desktop" ? "p-5" : "p-4",
+      )}
+    >
       <h2 className="text-[15px] font-bold">{t("rolesTitle")}</h2>
       <ol
         data-slot="company-roles"
@@ -288,7 +313,7 @@ function RolesCard({ roles }: { roles: Enough["top_roles"] }) {
           <li key={role.name} className="flex items-center gap-2.5 text-sm">
             <span
               aria-hidden="true"
-              className="flex size-[22px] flex-none items-center justify-center rounded-md bg-muted font-numeric text-[11px] font-bold text-muted-foreground"
+              className="flex size-[22px] flex-none items-center justify-center rounded-sm bg-muted font-numeric text-[11px] font-bold text-muted-foreground"
             >
               {formatNumber(index + 1)}
             </span>
@@ -329,9 +354,9 @@ function ScoreCard({
       data-slot="company-score"
       data-standing={standing}
       className={cn(
-        CARD,
+        card(layout),
         "flex-row items-center gap-4",
-        desktop ? "p-[18px]" : "p-4",
+        desktop ? "p-5" : "p-4",
       )}
     >
       <div
@@ -374,7 +399,7 @@ function ScoreCard({
         <h2 className="text-[15px] font-semibold">{t("score")}</h2>
         <span
           className={cn(
-            "rounded-full px-2.5 py-1 text-xs leading-none font-semibold",
+            "rounded-md px-2 py-1 text-xs leading-none font-semibold",
             tone.chip,
           )}
         >

@@ -10,6 +10,7 @@ import {
   STANDING_PILL,
   scoreStanding,
 } from "@/components/company/company-metrics";
+import { CARD_SURFACE, TILE_RADIUS } from "@/components/company/surfaces";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useTopCompanies } from "@/hooks/use-company-reports";
 import { companyInitials } from "@/lib/phone-format";
@@ -77,7 +78,8 @@ export function TopCompaniesCard({
       data-slot="top-companies-card"
       data-layout={layout}
       className={cn(
-        "flex min-w-0 flex-col gap-3 rounded-[20px] bg-surface shadow-card",
+        "flex min-w-0 flex-col gap-3",
+        CARD_SURFACE[layout],
         phone ? "p-4" : "p-5",
         className,
       )}
@@ -85,7 +87,10 @@ export function TopCompaniesCard({
       <div className="flex items-center gap-3">
         <span
           aria-hidden="true"
-          className="flex size-10 flex-none items-center justify-center rounded-xl bg-primary-muted text-accent-foreground"
+          className={cn(
+            "flex size-10 flex-none items-center justify-center bg-primary-muted text-accent-foreground",
+            TILE_RADIUS[layout],
+          )}
         >
           <Building2 className="size-5" />
         </span>
@@ -121,7 +126,10 @@ export function TopCompaniesCard({
               >
                 <span
                   aria-hidden="true"
-                  className="flex size-8 flex-none items-center justify-center rounded-[9px] bg-primary-muted text-xs font-bold text-accent-foreground"
+                  className={cn(
+                    "flex size-8 flex-none items-center justify-center bg-primary-muted text-xs font-bold text-accent-foreground",
+                    TILE_RADIUS[layout],
+                  )}
                 >
                   {companyInitials(company.name)}
                 </span>
@@ -135,7 +143,7 @@ export function TopCompaniesCard({
                 </span>
                 <span
                   className={cn(
-                    "min-w-10 flex-none rounded-[10px] px-2 py-1 text-center font-numeric text-[15px] font-bold",
+                    "min-w-10 flex-none rounded-md px-2 py-1 text-center font-numeric text-sm font-bold",
                     STANDING_PILL[
                       scoreStanding(company.score, company.average_score)
                     ],

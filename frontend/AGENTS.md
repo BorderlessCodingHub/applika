@@ -1778,6 +1778,12 @@ no answer), the web only asks first.
 
 ### Company page and platform insights (ADR-0029, PRD 0024)
 
+- **Surfaces** (`components/company/surfaces.ts`): each tree keeps its own
+  pattern. At md and up a card is the app's `Card` (`rounded-xl border
+bg-card shadow-sm`, like the dashboard's); below md it is `.ph-card`'s
+  20px with the card shadow. Small squares (initials, icons, ranks) are
+  `rounded-lg` / `.ph-tile`'s 12px, score pills `rounded-md`. Use
+  `CARD_SURFACE[layout]` and `TILE_RADIUS[layout]`, never a new radius.
 - **`/companies/view?id=<company>&app=<application>`** (every user,
   ADR-0033): a public company's head (`CompanyHeader`: initials, name, its
   site, and `meta`: `CompanyBasis`, "Based on N applications"), the

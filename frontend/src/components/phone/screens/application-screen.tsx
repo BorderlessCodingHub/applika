@@ -848,6 +848,7 @@ export function ApplicationScreen({
             <CompanyReportsLink
               companyId={app.company_id}
               applicationId={app.id}
+              layout="phone"
             />
           ) : null
         }
