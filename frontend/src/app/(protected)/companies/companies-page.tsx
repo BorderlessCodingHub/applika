@@ -64,10 +64,7 @@ function CompanySearch() {
   return (
     <div
       data-slot={isPhone ? "phone-companies" : "companies-desktop"}
-      className={cn(
-        "flex flex-col gap-4",
-        isPhone ? "ph-app px-5 pt-1 pb-10" : "mx-auto max-w-[720px]",
-      )}
+      className={cn("flex flex-col gap-4", isPhone && "ph-app px-5 pt-1 pb-10")}
     >
       <div>
         <div className="flex items-center gap-3">
