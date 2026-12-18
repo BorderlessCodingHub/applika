@@ -27,7 +27,6 @@ import csv
 from collections import defaultdict
 
 from sqlalchemy import func, select, update
-from sqlalchemy.engine import CursorResult
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config.db import AsyncLocalSession
@@ -43,9 +42,8 @@ REPORT_MIN_USERS = 3
 
 
 def _rowcount(result: object) -> int:
-    """The rows an ``UPDATE`` matched (a ``CursorResult`` at run time)."""
-    assert isinstance(result, CursorResult)
-    return result.rowcount
+    """The rows an ``UPDATE`` matched, read as the repositories read it."""
+    return int(getattr(result, 'rowcount', 0) or 0)
 
 
 async def _apply_mapping(
