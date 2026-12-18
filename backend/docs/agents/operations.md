@@ -19,7 +19,7 @@ The full local stack (web :8080, API :8000, the fake Borderless :8081) is
 The image's `CMD` (`backend/Dockerfile`) runs uvicorn only. Every compose
 file (`backend/docker-compose.yml`, the root `docker-compose.yml` and
 `docker-compose.e2e.yml`) runs `alembic upgrade head && uvicorn`. Production
-migrates through Coolify ([Deploy](#deploy)).
+migrates through Coolify (ADR-0034, [Deploy](#deploy)).
 
 ## Deploy
 
