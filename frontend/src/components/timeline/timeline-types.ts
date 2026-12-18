@@ -4,7 +4,7 @@ import type { OwnReport, ReportStatus } from "@/services/types/timeline";
  *
  * These are camelCase view shapes the design-system components render — NOT the
  * on-the-wire DTOs (which are snake_case, per `@/services/types/*`). The
- * frontend-engineer maps the API response into these once in the data layer.
+ * data layer maps the API response into these once.
  * Salary numerics stay as strings because they arrive as strings on the wire and
  * are only formatted for display (see `formatOfferSalary` in `./timeline-format`).
  */

@@ -139,7 +139,7 @@ openQuickAdd}` (the Account hub's rows, its Send feedback, the Pipeline's
   two, uppercased — the desktop avatar's rule) in a link named "Account" to
   `/account`. `displayName()` is "first last", else the username.
 - **The Account hub** (`/account`, `components/phone/screens/account-screen.tsx`
-  `AccountScreen` over the designer's `AccountScreenView`): name, initials,
+  `AccountScreen` over the presentational `AccountScreenView`): name, initials,
   one pill per held badge, View profile; Workspace (Jobs, CVs, Companies,
   Reports, Cycles) and Account (Profile, MCP, Devices, Admin) rows
   from `accountRows(navItems)` — the rail's own entries, so feature keys, the
@@ -195,7 +195,7 @@ openQuickAdd}` (the Account hub's rows, its Send feedback, the Pipeline's
   v2/Application, v2/Schedule).** Each `*-page.tsx` is a
   wrapper: `useIsPhone() ? <XScreen/> : <XDesktopPage/>`, the desktop body
   renamed and unchanged, so hook order never changes. Each screen file holds
-  the designer's `XScreenView` (props in, board out) and the wired `XScreen`
+  the presentational `XScreenView` (props in, board out) and the wired `XScreen`
   on today's hooks; pure logic is in `src/lib`: `pipeline.ts`
   (`pipelineStage` from `last_event` — closed once `finalized_at`, none →
   Applied, the initial screening → Screening, any other interview →

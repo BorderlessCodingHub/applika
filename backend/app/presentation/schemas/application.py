@@ -187,7 +187,7 @@ class FinalizeWithOutcome(BaseSchema):
     * ``salary_amount``/``salary_currency``/``salary_period`` are refused
       when ``outcome`` is ``denied`` or absent;
     * ``event_date`` or ``observation`` without an outcome is refused too
-      (the orchestrator's pin: those fields never get silently dropped).
+      (a pinned decision: those fields never get silently dropped).
     * an offer's ``salary_period`` is ``monthly`` or ``annually``, same as
       the timeline write schema and the same message
       (``use_cases/timeline_events/rules.OFFER_PERIOD_INVALID``); ``hourly``

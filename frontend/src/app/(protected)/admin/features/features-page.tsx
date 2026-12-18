@@ -10,7 +10,7 @@ import { useIsPhone } from "@/hooks/use-is-phone";
 /**
  * `/admin/features` (AC1): every feature with its key, name,
  * description, stage, beta-list count, release date and the admin's own
- * access in words. The header and the table are ui-designer components
+ * access in words. The header and the table are presentational components
  * (`feature-header.tsx`, `feature-table.tsx`); a row's name links to
  * `/admin/features/view?key=`.
  */

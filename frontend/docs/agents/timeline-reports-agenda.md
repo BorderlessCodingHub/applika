@@ -344,7 +344,7 @@ window, same `AgendaStep` fields (R-014/R-012).
   reflect the search and the stage filter — never filter after splitting, or a
   match in one tab could still show the other tab's stale, unfiltered count.
 - **The card anatomy is `AgendaItemCard`** (`components/agenda/agenda-item-card.tsx`,
-  ui-designer-delivered): a left time column (bold start, muted end, or "All
+  presentational): a left time column (bold start, muted end, or "All
   day" when `displayTime` is `null`), an `IconTile` company tile, company +
   role, a meta row (date, time range + "(converted)", readable timezone via
   `timeZoneLabel`), a stage pill (`EVENT_TYPE_CONFIG[type].badgeClass` + dot +
@@ -356,7 +356,7 @@ window, same `AgendaStep` fields (R-014/R-012).
   presentational: the PAGE wires `onDownloadCalendar` (`genAgendaStepIcsFile`
   - a `"Calendar event downloaded"` toast) and the `alert` prop. The
     chevron's `CollapsibleContent` reveals `AgendaCardTimeline`
-    (`components/agenda/agenda-card-timeline.tsx`, ui-designer-delivered,
+    (`components/agenda/agenda-card-timeline.tsx`, presentational,
     R-012) — loaded on open, read-only (no `renderActions`, no
     actions menu, ever). `agenda-page.tsx` wires it as a small child,
     `AgendaCardTimelineBody`, passed as `AgendaItemCard`'s `children`: it

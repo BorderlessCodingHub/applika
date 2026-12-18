@@ -42,7 +42,7 @@ function serverDetail(error: unknown): string | null {
 }
 
 /**
- * The ui-designer components' promise contract: resolve with nothing on
+ * The presentational components' promise contract: resolve with nothing on
  * success, with the server's `detail` to show it word for word, reject for
  * anything else (they show their own generic message).
  */
@@ -73,7 +73,7 @@ function useDebouncedSearch(value: string, delay: number): string {
 /**
  * `/admin/features/view?key=` (AC2-AC11): the feature's header and
  * stage action, the admin's own access, and its beta list with the add-user
- * dialog. Every piece is a ui-designer component (`components/admin/feature-*`);
+ * dialog. Every piece is a presentational component (`components/admin/feature-*`);
  * this component owns the queries, the mutations and the search/page state.
  */
 export function FeatureViewPage() {

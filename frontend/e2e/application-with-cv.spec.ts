@@ -317,7 +317,7 @@ test("a draft created with New with CV autosaves, resumes and finishes into a re
   await expect(page.getByLabel(/application date/i)).toBeVisible();
   // `main` is the page's own scroll container (`max-h-scrollport`), so the
   // DOCUMENT never overflows even if a field inside `main` runs wide
-  // (frontend-qa round 1, test-gap #3) — measure `main` itself.
+  // (QA round 1, test-gap #3) — measure `main` itself.
   const step1Metrics = await page.evaluate(() => {
     const main = document.querySelector("main");
     return {

@@ -13,7 +13,7 @@ edit form and the [GitHub restore notice](auth-and-sign-in.md#profile--github-re
 local state. **Not gated** (owner: "Gate nothing") — no `FeatureKey`, no
 `FeatureGate`, no `useHasFeature`.
 
-- `DevicesTab` / `DeviceRow` / `devices-copy.ts` are the ui-designer's
+- `DevicesTab` / `DeviceRow` / `devices-copy.ts` are
   presentational components; `ProfileDevices` in `profile-page.tsx` wires
   them, and Radix unmounting the inactive tab is what fetches the list only on
   first open. Hooks in `hooks/use-sessions.ts`: `useSessions` (key

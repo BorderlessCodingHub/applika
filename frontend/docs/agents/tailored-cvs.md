@@ -184,7 +184,7 @@ only, and `toTailoredCvPayload` never emits it (the API's `extra=forbid` would
   call behind Revert and Restore. Read-only passes `onRevert`/`onRestore` as
   `undefined` rather than omitting the marker — markers and badges still show
   on a locked copy, only the actions that would write to it are gone.
-- The marker components (`ui-designer`-delivered, PRD 0007 spec) are
+- The marker components (presentational, PRD 0007 spec) are
   `cv-diff-summary-bar.tsx` (`CvDiffSummaryBar`, the toggle and the "Compared
   with `<label>`: N changes" text — `<label>` is the CURRENT master's name
   when `base_cv_id` resolves, else "the original master CV", ALWAYS, even
@@ -206,7 +206,7 @@ only, and `toTailoredCvPayload` never emits it (the API's `extra=forbid` would
   "Download changes as Markdown" — never bare "PDF"/"Markdown" — precisely so
   a `getByRole("button", {name})` substring match cannot also catch the
   unrelated "Download PDF"/"Download Markdown" buttons the same screen
-  renders (the ui-designer's `getByLabel` ambiguity note, applied to these
+  renders (the same rule as the `getByLabel` ambiguity, applied to these
   too). A 409 ("This CV copy has no baseline to compare with.") or an
   unresolved baseline (the master CV fetch itself failing while
   `base_cv_id` is set) disables both buttons WITH the reason on screen,

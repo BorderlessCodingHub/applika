@@ -84,7 +84,7 @@ and Discord linking are gone; nothing in `src/` calls `/auth/github/login` or
 `/auth/link/discord`. Not behind a beta gate (ADR-0024 §9, ADR-0026).
 
 - **`/login`** (`app/login/page.tsx` Suspense shell, `login-page.tsx`) is the
-  ui-designer's `SignInScreen` (`components/auth/sign-in-screen.tsx`):
+  presentational `SignInScreen` (`components/auth/sign-in-screen.tsx`):
   **option A at md and up and option C below md** (the owner: "mudar a tela
   de login do desktop de como é hoje para a opção A do artefato v3, apenas a
   versão de desktop, a verão mobile se mantem como na opção C, apenas
