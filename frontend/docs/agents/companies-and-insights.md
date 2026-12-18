@@ -15,7 +15,9 @@ Read this before changing a company page, `/companies`, the interview reports on
   rates row is `.ph-stats` (as Today's), its application row a `ph-card`
   link. Score pills are `rounded-md`, legend swatches `rounded-[3px]` (as
   `PlatformLegend`'s). A score's colour is `STANDING_TONE[standing]`
-  (`pill`, `mark` for bars and dots, `ring`), and never the only sign:
+  (`pill`, `mark` for bars and dots, `ring`): above and on the average are
+  one teal, the primary and the primary at 45%, below is amber, and no new
+  colour token (ADR-0022). Colour is never the only sign:
   `StandingWords` says the standing to screen readers next to every pill
   and bar. Never a new radius or a second colour map.
 - **`/companies/view?id=<company>&app=<application>`** (every user,
