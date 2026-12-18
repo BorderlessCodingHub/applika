@@ -110,10 +110,10 @@ export interface TimelineEventFormProps {
   /** See `TimelineEventDialog`'s `onCloseAutoFocus` (the phone screens use it). */
   onCloseAutoFocus?: (event: Event) => void;
   /**
-   * Set by the log-update flow for a user with the interview reports
-   * feature (ADR-0029): asks "Has it happened?" on an interview (required
-   * when adding), says what the report step does next, and shows where
-   * this step sits. Absent: the form is exactly as before.
+   * Set by the log-update flow (ADR-0029, every user's since ADR-0033):
+   * asks "Has it happened?" on an interview (required when adding), says
+   * what the report step does next, and shows where this step sits.
+   * Absent (the form opened outside the flow): none of that.
    */
   reportStep?: ReportStep;
   /** A save landed (before the dialog closes): the flow's next step. */
@@ -190,8 +190,8 @@ export function TimelineEventForm({
         : event
           ? timelineEventToFormValues(event)
           : emptyTimelineEventValues();
-    // "Has it happened?" exists with the reports feature only: without it
-    // nothing is asked and nothing is sent (R-001, ADR-0018).
+    // "Has it happened?" is the log-update flow's (`reportStep`): outside it
+    // nothing is asked and nothing is sent (R-001).
     return {
       ...values,
       occurred: reports ? (values.occurred ?? "") : "",

@@ -213,7 +213,7 @@ describe("LogUpdateFlow (R-001..R-005)", () => {
     vi.mocked(services.timeline.create).mockResolvedValue(event({ id: "e2" }));
     const user = userEvent.setup();
     const onOpenChange = flow();
-    // The features answer first (the shell has them cached in the app).
+    // The flow reads the timeline first, then shows the form's step.
     expect(
       await screen.findByText("First update · nothing to report yet"),
     ).toBeInTheDocument();

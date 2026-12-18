@@ -1,10 +1,10 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
 /**
- * Stage reports (ADR-0029): `e2e-user` has the interview reports feature
- * (the seed enrols it), so an interview added on the web asks "Has it
- * happened?", and a stage that happened is followed by its report sheet.
- * Specs about something else answer and skip, so no stage stays due.
+ * Stage reports (ADR-0029, every user's since ADR-0033): an interview added
+ * on the web asks "Has it happened?", and a stage that happened is followed
+ * by its report sheet. Specs about something else answer and skip, so no
+ * stage stays due.
  */
 
 /** Answers "Has it happened?" in the event form. */

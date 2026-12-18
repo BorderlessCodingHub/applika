@@ -36,10 +36,10 @@ export interface TimelineEventFormFieldsProps {
   salaryCurrencyField: ReactNode;
   /**
    * "Has it happened?" (ADR-0029, R-001), right after the date. Interview
-   * only, and only with the interview reports feature (null otherwise).
+   * only, and only inside the log-update flow (null otherwise).
    */
   occurredField?: ReactNode;
-  /** A line on what the report step does next (reports feature only). */
+  /** A line on what the report step does next (the log-update flow only). */
   reportHint?: ReactNode;
   /**
    * Reveals the interview type field right under the type selector AND the
