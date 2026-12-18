@@ -8,8 +8,9 @@ service and a restart; no release is needed.
 
 ## Settings
 
-Set these on the API service's environment (swarm stack env in production, `environment:` in
-compose locally), then restart the API. Values are read on every request.
+Set these on the API service's environment (the API resource's environment in Coolify in
+production, `environment:` in compose locally), then restart the API (in Coolify, redeploy the
+resource). Values are read on every request.
 
 | Variable | Default | What it controls |
 | --- | --- | --- |
@@ -74,7 +75,8 @@ CORS exposes all four headers, so the web app can read them from another origin.
 
 ## Production behind Traefik
 
-Set `FORWARDED_ALLOW_IPS` to Traefik's overlay subnet before the `/auth/*` limit drops to 10.
+Production runs behind Traefik, Coolify's proxy (ADR-0034). Set `FORWARDED_ALLOW_IPS` to the
+subnet of the Docker network Traefik uses to reach the API before the `/auth/*` limit drops to 10.
 Without it, uvicorn sees Traefik's address on every request, so all signed-out visitors share one
 IP count and 10 sign-ins per minute would lock everyone out.
 
@@ -82,24 +84,23 @@ The API image runs uvicorn with its default proxy-header handling, so no Dockerf
 needed. uvicorn only trusts `X-Forwarded-For` from the addresses in `FORWARDED_ALLOW_IPS`, and the
 limiter never reads the raw header, so a visitor cannot fake their IP.
 
-1. Deploy the release with `RATE_LIMIT_AUTH=600` set on the API service.
-2. Find the network Traefik uses to reach the API, then read its subnet:
+1. Deploy the release with `RATE_LIMIT_AUTH=600` set in the API resource's environment.
+2. On the server, find the network Traefik uses to reach the API, then read its subnet:
 
    ```bash
-   docker network inspect <traefik-network> --format '{{(index .IPAM.Config 0).Subnet}}'
+   docker network inspect <proxy-network> --format '{{(index .IPAM.Config 0).Subnet}}'
    ```
 
-3. Set `FORWARDED_ALLOW_IPS=<that subnet>` on the API service and run `docker service update`.
-4. Watch the API request log. `client_ip` should show real visitor addresses that vary, not `10.x`
-   overlay addresses.
-5. If it still shows overlay addresses, Traefik's own ports go through the swarm ingress mesh.
-   Publish Traefik's ports with `mode: host` and keep `RATE_LIMIT_AUTH` raised until step 4
+3. Set `FORWARDED_ALLOW_IPS=<that subnet>` in the API resource's environment and redeploy it.
+4. Watch the API request log. `client_ip` should show real visitor addresses that vary, not
+   addresses from the proxy network.
+5. If it still shows the proxy network's addresses, the subnet does not cover the address Traefik
+   connects from: inspect the network again, and keep `RATE_LIMIT_AUTH` raised until step 4
    passes.
-6. Remove `RATE_LIMIT_AUTH=600` so the default of 10 applies, and restart.
+6. Remove `RATE_LIMIT_AUTH=600` so the default of 10 applies, and redeploy.
 
-To switch the limiter off in an emergency, set `RATE_LIMIT_ENABLED=false` and restart. To roll
-back the release, point the stack at the previous image; the Redis keys expire within about a
-minute.
+To switch the limiter off in an emergency, set `RATE_LIMIT_ENABLED=false` and redeploy. To roll
+back the release, follow the rollback in ADR-0034; the Redis keys expire within about a minute.
 
 ## Local, test and E2E stacks
 

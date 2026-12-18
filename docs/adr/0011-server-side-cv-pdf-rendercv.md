@@ -51,7 +51,7 @@ skills, experience, projects, certifications and languages. The owner supplied a
 
 - The API image grows by an estimated 40 to 100 MB. The S4 pull request of plan 0007 records the
   measured size before and after.
-- A render uses 1 to 3 seconds of CPU on the VPS, off the event loop.
+- A render uses 1 to 3 seconds of CPU on the API's server, off the event loop.
 - The preview and the PDF look different in v1, and the UI says so.
 - Upgrading RenderCV means re-checking the vendored templates.
 - If Source Sans 3 is not bundled, the font files are vendored beside the theme.
