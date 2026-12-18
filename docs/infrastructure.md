@@ -9,33 +9,36 @@ only on `develop` so far. It also lists the accounts that must move to the Borde
 Legend:
 
 - **to transfer**: an account in Brunno's or Luis's personal name that must move to Borderless.
-- **to confirm with Brunno**: Luis does not have this information; Brunno manages it.
+- **to confirm**: not known from the repository; the owner confirms it.
 
 Gathered on 2026-10-19 from the repository (`.github/workflows/`, `backend/app/config/settings.py`,
 `backend/app/worker/`, `docker-compose.yml`, `cli/pyproject.toml`, `docs/adr/`) and the owner's answers.
+Updated on 2026-12-18 with the owner's answers: production runs in Coolify on a Borderless server,
+Postgres included, and the repository is on BorderlessCodingHub ([ADR-0034](adr/0034-deploy-through-coolify.md)).
 
 ---
 
 ## 1. The big picture
 
-Production is one Hostinger VPS running a Docker Swarm stack, plus a Postgres database that Brunno
-manages outside it. Traefik receives every request for `applika.dev` and routes it by path: `/api`
-goes to the API, everything else goes to the frontend.
+Production runs in Coolify (`https://coolify.applika.dev`) on a Borderless server, one Coolify
+project with the API, the web, Postgres and Redis (section 5.1). Coolify's proxy (Traefik) receives
+every request for `applika.dev` and routes it by path: `/api` goes to the API, everything else goes
+to the frontend.
 
 ```mermaid
 flowchart LR
     browser["Browser"]
     mcp["AI app<br/>(MCP client)"]
 
-    subgraph vps["Hostinger VPS · Docker Swarm (Luis)"]
-        traefik["Traefik<br/>TLS: Let's Encrypt"]
-        web["web<br/>nginx + Next.js static export"]
-        api["api<br/>FastAPI + uvicorn"]
-        redis[("Redis")]
-        secrets[["Docker secrets"]]
+    subgraph vps["Coolify · Borderless server"]
+        traefik["Coolify proxy (Traefik)<br/>TLS: Let's Encrypt"]
+        web["applika-app<br/>nginx + Next.js static export"]
+        api["applika-api<br/>FastAPI + uvicorn"]
+        redis[("applika-redis")]
+        pg[("applika-pg<br/>PostgreSQL")]
+        secrets[["Coolify environment"]]
     end
 
-    pg[("PostgreSQL<br/>managed by Brunno")]
     github["GitHub OAuth App<br/>(Luis)"]
     discord["Discord feedback webhook<br/>(Brunno)"]
 
@@ -53,11 +56,11 @@ flowchart LR
 
 | Part | Runs where | What it does |
 |---|---|---|
-| Traefik | swarm service on the VPS | TLS termination (Let's Encrypt) and path routing for `applika.dev` |
-| `web` | swarm service, image `<DOCKER_HUB_USER>/<frontend image>:latest` | nginx serving the Next.js **static export**. No server-side rendering: the browser downloads the app and calls the API itself |
-| `api` | swarm service, image `<DOCKER_HUB_USER>/<backend image>:api-latest` | FastAPI under the `/api` prefix. All business logic, auth, CV PDF rendering (RenderCV + Typst inside the container) |
-| Redis | swarm service on the VPS | Refresh-token / login state and the GitHub data cache |
-| PostgreSQL | managed database, Brunno's account | All persistent data |
+| Traefik | Coolify's proxy | TLS termination (Let's Encrypt) and path routing for `applika.dev` |
+| `web` | Coolify application `applika-app`, image `ghcr.io/borderlesscodinghub/applika:latest` | nginx serving the Next.js **static export**. No server-side rendering: the browser downloads the app and calls the API itself |
+| `api` | Coolify application `applika-api`, image `ghcr.io/borderlesscodinghub/applika-api:latest` | FastAPI under the `/api` prefix. All business logic, auth, CV PDF rendering (RenderCV + Typst inside the container) |
+| Redis | `applika-redis` in Coolify (`redis:7.2`), not public | Refresh-token / login state and the GitHub data cache |
+| PostgreSQL | `applika-pg` in Coolify (`postgres:18-alpine`), not public | All persistent data |
 | AI apps (MCP clients) | the user's machine or the app's own cloud | Call the hosted MCP server, `https://applika.dev/api/mcp`, with a token the user creates in Profile › MCP ([ADR-0028](adr/0028-retire-cli-for-hosted-mcp.md)). They replace `applika-cli`, retired (section 9) |
 
 ## 2. How a request flows
@@ -131,14 +134,14 @@ hand-off: the API opened the login in the browser and the CLI received its token
 
 | Item | Status |
 |---|---|
-| Engine | PostgreSQL |
-| Management | Managed by **Brunno**. Luis has no access to the database or its provider. The API connects through `DATABASE_URL` (Docker secret, section 6.2) |
-| Provider / region / instance name | **to confirm with Brunno** |
-| Owning account | **Brunno** (personal). **to transfer** |
-| Access | Brunno only; the API, through `DATABASE_URL` |
+| Engine | PostgreSQL 18 (`postgres:18-alpine`) |
+| Management | `applika-pg`, a standalone PostgreSQL in the Coolify project (section 5.1), not public. The API connects through `DATABASE_URL`, which references the project shared variable `APPLIKA_ASYNC_PG` (section 5.1) |
+| Provider / region / instance name | Coolify on a Borderless server; instance `applika-pg`; region **to confirm** |
+| Owning account | **Borderless** |
+| Access | Coolify's administrators; the API, through `DATABASE_URL` |
 | Migrations | Automatic: Coolify runs `alembic upgrade head` as the API's post-deployment command (section 5) |
-| Backup | **to confirm with Brunno** (provider backups: frequency, retention, how to restore). The repository has no backup routine |
-| Schema rollback | `alembic downgrade <previous_revision>` inside the container, point the stack back to the previous image tag, restart |
+| Backup | **to confirm** (Coolify's backups of `applika-pg`: frequency, retention, how to restore). The repository has no backup routine |
+| Schema rollback | `alembic downgrade <previous_revision>` inside the running API container, before an older image is deployed (that image does not know the newer revision, so its post-deployment `alembic upgrade head` would fail). GHCR keeps only `latest`: the previous image is built again from the previous code ([ADR-0034](adr/0034-deploy-through-coolify.md)) |
 
 Migrations follow **expand first, code second**: a release ships an additive migration with code
 that still works on the old schema; the code that uses the new objects ships in a later release,
@@ -149,7 +152,7 @@ a downgrade restores the data.
 
 ```mermaid
 flowchart LR
-    dev["Developer"] -- "merge develop → main" --> main["main branch<br/>ProgramadoresSemPatria/applika"]
+    dev["Developer"] -- "merge develop → main" --> main["main branch<br/>BorderlessCodingHub/applika"]
 
     subgraph gha["GitHub Actions"]
         bcd["backend-cd.yaml"]
@@ -187,15 +190,15 @@ with the CLI's source ([ADR-0028](adr/0028-retire-cli-for-hosted-mcp.md)).
 
 | Item | Status |
 |---|---|
-| Hosting | **Hostinger** VPS with Docker Swarm |
-| VPS owner | **Luis** (personal). **to transfer** |
-| Access | Luis only (Hostinger panel and SSH) |
+| Hosting | Coolify (section 5.1) on a **Borderless** server |
+| Server owner | **Borderless** |
+| Access | Coolify's administrators |
 | Image registry | GitHub Container Registry, `latest` only |
 
 ### 5.1 Coolify
 
-Coolify (`https://coolify.applika.dev`, version 4.7) runs the production stack on its own server
-(`localhost` in Coolify). Everything lives in one project, **Applika**, environment `production`.
+Coolify (`https://coolify.applika.dev`, version 4.7) runs the production stack on a Borderless
+server (`localhost` in Coolify). Everything lives in one project, **Applika**, environment `production`.
 Coolify's proxy (Traefik) routes the domains and issues the certificates.
 
 ```mermaid
@@ -266,7 +269,7 @@ flowchart LR
     subgraph ghs["GitHub Secrets (main repo)"]
         dh["COOLIFY_API_TOKEN"]
     end
-    subgraph ds["Docker secrets (VPS swarm)"]
+    subgraph ds["Coolify environment (applika-api)"]
         rt["DATABASE_URL · REDIS_URL · JWT_SECRET<br/>GITHUB_* · DISCORD_FEEDBACK_WEBHOOK<br/>public URLs"]
     end
     dh --> cd["deploy (CD)"]
@@ -289,10 +292,10 @@ since [ADR-0028](adr/0028-retire-cli-for-hosted-mcp.md).
 | `COOLIFY_FRONTEND_UUID` | variable | UUID of the Coolify resource running `applika`; its deploy job is skipped when unset | `frontend-cd.yaml` |
 | `API_BASE_URL` | variable | Baked into the frontend image at build time | `frontend-cd.yaml` |
 
-### 6.2 Runtime environment (Docker secrets on the VPS)
+### 6.2 Runtime environment (Coolify, `applika-api`)
 
-Stored as **Docker Swarm secrets** on the VPS (Hostinger, Luis's account). Access: whoever has SSH to
-the VPS, today Luis. To list them without reading values: `docker secret ls`.
+Set on the `applika-api` resource in Coolify, normal and preview copies (section 5.1); `DATABASE_URL`
+and `REDIS_URL` reference the project shared variables. Access: Coolify's administrators.
 
 | Variable | What it is |
 |---|---|
@@ -311,9 +314,9 @@ share its environment):
 |---|---|
 | `BORDERLESS_ISSUER` | Borderless's OpenID Connect issuer, `https://api.borderlesscoding.com/api/auth` (https in PROD) |
 | `BORDERLESS_CLIENT_ID` | applika's client id at Borderless |
-| `BORDERLESS_CLIENT_SECRET` | applika's client secret at Borderless (a Docker secret or env value only, never git) |
+| `BORDERLESS_CLIENT_SECRET` | applika's client secret at Borderless (a Coolify environment value only, never git) |
 | `BORDERLESS_REDIRECT_URI` | `https://applika.dev/api/auth/borderless/callback`, exactly the address registered at Borderless |
-| `BORDERLESS_TOKEN_ENCRYPTION_KEY` | Fernet key for the Borderless refresh token (Postgres) and access token (Redis); back it up with the stack secrets: losing it ends every web session at its next membership check |
+| `BORDERLESS_TOKEN_ENCRYPTION_KEY` | Fernet key for the Borderless refresh token (Postgres) and access token (Redis); back it up with the Coolify environment: losing it ends every web session at its next membership check |
 | `WEB_SIGNIN_URI` | the web sign-in page, `https://applika.dev/login`, where every sign-in ends |
 
 Without the issuer, the client id, the secret or the key the API still boots, and the sign-in sends
@@ -328,14 +331,14 @@ password era are gone.
 | Registrar | **Hostinger** |
 | Registration owner | **Luis** (personal). **to transfer** |
 | DNS | **Hostinger** (same account as the registration) |
-| TLS | Let's Encrypt, issued and renewed by Traefik. The certificate is signed with **Luis's personal e-mail**; when migrating, change the e-mail in the Traefik configuration |
+| TLS | Let's Encrypt, issued and renewed by Coolify's proxy (Traefik). The e-mail of the certificates' Let's Encrypt account: **to confirm** |
 
 ## 8. Third-party services
 
 | Service | Use | Provider | Owning account |
 |---|---|---|---|
 | Login | Only login for the web and the CLI ([ADR-0002](adr/0002-github-oauth-sole-login.md)) | GitHub OAuth App | **Luis** (personal). **to transfer** to the Borderless org |
-| Login (not in production yet) | Sign in with Borderless: applika's OpenID Connect client at Borderless (confidential, PKCE S256, `client_secret_basic`), the membership claim for the BASE and PSP badges (section 10.5) | Borderless (`api.borderlesscoding.com`) | **Borderless** registered the client on the owner's request; its only redirect URI is `https://applika.dev/api/auth/borderless/callback`. The secret lives only in the VPS environment |
+| Login (not in production yet) | Sign in with Borderless: applika's OpenID Connect client at Borderless (confidential, PKCE S256, `client_secret_basic`), the membership claim for the BASE and PSP badges (section 10.5) | Borderless (`api.borderlesscoding.com`) | **Borderless** registered the client on the owner's request; its only redirect URI is `https://applika.dev/api/auth/borderless/callback`. The secret lives only in the Coolify environment of `applika-api` |
 | Feedback | Users' feedback (`POST /api/feedbacks`) is posted to Discord by the `DISCORD_FEEDBACK_WEBHOOK` webhook (none received so far). Reports do not use this webhook (section 10.4) | Discord | **Brunno** (personal). **to transfer** |
 | CV PDF | RenderCV + Typst inside the API container | local | no account |
 | E-mail | None: the product sends no e-mail | — | — |
@@ -368,8 +371,8 @@ releases it to everyone from `/admin/features` ([ADR-0018](adr/0018-beta-feature
 | Beta features registry | `features` table, beta lists, `/admin/features` ([ADR-0018](adr/0018-beta-features-registry-and-allowlist.md)). Gates the two beta features below | Postgres | Release migration only |
 | **CVs** (beta, key `cvs`) | CV builder: base CVs, tailored CVs, PDF export ([ADR-0011](adr/0011-server-side-cv-pdf-rendercv.md)) | API, Postgres | Nothing new (RenderCV + Typst ship in the API image) |
 | **Jobs** (beta, key `jobs`) | Job board: hourly collection of remote jobs, saved searches, fit score against the user's CV ([ADR-0017](adr/0017-keyword-tailoring-and-fit-score.md)) | the **worker**, the **scheduler**, Redis, Postgres | APIs Himalayas and RemoteOK (public, no account); env `JOBS_*` |
-| Worker (taskiq) | Background tasks, same image as the API ([ADR-0016](adr/0016-taskiq-worker-for-background-jobs.md)). Exists **for the Jobs feature** | Redis (queue `applika:tasks`), Postgres | A swarm service; the CD already updates `SWARM_WORKER_SERVICE_NAME` if it exists |
-| Scheduler (taskiq) | Enqueues `ingest_jobs` on `JOBS_INGEST_CRON` (hourly). Exactly one runs | Redis | A swarm service (`SWARM_SCHEDULER_SERVICE_NAME`) |
+| Worker (taskiq) | Background tasks, same image as the API ([ADR-0016](adr/0016-taskiq-worker-for-background-jobs.md)). Exists **for the Jobs feature** | Redis (queue `applika:tasks`), Postgres | A Coolify resource running the API image; the CD deploys it when `COOLIFY_WORKER_UUID` is set |
+| Scheduler (taskiq) | Enqueues `ingest_jobs` on `JOBS_INGEST_CRON` (hourly). Exactly one runs | Redis | A Coolify resource running the API image; the CD deploys it when `COOLIFY_SCHEDULER_UUID` is set |
 | Rate limiter | Per-user limit with IP fallback, fixed window in Redis ([ADR-0015](adr/0015-redis-api-rate-limiter.md)) | Redis | env `RATE_LIMIT_*`, `FORWARDED_ALLOW_IPS` (Traefik as trusted proxy) |
 | Device sessions | List and revoke devices in Profile › Devices ([ADR-0019](adr/0019-device-sessions-and-cli-oauth.md)). The CLI sign-in it added (PKCE and device code) is retired with the CLI ([ADR-0028](adr/0028-retire-cli-for-hosted-mcp.md)) | Redis, Postgres | Nothing new |
 | Hosted MCP server | `POST /api/mcp`: AI apps use Applika with a token the user creates in Profile › MCP, scoped read, write or delete; not gated; replaces `applika-cli` ([ADR-0028](adr/0028-retire-cli-for-hosted-mcp.md)) | API, Redis, Postgres | Nothing new (the same API service) |
@@ -381,10 +384,10 @@ What the stack looks like once the `develop` work ships. Dashed parts are the ne
 
 ```mermaid
 flowchart LR
-    browser["Browser"] --> traefik["Traefik"]
+    browser["Browser"] --> traefik["Coolify proxy (Traefik)"]
     mcp["AI app<br/>(MCP client)"]:::new --> traefik
 
-    subgraph vps["Hostinger VPS · Docker Swarm"]
+    subgraph vps["Coolify · Borderless server"]
         traefik -- "/api" --> api["api"]
         traefik --> web["web"]
         api --> redis[("Redis")]
@@ -393,9 +396,10 @@ flowchart LR
         sched -- "enqueue ingest_jobs<br/>hourly" --> redis
         api -- "enqueue recompute_fit<br/>on CV save" --> redis
         redis -- "queue applika:tasks" --> worker
+        pg[("applika-pg")]
     end
 
-    api --> pg[("PostgreSQL")]
+    api --> pg
     worker --> pg
     worker -- "fetch jobs" --> boards["Himalayas · RemoteOK"]:::new
     api -- "account link" --> dapp["Discord Application"]:::new
@@ -437,7 +441,8 @@ sequenceDiagram
 
 - An admin can also start a collection by hand (`POST /api/admin/jobs/runs`).
 - The worker writes only jobs, sources and fit scores. It never touches applications or CVs.
-- The worker never runs Alembic: in the stack it starts after the API, once the migration ran.
+- The worker never runs Alembic. In the compose stacks it starts after the API, once the migration
+  ran; in Coolify its deploy job runs beside the API's, so worker code ships expand first too.
 
 ### 10.4 Discord account link and reports
 
@@ -592,43 +597,33 @@ head` through the API's post-deployment command, as for every release.
 
 ## 11. Accounts to transfer
 
-Every account in Brunno's or Luis's personal name, plus the repository.
+Every account still in Brunno's or Luis's personal name. Done: the repository and its GitHub
+secrets are on BorderlessCodingHub (`BorderlessCodingHub/applika`), and production, Postgres
+included, runs in Coolify on a Borderless server.
 
 ```mermaid
 flowchart LR
     subgraph luis["Luis (personal)"]
-        l1["Hostinger: VPS, domain, DNS"]
-        l2["Docker Hub"]
+        l1["Hostinger: domain, DNS"]
         l3["GitHub OAuth App"]
         l4["PyPI applika-cli<br/>(retired, nothing published)"]
         l5["Discord Application<br/>(develop only, reports)"]
-        l6["Let's Encrypt e-mail"]
     end
     subgraph bl["Borderless"]
         o1["OpenID Connect client of applika<br/>(not in production yet)"]
     end
     subgraph brunno["Brunno (personal)"]
-        b1["PostgreSQL"]
         b2["Discord feedback webhook"]
-    end
-    subgraph psp["ProgramadoresSemPatria org"]
-        r1["GitHub repository + 3 secrets"]
     end
     luis --> bch["BorderlessCodingHub"]
     brunno --> bch
-    psp --> bch
 ```
 
 | Account | Owner today | Destination | Status |
 |---|---|---|---|
-| GitHub repository `ProgramadoresSemPatria/applika` | ProgramadoresSemPatria org | BorderlessCodingHub | to transfer |
-| GitHub Secrets of the repository (3) | admins of the main repository | repository on BorderlessCodingHub | to transfer |
 | GitHub OAuth App (login) | Luis (personal) | BorderlessCodingHub org | to transfer |
 | Discord Application (account link, develop only) | Luis (personal) | Borderless | to transfer |
 | Discord of the feedback webhook | Brunno (personal) | Borderless Discord | to transfer |
-| Docker Hub (images) | Luis (personal) | Borderless Docker Hub org | to transfer |
-| Hostinger VPS (with the Docker secrets and Redis) | Luis (personal) | Borderless account | to transfer |
-| PostgreSQL and backups | Brunno (personal) | Borderless | to transfer |
 | Domain registration `applika.dev` (Hostinger) | Luis (personal) | Borderless | to transfer |
 | DNS (Hostinger) | Luis (personal) | Borderless | to transfer |
 | PyPI `applika-cli` (retired: nothing published since [ADR-0028](adr/0028-retire-cli-for-hosted-mcp.md)) | Luis (personal) | Borderless PyPI organisation | to transfer |
@@ -638,6 +633,5 @@ Repository notes:
 
 - `github.com/luis0ares/applika` is Luis's personal fork, used for development. It is not the
   production repository.
-- A GitHub repository transfer keeps the secrets; a re-created repository does not. In that case
-  re-create the secret and the variables of section 6.1.
-- Archive `ProgramadoresSemPatria/applika`, or leave a notice in its README pointing to the new one.
+- `ProgramadoresSemPatria/applika` is the old repository: archive it, or leave a notice in its
+  README pointing to `BorderlessCodingHub/applika`.
