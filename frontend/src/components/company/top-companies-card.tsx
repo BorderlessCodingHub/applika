@@ -5,46 +5,23 @@ import Link from "next/link";
 import { Building2, ChevronRight } from "lucide-react";
 import { useTranslations } from "next-intl";
 
-import { companyHref } from "@/components/company/company-reports-link";
+import { StandingWords } from "@/components/company/company-metrics";
 import {
-  STANDING_PILL,
-  scoreStanding,
-} from "@/components/company/company-metrics";
-import { CARD_SURFACE, TILE_RADIUS } from "@/components/company/surfaces";
+  companiesHref,
+  companyHref,
+} from "@/components/company/company-reports-link";
+import {
+  CARD_SURFACE,
+  STANDING_TONE,
+  TILE_RADIUS,
+  type CompanyLayout,
+} from "@/components/company/surfaces";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useTopCompanies } from "@/hooks/use-company-reports";
+import { drawCompanies, scoreStanding } from "@/lib/company-metrics";
 import { companyInitials } from "@/lib/phone-format";
 import { cn } from "@/lib/utils";
 import type { TopCompany } from "@/services/interfaces/i-company-service";
-
-/** The card shows this many of the top ten. */
-export const TOP_COMPANIES_SHOWN = 3;
-
-/**
- * `count` of `rows`, drawn without repeats by `seed` (0 ≤ seed < 1): the
- * same seed draws the same ones, so a re-render keeps the card still and
- * a new visit draws again.
- */
-export function drawCompanies<T>(
-  rows: readonly T[],
-  seed: number,
-  count = TOP_COMPANIES_SHOWN,
-): T[] {
-  // mulberry32: a small seeded generator, enough to shuffle ten rows.
-  let state = Math.floor(seed * 2 ** 32);
-  const next = () => {
-    state = (state + 0x6d2b79f5) | 0;
-    let t = Math.imul(state ^ (state >>> 15), 1 | state);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-  const pool = [...rows];
-  const drawn: T[] = [];
-  while (drawn.length < count && pool.length > 0) {
-    drawn.push(pool.splice(Math.floor(next() * pool.length), 1)[0]);
-  }
-  return drawn;
-}
 
 /**
  * The dashboard's Companies card (Today below md, the dashboard at md and
@@ -57,7 +34,7 @@ export function TopCompaniesCard({
   layout,
   className,
 }: {
-  layout: "phone" | "desktop";
+  layout: CompanyLayout;
   className?: string;
 }) {
   const t = useTranslations("topCompanies");
@@ -114,52 +91,57 @@ export function TopCompaniesCard({
         </div>
       ) : (
         <ul className="m-0 -my-1 list-none p-0">
-          {picked.map((company) => (
-            <li
-              key={company.id}
-              data-company={company.id}
-              className="border-t border-border/70"
-            >
-              <Link
-                href={companyHref(company.id)}
-                className="flex min-h-[52px] items-center gap-3 text-foreground no-underline hover:text-foreground"
+          {picked.map((company) => {
+            const standing = scoreStanding(
+              company.score,
+              company.average_score,
+            );
+            return (
+              <li
+                key={company.id}
+                data-company={company.id}
+                className="border-t border-border/70"
               >
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    "flex size-8 flex-none items-center justify-center bg-primary-muted text-xs font-bold text-accent-foreground",
-                    TILE_RADIUS[layout],
-                  )}
+                <Link
+                  href={companyHref(company.id)}
+                  className="flex min-h-[52px] items-center gap-3 text-foreground no-underline hover:text-foreground"
                 >
-                  {companyInitials(company.name)}
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[15px] font-semibold">
-                    {company.name}
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      "flex size-8 flex-none items-center justify-center bg-primary-muted text-xs font-bold text-accent-foreground",
+                      TILE_RADIUS[layout],
+                    )}
+                  >
+                    {companyInitials(company.name)}
                   </span>
-                  <span className="block text-xs text-muted-foreground">
-                    {tMetrics("total", { count: company.applications })}
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[15px] font-semibold">
+                      {company.name}
+                    </span>
+                    <span className="block text-xs text-muted-foreground">
+                      {tMetrics("total", { count: company.applications })}
+                    </span>
                   </span>
-                </span>
-                <span
-                  className={cn(
-                    "min-w-10 flex-none rounded-md px-2 py-1 text-center font-numeric text-sm font-bold",
-                    STANDING_PILL[
-                      scoreStanding(company.score, company.average_score)
-                    ],
-                  )}
-                >
-                  <span className="sr-only">{tMetrics("score")}: </span>
-                  {company.score}
-                </span>
-              </Link>
-            </li>
-          ))}
+                  <span
+                    className={cn(
+                      "min-w-10 flex-none rounded-md px-2 py-1 text-center font-numeric text-sm font-bold",
+                      STANDING_TONE[standing].pill,
+                    )}
+                  >
+                    <span className="sr-only">{tMetrics("score")}: </span>
+                    {company.score}
+                    <StandingWords standing={standing} />
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
         </ul>
       )}
 
       <Link
-        href={phone ? "/companies?from=today" : "/companies"}
+        href={companiesHref(phone)}
         data-action="see-all-companies"
         className="-mb-2 flex min-h-11 items-center justify-between border-t border-border text-[15px] font-semibold text-primary no-underline hover:text-accent-foreground"
       >

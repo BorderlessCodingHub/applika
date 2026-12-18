@@ -12,7 +12,11 @@ import {
   useReportStage,
 } from "@/components/company/report-card";
 import { ReportSummary } from "@/components/company/report-summary";
-import { CARD_SURFACE } from "@/components/company/surfaces";
+import {
+  CARD_RADIUS,
+  CARD_SURFACE,
+  type CompanyLayout,
+} from "@/components/company/surfaces";
 import { chipClass } from "@/components/stage-report/report-ui";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -36,7 +40,6 @@ import type {
   PublishedReport,
 } from "@/services/interfaces/i-company-service";
 
-type Layout = "phone" | "desktop";
 type Summary = Extract<CompanyProfile, { enough_reports: true }>["summary"];
 type ReportsQuery = ReturnType<typeof useCompanyReports>;
 
@@ -50,7 +53,7 @@ export function NotEnoughReports({
   layout,
   minAuthors,
 }: {
-  layout: Layout;
+  layout: CompanyLayout;
   minAuthors: number;
 }) {
   const t = useTranslations("companyPage");
@@ -59,9 +62,8 @@ export function NotEnoughReports({
       data-slot="company-not-enough"
       className={cn(
         "flex flex-col items-center gap-1 border border-dashed border-border-strong text-center",
-        layout === "desktop"
-          ? "rounded-xl px-6 py-10"
-          : "rounded-[20px] px-5 py-8",
+        CARD_RADIUS[layout],
+        layout === "desktop" ? "px-6 py-10" : "px-5 py-8",
       )}
     >
       <p className="text-base font-semibold">{t("notEnoughReports")}</p>
@@ -88,7 +90,7 @@ export function CompanyReports({
 }: {
   companyId: string;
   profile: CompanyProfile;
-  layout: Layout;
+  layout: CompanyLayout;
 }) {
   const t = useTranslations("companyPage");
   const headingId = useId();
@@ -163,7 +165,7 @@ function AboveFloor({
 }: {
   companyId: string;
   summary: Summary;
-  layout: Layout;
+  layout: CompanyLayout;
   stage: string | null;
   onStageChange: (stage: string | null) => void;
   reports: ReportsQuery;
@@ -189,7 +191,7 @@ function ReportList({
   headingRef,
 }: {
   companyId: string;
-  layout: Layout;
+  layout: CompanyLayout;
   summary: Summary["stages"];
   stage: string | null;
   onStageChange: (stage: string | null) => void;
@@ -219,6 +221,17 @@ function ReportList({
   const more = Math.min(
     COMPANY_REPORTS_PAGE,
     Math.max(0, total - items.length),
+  );
+  const showMore = () => {
+    if (!reports.isFetchingNextPage) void reports.fetchNextPage();
+  };
+  const showMoreWords = reports.isFetchingNextPage ? (
+    <>
+      <Loader2 aria-hidden className="size-4 animate-spin" />
+      {t("loadingMore")}
+    </>
+  ) : (
+    t("showMore", { count: more })
   );
 
   return (
@@ -278,12 +291,8 @@ function ReportList({
           aria-label={t("loading")}
           className="flex flex-col gap-3"
         >
-          <Skeleton
-            className={cn("h-28", desktop ? "rounded-xl" : "rounded-[20px]")}
-          />
-          <Skeleton
-            className={cn("h-28", desktop ? "rounded-xl" : "rounded-[20px]")}
-          />
+          <Skeleton className={cn("h-28", CARD_RADIUS[layout])} />
+          <Skeleton className={cn("h-28", CARD_RADIUS[layout])} />
         </div>
       ) : items.length === 0 ? (
         <p
@@ -309,29 +318,29 @@ function ReportList({
       )}
 
       {reports.hasNextPage && more > 0 ? (
-        <button
-          type="button"
-          data-action="show-more-reports"
-          aria-disabled={reports.isFetchingNextPage || undefined}
-          onClick={() => {
-            if (!reports.isFetchingNextPage) void reports.fetchNextPage();
-          }}
-          className={cn(
-            "flex cursor-pointer items-center justify-center gap-2 border-0 bg-muted px-5 font-semibold text-foreground",
-            desktop
-              ? "h-10 w-[200px] self-center rounded-md text-sm"
-              : "h-[52px] w-full rounded-2xl text-[15px]",
-          )}
-        >
-          {reports.isFetchingNextPage ? (
-            <>
-              <Loader2 aria-hidden className="size-4 animate-spin" />
-              {t("loadingMore")}
-            </>
-          ) : (
-            t("showMore", { count: more })
-          )}
-        </button>
+        desktop ? (
+          <Button
+            type="button"
+            variant="secondary"
+            size="lg"
+            data-action="show-more-reports"
+            aria-disabled={reports.isFetchingNextPage || undefined}
+            onClick={showMore}
+            className="w-[200px] self-center px-5 font-semibold"
+          >
+            {showMoreWords}
+          </Button>
+        ) : (
+          <button
+            type="button"
+            data-action="show-more-reports"
+            aria-disabled={reports.isFetchingNextPage || undefined}
+            onClick={showMore}
+            className="flex h-[52px] w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border-0 bg-muted px-5 text-[15px] font-semibold text-foreground"
+          >
+            {showMoreWords}
+          </button>
+        )
       ) : null}
 
       <FlagReportSheet

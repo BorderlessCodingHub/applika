@@ -3,38 +3,39 @@
 import { useEffect, useId, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useQuery } from "@tanstack/react-query";
 import { ChevronRight, ShieldCheck } from "lucide-react";
 import { useTranslations } from "next-intl";
 
-import { companyHref } from "@/components/company/company-reports-link";
+import { ScoreBar, StandingWords } from "@/components/company/company-metrics";
 import {
-  NEAR_AVERAGE,
-  STANDING_PILL,
-  ScoreBar,
-  scoreStanding,
-} from "@/components/company/company-metrics";
+  companyHref,
+  openedFromToday,
+} from "@/components/company/company-reports-link";
 import {
+  CARD_RADIUS,
   CARD_SURFACE,
+  STANDING_TONE,
   TILE_RADIUS,
   type CompanyLayout,
 } from "@/components/company/surfaces";
 import { PhoneBackHref } from "@/components/layout/phone-shell";
 import { Input } from "@/components/ui/input";
+import { useCompaniesNamed } from "@/hooks/use-companies";
 import { useTopCompanies } from "@/hooks/use-company-reports";
 import { useIsPhone } from "@/hooks/use-is-phone";
 import { useFormatNumber } from "@/i18n/format-number";
+import {
+  NEAR_AVERAGE,
+  scoreStanding,
+  type ScoreStanding,
+} from "@/lib/company-metrics";
 import { companyInitials } from "@/lib/phone-format";
 import { cn } from "@/lib/utils";
-import { services } from "@/services/services";
 import type { TopCompany } from "@/services/interfaces/i-company-service";
 
 const MIN_LETTERS = 2;
 const SHOWN = 30;
 const WAIT_MS = 250;
-
-/** `?from=today`: opened from the dashboard's Companies card. */
-export const FROM_TODAY = "today";
 
 /**
  * `/companies` (ADR-0032, open to every user since ADR-0033): the ten
@@ -47,7 +48,7 @@ export function CompaniesPage() {
   const tShell = useTranslations("phone.shell");
   const isPhone = useIsPhone();
   const params = useSearchParams();
-  const fromToday = params.get("from") === FROM_TODAY;
+  const fromToday = openedFromToday(params);
   const [text, setText] = useState("");
   const [query, setQuery] = useState("");
 
@@ -60,19 +61,16 @@ export function CompaniesPage() {
   }, [text]);
 
   const searching = query.length >= MIN_LETTERS;
-  const results = useQuery({
-    queryKey: ["company-search", query],
-    queryFn: () => services.companies.searchCompanies(query),
-    enabled: searching,
-  });
+  const results = useCompaniesNamed(query, searching);
   const top = useTopCompanies();
+  const layout: CompanyLayout = isPhone ? "phone" : "desktop";
   // A private company has no page (ADR-0014).
   const found = (results.data ?? []).filter((c) => c.is_public !== false);
   const average = top.data?.[0]?.average_score ?? null;
 
   const list = !searching ? (
     top.data && top.data.length > 0 ? (
-      <TopList companies={top.data} layout={isPhone ? "phone" : "desktop"} />
+      <TopList companies={top.data} layout={layout} fromToday={fromToday} />
     ) : null
   ) : results.isError ? (
     <p role="alert" className="text-sm text-muted-foreground">
@@ -86,7 +84,8 @@ export function CompaniesPage() {
     <>
       <FoundList
         companies={found.slice(0, SHOWN)}
-        layout={isPhone ? "phone" : "desktop"}
+        layout={layout}
+        fromToday={fromToday}
       />
       {found.length > SHOWN ? (
         <p className="text-[13px] text-muted-foreground">
@@ -135,7 +134,12 @@ export function CompaniesPage() {
           </div>
           <aside className="flex min-w-0 flex-[1_1_300px] flex-col gap-4">
             {average !== null ? <ScoreExplainer average={average} /> : null}
-            <section className="flex gap-3 rounded-xl border border-primary/20 bg-primary-muted px-5 py-4">
+            <section
+              className={cn(
+                "flex gap-3 border border-primary/20 bg-primary-muted px-5 py-4",
+                CARD_RADIUS.desktop,
+              )}
+            >
               <ShieldCheck
                 aria-hidden="true"
                 className="mt-0.5 size-5 flex-none text-accent-foreground"
@@ -158,9 +162,12 @@ export function CompaniesPage() {
 function TopList({
   companies,
   layout,
+  fromToday,
 }: {
   companies: TopCompany[];
-  layout: "phone" | "desktop";
+  layout: CompanyLayout;
+  /** The search was opened from Today: each company's page returns here. */
+  fromToday: boolean;
 }) {
   const t = useTranslations("companySearch");
   const tMetrics = useTranslations("companyMetrics");
@@ -173,7 +180,10 @@ function TopList({
   return (
     <section
       aria-labelledby={titleId}
-      className={cn(CARD_SURFACE[layout], desktop ? "py-2" : "flex flex-col")}
+      className={cn(
+        CARD_SURFACE[layout],
+        desktop ? "py-2" : "flex flex-col p-0",
+      )}
     >
       <div
         className={cn(
@@ -212,7 +222,7 @@ function TopList({
               className="border-b border-border/60 last:border-b-0"
             >
               <Link
-                href={companyHref(company.id)}
+                href={companyHref(company.id, { fromToday })}
                 className={cn(
                   "items-center gap-3 text-foreground no-underline hover:bg-muted/40 hover:text-foreground",
                   desktop
@@ -261,6 +271,7 @@ function TopList({
                       <span className="w-7 font-numeric text-base font-bold">
                         <span className="sr-only">{tMetrics("score")}: </span>
                         {company.score}
+                        <StandingWords standing={standing} />
                       </span>
                       <ScoreBar
                         score={company.score}
@@ -273,11 +284,12 @@ function TopList({
                   <span
                     className={cn(
                       "min-w-10 flex-none rounded-md px-2 py-1 text-center font-numeric text-sm font-bold",
-                      STANDING_PILL[standing],
+                      STANDING_TONE[standing].pill,
                     )}
                   >
                     <span className="sr-only">{tMetrics("score")}: </span>
                     {company.score}
+                    <StandingWords standing={standing} />
                   </span>
                 )}
                 <ChevronRight
@@ -297,16 +309,19 @@ function TopList({
 function FoundList({
   companies,
   layout,
+  fromToday,
 }: {
   companies: { id: string | number; name: string }[];
   layout: CompanyLayout;
+  /** The search was opened from Today: each company's page returns here. */
+  fromToday: boolean;
 }) {
   return (
     <ul className="m-0 flex list-none flex-col gap-2 p-0">
       {companies.map((company) => (
         <li key={company.id}>
           <Link
-            href={companyHref(String(company.id))}
+            href={companyHref(String(company.id), { fromToday })}
             className={cn(
               CARD_SURFACE[layout],
               "flex min-h-11 items-center gap-3 p-3 text-foreground no-underline hover:text-foreground",
@@ -341,23 +356,11 @@ function ScoreExplainer({ average }: { average: number }) {
   // Kept inside 0..100: a band that falls outside it is not drawn.
   const low = Math.max(0, average - NEAR_AVERAGE);
   const high = Math.min(100, average + NEAR_AVERAGE);
-  const bands = [
-    high < 100 && {
-      key: "above",
-      dot: "bg-success",
-      text: t("bandAbove", { from: high + 1 }),
-    },
-    {
-      key: "near",
-      dot: "bg-primary",
-      text: t("bandNear", { from: low, to: high }),
-    },
-    low > 0 && {
-      key: "below",
-      dot: "bg-warning",
-      text: t("bandBelow", { to: low - 1 }),
-    },
-  ].filter((band) => band !== false);
+  const bands: Array<{ key: ScoreStanding; text: string } | false> = [
+    high < 100 && { key: "above", text: t("bandAbove", { from: high + 1 }) },
+    { key: "near", text: t("bandNear", { from: low, to: high }) },
+    low > 0 && { key: "below", text: t("bandBelow", { to: low - 1 }) },
+  ];
   return (
     <section className={cn(CARD_SURFACE.desktop, "flex flex-col gap-2.5 p-5")}>
       <h2 className="text-[15px] font-bold">{t("scoreTitle")}</h2>
@@ -365,15 +368,21 @@ function ScoreExplainer({ average }: { average: number }) {
         {t("scoreBody")}
       </p>
       <ul className="m-0 flex list-none flex-col gap-1.5 p-0 text-[13px]">
-        {bands.map((band) => (
-          <li key={band.key} className="flex items-center gap-2">
-            <span
-              aria-hidden="true"
-              className={cn("size-2.5 flex-none rounded-[3px]", band.dot)}
-            />
-            {band.text}
-          </li>
-        ))}
+        {bands.map((band) =>
+          band ? (
+            <li key={band.key} className="flex items-center gap-2">
+              {/* A legend swatch, as the Job platforms card's legend draws one. */}
+              <span
+                aria-hidden="true"
+                className={cn(
+                  "size-2.5 flex-none rounded-[3px]",
+                  STANDING_TONE[band.key].mark,
+                )}
+              />
+              {band.text}
+            </li>
+          ) : null,
+        )}
       </ul>
     </section>
   );

@@ -43,7 +43,8 @@ interface TimelinePanelProps {
   emptyAction?: ReactNode;
   /**
    * The application's company, for its reports row (DeskApp, R-014): a
-   * link to the company page, rendered only for a public company; the row says the count only above the report floor.
+   * link to the company page, rendered only for a public company; the row
+   * says the count only above the report floor.
    */
   company?: { id: string | null; applicationId: string } | null;
   className?: string;
@@ -98,6 +99,7 @@ export function TimelinePanel({
         <CompanyReportsLink
           companyId={company.id}
           applicationId={company.applicationId}
+          layout="desktop"
           className="sm:max-w-md"
         />
       ) : null}

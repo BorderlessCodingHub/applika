@@ -1,6 +1,6 @@
 "use client";
 
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
 import { services } from "@/services/services";
 import { Company } from "@/services/types/applications";
@@ -47,4 +47,18 @@ export function useCompanySearch() {
   );
 
   return { isLoading, error, fetchCompanies };
+}
+
+/**
+ * The Companies page's search (`GET /companies?name=`, ADR-0032): the
+ * companies whose name holds `query` (already trimmed and lowercased), on
+ * the picker's cache key. Nothing is sent while `enabled` is false (fewer
+ * letters than the page asks for).
+ */
+export function useCompaniesNamed(query: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ["company-search", query],
+    queryFn: () => services.companies.searchCompanies(query),
+    enabled,
+  });
 }

@@ -3,7 +3,10 @@
 import { Flag, MoreHorizontal } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 
-import { CARD_SURFACE } from "@/components/company/surfaces";
+import {
+  CARD_SURFACE,
+  type CompanyLayout,
+} from "@/components/company/surfaces";
 import { useIntlLocale } from "@/i18n/intl-locale";
 import { monthDate, reportStageName } from "@/lib/company-reports";
 import { cn } from "@/lib/utils";
@@ -69,7 +72,7 @@ export function ReportCard({
   onFlag,
 }: {
   report: PublishedReport;
-  layout: "phone" | "desktop";
+  layout: CompanyLayout;
   onFlag: (report: PublishedReport) => void;
 }) {
   const t = useTranslations("companyPage");

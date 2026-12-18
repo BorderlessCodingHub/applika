@@ -11,7 +11,15 @@ import {
   CompanySummary,
 } from "@/components/company/company-metrics";
 import { CompanyReports } from "@/components/company/company-reports";
-import { CARD_SURFACE } from "@/components/company/surfaces";
+import {
+  companiesHref,
+  openedFromToday,
+} from "@/components/company/company-reports-link";
+import {
+  CARD_RADIUS,
+  CARD_SURFACE,
+  type CompanyLayout,
+} from "@/components/company/surfaces";
 import { YourApplication } from "@/components/company/your-application";
 import { NotFoundMessage } from "@/components/layout/not-found-message";
 import { CompanyScreen } from "@/components/phone/screens/company-screen";
@@ -35,6 +43,7 @@ export function CompanyViewPage() {
   const params = useSearchParams();
   const companyId = params.get("id")?.trim() || null;
   const applicationId = params.get("app")?.trim() || null;
+  const fromToday = openedFromToday(params);
   const profile = useCompanyProfile(companyId);
   const isPhone = useIsPhone();
 
@@ -68,20 +77,25 @@ export function CompanyViewPage() {
     );
   }
   if (!profile.data) {
+    const layout: CompanyLayout = isPhone ? "phone" : "desktop";
     return (
       <div
         role="status"
         aria-label={t("loading")}
         className="flex flex-col gap-4 px-5 py-6"
       >
-        <Skeleton className="h-16 w-64 rounded-xl" />
-        <Skeleton className="h-40 rounded-xl" />
+        <Skeleton className={cn("h-16 w-64", CARD_RADIUS[layout])} />
+        <Skeleton className={cn("h-40", CARD_RADIUS[layout])} />
       </div>
     );
   }
 
   return isPhone ? (
-    <CompanyScreen profile={profile.data} applicationId={applicationId} />
+    <CompanyScreen
+      profile={profile.data}
+      applicationId={applicationId}
+      fromToday={fromToday}
+    />
   ) : (
     <CompanyDesktop profile={profile.data} applicationId={applicationId} />
   );
@@ -103,7 +117,7 @@ function CompanyDesktop({
   const tNav = useTranslations("nav");
   const back = applicationId
     ? `/applications?focus=${encodeURIComponent(applicationId)}`
-    : "/companies";
+    : companiesHref();
 
   return (
     <div

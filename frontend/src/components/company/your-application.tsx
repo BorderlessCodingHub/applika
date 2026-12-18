@@ -1,9 +1,15 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 
+import {
+  CARD_SURFACE,
+  INSET_SURFACE,
+  type CompanyLayout,
+} from "@/components/company/surfaces";
 import { LinkButton } from "@/components/ui/button";
 import { useApplicationById } from "@/hooks/use-applications";
 import { parseDayKey } from "@/lib/phone-format";
@@ -20,19 +26,26 @@ export function YourApplication({
   className,
 }: {
   applicationId: string;
-  layout: "phone" | "desktop";
+  layout: CompanyLayout;
   className?: string;
 }) {
   const t = useTranslations("companyPage");
   const format = useFormatter();
+  const [now] = useState(() => new Date());
   const { application } = useApplicationById(applicationId);
   if (!application) return null;
 
   const href = `/applications?focus=${encodeURIComponent(application.id)}`;
+  const sent = parseDayKey(application.application_date);
+  // As the Application board says a day: "Oct 18", with the year only
+  // when it is not this one.
   const applied = t("applied", {
-    date: format.dateTime(parseDayKey(application.application_date), {
-      day: "numeric",
+    date: format.dateTime(sent, {
       month: "short",
+      day: "numeric",
+      ...(sent.getFullYear() === now.getFullYear()
+        ? {}
+        : { year: "numeric" as const }),
     }),
   });
   const words = (
@@ -53,7 +66,8 @@ export function YourApplication({
     <div
       data-slot="company-your-application"
       className={cn(
-        "flex min-w-[240px] flex-[0_1_300px] items-center gap-3 rounded-lg border bg-background px-3.5 py-3",
+        "flex min-w-[240px] flex-[0_1_300px] items-center gap-3 px-3.5 py-3",
+        INSET_SURFACE,
         className,
       )}
     >
@@ -68,11 +82,13 @@ export function YourApplication({
       </LinkButton>
     </div>
   ) : (
+    // The phone board's card, as the company row on the Application board.
     <Link
       href={href}
       data-slot="company-your-application"
       className={cn(
-        "flex min-h-[52px] items-center gap-2.5 rounded-xl border border-border bg-surface px-3 py-2 text-foreground no-underline hover:text-foreground",
+        CARD_SURFACE.phone,
+        "flex min-h-[52px] items-center gap-2.5 py-3 text-foreground no-underline hover:text-foreground",
         className,
       )}
     >

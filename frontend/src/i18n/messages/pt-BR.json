@@ -3036,6 +3036,8 @@
     "notEnoughHint": "Os relatos aparecem quando {count, plural, =0 {# candidatos diferentes compartilharem} one {# candidato compartilhar} other {# candidatos diferentes compartilharem}} um aqui, para que ninguém saiba quem escreveu. Os seus ficam guardados até lá.",
     "stagesTitle": "Dificuldade de cada etapa",
     "stagesHint": "Dificuldade média de 5 · número de relatos",
+    "stageFigures": "<b>{average}</b><muted> / 5 · {reports}</muted>",
+    "stageFiguresShort": "<b>{average}</b><muted> · {reports}</muted>",
     "stageAria": "{stage}: {average} de 5 em {count, plural, =0 {# relatos} one {# relato} other {# relatos}}",
     "topicsTitle": "Tópicos que apareceram",
     "topicAria": "{topic}: {count, plural, =0 {# relatos} one {# relato} other {# relatos}}",
@@ -3150,8 +3152,7 @@
     "above": "Acima da média",
     "near": "Na média",
     "below": "Abaixo da média",
-    "basedOn": "Com base em {count, plural, =0 {# candidaturas} one {# candidatura} other {# candidaturas}} de usuários do Applika",
-    "average": "Média da plataforma {average}"
+    "basedOn": "Com base em {count, plural, =0 {# candidaturas} one {# candidatura} other {# candidaturas}} de usuários do Applika"
   },
   "companySearch": {
     "title": "Empresas",
