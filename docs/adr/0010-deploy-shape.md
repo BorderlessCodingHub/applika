@@ -1,6 +1,6 @@
 # ADR-0010: Current deploy stays; single image is a late target
 
-**Status:** Accepted by LuisMSoares on 2026-09-15 · **Date:** 2026-09-15 · **Deciders:** LuisMSoares · Amended by ADR-0016 on 2026-10-11 (worker and scheduler services)
+**Status:** Accepted by LuisMSoares on 2026-09-15 · **Date:** 2026-09-15 · **Deciders:** LuisMSoares · Amended by ADR-0016 on 2026-10-11 (worker and scheduler services) · Amended by [ADR-0034](0034-deploy-through-coolify.md) on 2026-12-18 (images on GHCR, deployed through Coolify, which runs the migrations; the swarm, Docker Hub and manual-migration lines below are superseded)
 
 ## Context
 
