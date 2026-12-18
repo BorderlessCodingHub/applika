@@ -542,6 +542,9 @@ async def get_current_user(
 
 
 CurrentUserDp = Annotated[UserDTO, Depends(get_current_user)]
+# For a router whose routes all need a signed-in user, some without reading
+# it: the router's ``dependencies``, so a new route cannot miss the check.
+RequireUserDp = Depends(get_current_user)
 
 
 async def get_current_session_id(

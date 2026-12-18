@@ -10,6 +10,7 @@ from app.application.use_cases.companies.company_metrics import (
 from app.lib.types import SnowflakeID
 from app.presentation.dependencies import (
     CompanyMetricsRepositoryDp,
+    RequireUserDp,
     StageReportRepositoryDp,
 )
 from app.presentation.schemas import DetailSchema
@@ -21,6 +22,7 @@ from app.presentation.schemas.company_metrics import (
 
 router = APIRouter(
     tags=['Companies'],
+    dependencies=[RequireUserDp],
     responses={'401': {'model': DetailSchema}},
 )
 

@@ -35,6 +35,7 @@ from app.application.use_cases.stage_reports.put_report import (
 from app.lib.types import SnowflakeID
 from app.presentation.dependencies import (
     CurrentUserDp,
+    RequireUserDp,
     StageReportRepositoryDp,
     TimelineEventRepositoryDp,
 )
@@ -58,6 +59,7 @@ PUBLIC_ID = r'^[A-Za-z0-9_-]{1,64}$'
 
 router = APIRouter(
     tags=['Stage reports'],
+    dependencies=[RequireUserDp],
     responses={'401': {'model': DetailSchema}},
 )
 
