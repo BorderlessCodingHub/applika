@@ -1034,6 +1034,41 @@ describe("the redesigned layout", () => {
     expect(screen.getByText("67%")).not.toBeVisible();
   });
 
+  it("puts focus on the Reports tab when the button's own panel hides", async () => {
+    getProfile.mockResolvedValue(ABOVE);
+    getMetrics.mockResolvedValue(METRICS);
+    serveReports();
+    await renderPhoneScreen("/companies/view", <CompanyViewPage />, {
+      features: NONE,
+    });
+    const user = userEvent.setup();
+
+    const read = await screen.findByRole("button", {
+      name: "Read the interview reports",
+    });
+    read.focus();
+    await user.keyboard("{Enter}");
+
+    const reports = screen.getByRole("tab", { name: "Reports · 6" });
+    expect(reports).toHaveAttribute("aria-selected", "true");
+    expect(read).not.toBeVisible();
+    expect(reports).toHaveFocus();
+    expect(document.body).not.toHaveFocus();
+  });
+
+  it("goes back to the search Today opened, when it was opened from there", async () => {
+    getProfile.mockResolvedValue(BELOW);
+    const { setLocation } = await import("@/test/navigation");
+    setLocation("/companies/view?id=c1&from=today");
+    await renderPhoneScreen("/companies/view", <CompanyViewPage />, {
+      features: NONE,
+    });
+
+    expect(
+      await screen.findByRole("link", { name: "Companies" }),
+    ).toHaveAttribute("href", "/companies?from=today");
+  });
+
   it("names the application it came from, with the way back to it", async () => {
     getProfile.mockResolvedValue(BELOW);
     getApplications.mockResolvedValue([

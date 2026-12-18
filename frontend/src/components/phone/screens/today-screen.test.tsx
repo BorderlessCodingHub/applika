@@ -656,6 +656,12 @@ describe("TodayScreen: the Companies card", () => {
     for (const id of ids) {
       expect(TOP.map((company) => company.id)).toContain(id);
     }
+    // Each pill's standing is said in words, not by its colour alone.
+    for (const row of rows) {
+      expect(within(row).getByRole("link")).toHaveAccessibleName(
+        /Applika score: \d+ \((Above average|Average|Below average)\)$/,
+      );
+    }
     expect(
       within(card).getByRole("link", { name: "See all companies" }),
     ).toHaveAttribute("href", "/companies?from=today");

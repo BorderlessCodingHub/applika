@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
 
+import { TILE_RADIUS, type CompanyLayout } from "@/components/company/surfaces";
 import { companyInitials } from "@/lib/phone-format";
 import { cn } from "@/lib/utils";
 
@@ -26,7 +27,7 @@ export function CompanyHeader({
 }: {
   name: string;
   url: string;
-  layout: "phone" | "desktop";
+  layout: CompanyLayout;
   meta?: ReactNode;
 }) {
   const t = useTranslations("companyPage");
@@ -38,8 +39,8 @@ export function CompanyHeader({
       <span
         aria-hidden="true"
         className={cn(
-          "flex flex-none items-center justify-center bg-primary-muted font-bold text-accent-foreground",
-          desktop ? "size-14 rounded-xl text-lg" : "size-14 rounded-xl text-lg",
+          "flex size-14 flex-none items-center justify-center bg-primary-muted text-lg font-bold text-accent-foreground",
+          TILE_RADIUS[layout],
         )}
       >
         {companyInitials(name)}

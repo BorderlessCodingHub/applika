@@ -18,7 +18,8 @@ import { useIsPhone } from "@/hooks/use-is-phone";
  * `/dashboard`: below md the Today board (PRD 0021); at md and up the
  * dashboard. Both carry the Funnel and the Job platforms card since the
  * owner, 2026-12-09: "move funnel insigts to dashboard as a new panel and
- * remove the page".
+ * remove the page", and the Companies card (three of the ten companies with
+ * most applications, the way into `/companies`).
  */
 export function DashboardPage() {
   const isPhone = useIsPhone();
@@ -54,14 +55,20 @@ function DashboardDesktopPage() {
         <ActiveVsPassiveChart cycleId={selectedCycleId} />
       </div>
 
-      {/* The Job platforms card draws only with `platform_insights`; the Funnel then takes the row. */}
+      {/*
+        The Funnel and the Companies card share a row in halves, as the rows
+        above; the wide Job platforms card wraps under them, and joins them
+        only where all three fit. A card that draws nothing (Job platforms
+        without `platform_insights`, Companies with no company to show)
+        leaves its row to the others.
+      */}
       <div className="flex flex-wrap gap-3">
         <FunnelPanel cycleId={selectedCycleId} className="flex-[1_1_300px]" />
+        <TopCompaniesCard layout="desktop" className="flex-[1_1_300px]" />
         <PlatformsCard
           layout="desktop"
           className="flex-[999_1_520px] rounded-xl border bg-card p-5 shadow-sm"
         />
-        <TopCompaniesCard layout="desktop" className="flex-[1_1_300px]" />
       </div>
     </div>
   );

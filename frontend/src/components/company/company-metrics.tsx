@@ -3,45 +3,24 @@
 import { useLocale, useTranslations } from "next-intl";
 
 import {
+  CARD_RADIUS,
   CARD_SURFACE,
+  STANDING_TONE,
+  TILE_RADIUS,
   type CompanyLayout,
 } from "@/components/company/surfaces";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCompanyMetrics } from "@/hooks/use-company-reports";
 import { useFormatNumber } from "@/i18n/format-number";
+import { scoreStanding, type ScoreStanding } from "@/lib/company-metrics";
 import { localName } from "@/lib/company-reports";
 import { cn } from "@/lib/utils";
 import type { CompanyMetrics } from "@/services/interfaces/i-company-service";
 
-type Layout = CompanyLayout;
 type Enough = Extract<CompanyMetrics, { enough_data: true }>;
 
-const card = (layout: Layout) => cn("flex flex-col", CARD_SURFACE[layout]);
-
-/** Points from the average still read as "on the average". */
-export const NEAR_AVERAGE = 5;
-
-export type ScoreStanding = "above" | "near" | "below";
-
-/** Where a score stands against the average of every company. */
-export function scoreStanding(score: number, average: number): ScoreStanding {
-  const gap = score - average;
-  return gap > NEAR_AVERAGE ? "above" : gap < -NEAR_AVERAGE ? "below" : "near";
-}
-
-/** The pill a score wears in a list: green above, amber below, plain near. */
-export const STANDING_PILL: Record<ScoreStanding, string> = {
-  // A score pill's shape is the app's badge-sized rounding, at both widths.
-  above: "bg-success/15 text-success",
-  near: "bg-muted text-foreground",
-  below: "bg-warning/15 text-warning",
-};
-
-const STANDING_BAR: Record<ScoreStanding, string> = {
-  above: "bg-success",
-  near: "bg-primary",
-  below: "bg-warning",
-};
+const card = (layout: CompanyLayout) =>
+  cn("flex flex-col", CARD_SURFACE[layout]);
 
 const percent = (rate: number) => Math.round(rate * 100);
 
@@ -80,7 +59,7 @@ export function CompanySummary({
   layout,
 }: {
   companyId: string;
-  layout: Layout;
+  layout: CompanyLayout;
 }) {
   const t = useTranslations("companyMetrics");
   const metrics = useCompanyMetrics(companyId);
@@ -97,9 +76,7 @@ export function CompanySummary({
   if (!data) {
     return (
       <div role="status" aria-label={t("loading")}>
-        <Skeleton
-          className={cn("h-32", desktop ? "rounded-xl" : "rounded-[20px]")}
-        />
+        <Skeleton className={cn("h-32", CARD_RADIUS[layout])} />
       </div>
     );
   }
@@ -157,41 +134,18 @@ export function CompanySummary({
         average={data.average_score}
         layout={layout}
       />
-      <dl
-        className={cn(
-          "m-0",
-          desktop
-            ? "contents"
-            : cn(card(layout), "grid grid-cols-3 gap-2 px-[18px] py-4"),
-        )}
-      >
-        {stats.map((stat) => (
-          <div
+      {desktop ? (
+        // A card each, beside the score: one description list per card.
+        stats.map((stat) => (
+          <dl
             key={stat.key}
             data-stat={stat.key}
-            className={cn(
-              "flex min-w-0",
-              desktop
-                ? cn(card(layout), "gap-2 p-5")
-                : "flex-col-reverse justify-end gap-1",
-            )}
+            className={cn(card(layout), "m-0 min-w-0 gap-2 p-5")}
           >
-            <dt
-              className={cn(
-                "text-muted-foreground",
-                desktop ? "text-[13px]" : "text-xs leading-[1.3]",
-              )}
-            >
-              {stat.label}
-            </dt>
-            <dd
-              className={cn(
-                "m-0 font-numeric leading-none font-bold tracking-[-0.02em]",
-                desktop ? "text-[30px]" : "text-xl",
-              )}
-            >
+            <dt className="text-[13px] text-muted-foreground">{stat.label}</dt>
+            <dd className="m-0 font-numeric text-[30px] leading-none font-bold tracking-[-0.02em]">
               {stat.value}
-              {desktop && stat.bar !== null ? (
+              {stat.bar !== null ? (
                 <span
                   aria-hidden="true"
                   className="mt-3 block h-1.5 overflow-hidden rounded-full bg-muted"
@@ -203,9 +157,26 @@ export function CompanySummary({
                 </span>
               ) : null}
             </dd>
-          </div>
-        ))}
-      </dl>
+          </dl>
+        ))
+      ) : (
+        // The phone board's stats row (`.ph-stats`, as Today's), the figure
+        // over its label; each column tops out at the figure.
+        <dl className="ph-stats m-0 items-start gap-2">
+          {stats.map((stat) => (
+            <div
+              key={stat.key}
+              data-stat={stat.key}
+              className="flex min-w-0 flex-col-reverse justify-end gap-1"
+            >
+              <dt className="ph-stats-lbl leading-[1.3]">{stat.label}</dt>
+              <dd className="ph-mono ph-stats-num m-0 leading-none tracking-[-0.02em]">
+                {stat.value}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      )}
     </section>
   );
 }
@@ -220,7 +191,7 @@ export function CompanyMetricsDetails({
   layout,
 }: {
   companyId: string;
-  layout: Layout;
+  layout: CompanyLayout;
 }) {
   const metrics = useCompanyMetrics(companyId);
   const data = metrics.data;
@@ -242,7 +213,7 @@ function StagesCard({
   layout,
 }: {
   stages: Enough["stages"];
-  layout: Layout;
+  layout: CompanyLayout;
 }) {
   const t = useTranslations("companyMetrics");
   const locale = useLocale();
@@ -292,7 +263,7 @@ function RolesCard({
   layout,
 }: {
   roles: Enough["top_roles"];
-  layout: Layout;
+  layout: CompanyLayout;
 }) {
   const t = useTranslations("companyMetrics");
   const formatNumber = useFormatNumber();
@@ -313,7 +284,10 @@ function RolesCard({
           <li key={role.name} className="flex items-center gap-2.5 text-sm">
             <span
               aria-hidden="true"
-              className="flex size-[22px] flex-none items-center justify-center rounded-sm bg-muted font-numeric text-[11px] font-bold text-muted-foreground"
+              className={cn(
+                "flex size-[22px] flex-none items-center justify-center bg-muted font-numeric text-[11px] font-bold text-muted-foreground",
+                TILE_RADIUS[layout],
+              )}
             >
               {formatNumber(index + 1)}
             </span>
@@ -338,16 +312,12 @@ function ScoreCard({
 }: {
   score: number;
   average: number;
-  layout: Layout;
+  layout: CompanyLayout;
 }) {
   const t = useTranslations("companyMetrics");
   const standing = scoreStanding(score, average);
   const desktop = layout === "desktop";
-  const tone = {
-    above: { ring: "text-success", chip: "bg-success/10 text-success" },
-    near: { ring: "text-primary", chip: "bg-muted text-foreground" },
-    below: { ring: "text-warning", chip: "bg-warning/10 text-warning" },
-  }[standing];
+  const tone = STANDING_TONE[standing];
 
   return (
     <div
@@ -400,7 +370,7 @@ function ScoreCard({
         <span
           className={cn(
             "rounded-md px-2 py-1 text-xs leading-none font-semibold",
-            tone.chip,
+            tone.pill,
           )}
         >
           {t(standing)}
@@ -413,7 +383,19 @@ function ScoreCard({
   );
 }
 
-/** A score's bar against the average's mark, for a ranked list. */
+/**
+ * A score's standing in words, for screen readers: a pill's or a bar's
+ * colour says it to the eye only.
+ */
+export function StandingWords({ standing }: { standing: ScoreStanding }) {
+  const t = useTranslations("companyMetrics");
+  return <span className="sr-only"> ({t(standing)})</span>;
+}
+
+/**
+ * A score's bar against the average's mark, for a ranked list. Drawn for
+ * the eye only: the row says the score and its `StandingWords`.
+ */
 export function ScoreBar({
   score,
   average,
@@ -431,7 +413,7 @@ export function ScoreBar({
       <span
         className={cn(
           "absolute inset-y-0 left-0 rounded-full",
-          STANDING_BAR[scoreStanding(score, average)],
+          STANDING_TONE[scoreStanding(score, average)].mark,
         )}
         style={{ width: `${score}%` }}
       />
