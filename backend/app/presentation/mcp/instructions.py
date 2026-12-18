@@ -82,8 +82,9 @@ def _stage_keys(caller: McpCaller | None) -> str:
 
 def build_instructions(caller: McpCaller | None) -> str:
     """The CLI skill rewritten for tools: the CV part only for a user with
-    ``cvs``, the reports part for everyone, the managed types as Applika has them now, and a closing note on what
-    this token's scope allows. No personal data."""
+    ``cvs``, the reports part for everyone, the managed types as Applika
+    has them now, and a closing note on what this token's scope allows. No
+    personal data."""
     has_cvs = caller is not None and caller.has_cvs
     text = _INSTRUCTIONS if has_cvs else _without_cvs_part(_INSTRUCTIONS)
     text = text.replace(_CVS_START + '\n', '').replace(_CVS_END + '\n', '')

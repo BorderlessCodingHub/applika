@@ -45,8 +45,8 @@ class TimelineEventWriteDTO(BaseModel):
     salary_amount: Decimal | None = None
     salary_currency: Currency | None = None
     salary_period: SalaryPeriod | None = None
-    # Has an interview happened (ADR-0029)? Only with the reports feature;
-    # the use case fills it for every event type.
+    # Has an interview happened (ADR-0029)? The use case fills it for every
+    # event type.
     occurred: bool | None = None
 
 
@@ -79,6 +79,6 @@ class TimelineEventDTO(BaseSchema):
     salary_currency: Currency | None = None
     salary_period: SalaryPeriod | None = None
     occurred: bool | None = None
-    # Filled for a user with the reports feature only (ADR-0029).
+    # Null for an event logged before stage reports (ADR-0029, ADR-0033).
     report_status: ReportStatus | None = None
     report: OwnReportDTO | None = None
