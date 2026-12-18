@@ -93,9 +93,13 @@ describe("CompaniesPage on a phone", () => {
       "/companies/view?id=c8",
     ]);
     expect(rows[0]).toHaveAccessibleName(/Applika score: 49/);
+    // The pill's colour is never the only sign: the standing is in words.
+    expect(rows[0]).toHaveAccessibleName(/49 \(Above average\)/);
+    expect(rows[1]).toHaveAccessibleName(/20 \(Below average\)/);
   });
 
   it("goes back to Today when opened from its Companies card", async () => {
+    listTop.mockResolvedValue(TOP);
     const { setLocation } = await import("@/test/navigation");
     setLocation("/companies?from=today");
     await renderPhoneScreen("/companies", <CompaniesPage />);
@@ -104,6 +108,10 @@ describe("CompaniesPage on a phone", () => {
       "href",
       "/dashboard",
     );
+    // A company opened from here comes back here, not to the Account hub.
+    expect(
+      await screen.findByRole("link", { name: /Contoso/ }),
+    ).toHaveAttribute("href", "/companies/view?id=c9&from=today");
   });
 
   it("asks nothing for one letter", async () => {
@@ -132,8 +140,12 @@ describe("CompaniesPage at md and up", () => {
     const list = await within(desk).findByRole("region", {
       name: "Most applications",
     });
-    expect(within(list).getAllByRole("link")).toHaveLength(2);
+    const rows = within(list).getAllByRole("link");
+    expect(rows).toHaveLength(2);
     expect(list).toHaveTextContent("12 applications");
+    // The bar is drawn for the eye only: the row says the standing.
+    expect(rows[0]).toHaveAccessibleName(/Applika score: 49 \(Above average\)/);
+    expect(rows[1]).toHaveAccessibleName(/Applika score: 20 \(Below average\)/);
     expect(
       within(desk).getByRole("heading", {
         name: "What the Applika score means",

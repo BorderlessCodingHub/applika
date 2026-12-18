@@ -3036,6 +3036,8 @@
     "notEnoughHint": "Reports show once {count, plural, one {# candidate has} other {# different candidates have}} shared one here, so nobody can tell who wrote them. Yours are kept until then.",
     "stagesTitle": "How hard each stage is",
     "stagesHint": "Average difficulty out of 5 · number of reports",
+    "stageFigures": "<b>{average}</b><muted> / 5 · {reports}</muted>",
+    "stageFiguresShort": "<b>{average}</b><muted> · {reports}</muted>",
     "stageAria": "{stage}: {average} of 5 from {count, plural, one {# report} other {# reports}}",
     "topicsTitle": "Topics that came up",
     "topicAria": "{topic}: {count, plural, one {# report} other {# reports}}",
@@ -3150,8 +3152,7 @@
     "above": "Above average",
     "near": "Average",
     "below": "Below average",
-    "basedOn": "Based on {count, plural, one {# application} other {# applications}} from Applika users",
-    "average": "Platform average {average}"
+    "basedOn": "Based on {count, plural, one {# application} other {# applications}} from Applika users"
   },
   "companySearch": {
     "title": "Companies",

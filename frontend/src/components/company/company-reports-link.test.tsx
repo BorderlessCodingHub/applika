@@ -50,7 +50,11 @@ function client() {
 function renderLink(companyId: string | null = "c1") {
   return render(
     <QueryClientProvider client={client()}>
-      <CompanyReportsLink companyId={companyId} applicationId="a7" />
+      <CompanyReportsLink
+        companyId={companyId}
+        applicationId="a7"
+        layout="desktop"
+      />
     </QueryClientProvider>,
   );
 }
@@ -108,7 +112,11 @@ describe("the application's company row (R-014)", () => {
     getProfile.mockResolvedValue(BELOW);
     await renderInPortuguese(
       <QueryClientProvider client={client()}>
-        <CompanyReportsLink companyId="c1" applicationId="a7" />
+        <CompanyReportsLink
+          companyId="c1"
+          applicationId="a7"
+          layout="desktop"
+        />
       </QueryClientProvider>,
     );
     const link = await screen.findByRole("link", {

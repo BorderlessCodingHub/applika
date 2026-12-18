@@ -1,11 +1,32 @@
 import { describe, expect, it } from "vitest";
 
-import { drawCompanies } from "./top-companies-card";
+import {
+  NEAR_AVERAGE,
+  TOP_COMPANIES_SHOWN,
+  drawCompanies,
+  scoreStanding,
+} from "@/lib/company-metrics";
 
 const TEN = Array.from({ length: 10 }, (_, index) => index);
 
+describe("scoreStanding", () => {
+  it("reads a score within NEAR_AVERAGE points of the average as on it", () => {
+    expect(scoreStanding(40, 40)).toBe("near");
+    expect(scoreStanding(40 + NEAR_AVERAGE, 40)).toBe("near");
+    expect(scoreStanding(40 - NEAR_AVERAGE, 40)).toBe("near");
+  });
+
+  it("reads a score further up as above, further down as below", () => {
+    expect(scoreStanding(40 + NEAR_AVERAGE + 1, 40)).toBe("above");
+    expect(scoreStanding(40 - NEAR_AVERAGE - 1, 40)).toBe("below");
+    expect(scoreStanding(49, 27)).toBe("above");
+    expect(scoreStanding(0, 27)).toBe("below");
+  });
+});
+
 describe("drawCompanies", () => {
   it("draws three different rows of the ten", () => {
+    expect(TOP_COMPANIES_SHOWN).toBe(3);
     for (const seed of [0, 0.13, 0.5, 0.77, 0.999]) {
       const drawn = drawCompanies(TEN, seed);
       expect(drawn).toHaveLength(3);

@@ -20,7 +20,9 @@ export const COMPANY_REPORTS_PAGE = 4;
 
 export const COMPANY_QUERY_KEY = {
   all: ["company"] as const,
+  top: ["company", "top"] as const,
   profile: (companyId: string) => ["company", companyId, "profile"] as const,
+  metrics: (companyId: string) => ["company", companyId, "metrics"] as const,
   reports: (companyId: string) => ["company", companyId, "reports"] as const,
   stage: (companyId: string, stage: string | null) =>
     ["company", companyId, "reports", stage ?? "all"] as const,
@@ -48,7 +50,7 @@ export function useCompanyProfile(companyId: string | null) {
  */
 export function useTopCompanies() {
   return useQuery({
-    queryKey: ["company", "top"] as const,
+    queryKey: COMPANY_QUERY_KEY.top,
     queryFn: () => services.companies.listTop(),
     staleTime: 0,
   });
@@ -57,7 +59,7 @@ export function useTopCompanies() {
 /** `GET /companies/{id}/metrics` (ADR-0032). */
 export function useCompanyMetrics(companyId: string) {
   return useQuery({
-    queryKey: ["company", companyId, "metrics"] as const,
+    queryKey: COMPANY_QUERY_KEY.metrics(companyId),
     queryFn: () => services.companies.getMetrics(companyId),
     staleTime: 0,
   });

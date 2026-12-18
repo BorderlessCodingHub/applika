@@ -2,7 +2,11 @@
 
 import { useLocale, useTranslations } from "next-intl";
 
-import { CARD_SURFACE } from "@/components/company/surfaces";
+import {
+  CARD_SURFACE,
+  INSET_SURFACE,
+  type CompanyLayout,
+} from "@/components/company/surfaces";
 import { useFormatNumber } from "@/i18n/format-number";
 import { endedCounts, localName, topicLabel } from "@/lib/company-reports";
 import { cn } from "@/lib/utils";
@@ -23,7 +27,7 @@ export function ReportSummary({
   layout,
 }: {
   summary: Summary;
-  layout: "phone" | "desktop";
+  layout: CompanyLayout;
 }) {
   const desktop = layout === "desktop";
   const card = cn(
@@ -76,18 +80,28 @@ export function ReportSummary({
               );
               const figures = (
                 <span aria-hidden="true" className="font-numeric text-[13px]">
-                  <b className={desktop ? "text-xl" : undefined}>{average}</b>
-                  <span className="text-muted-foreground">
-                    {desktop ? " / 5 · " : " · "}
-                    {formatNumber(stage.reports)}
-                  </span>
+                  {t.rich(desktop ? "stageFigures" : "stageFiguresShort", {
+                    average,
+                    reports: formatNumber(stage.reports),
+                    b: (chunks) => (
+                      <b className={desktop ? "text-xl" : undefined}>
+                        {chunks}
+                      </b>
+                    ),
+                    muted: (chunks) => (
+                      <span className="text-muted-foreground">{chunks}</span>
+                    ),
+                  })}
                 </span>
               );
               return desktop ? (
                 <div
                   key={stage.stage_type}
                   data-stage={stage.stage_type}
-                  className="flex min-w-0 flex-col gap-2 rounded-lg border bg-background p-3"
+                  className={cn(
+                    "flex min-w-0 flex-col gap-2 p-3",
+                    INSET_SURFACE,
+                  )}
                 >
                   <span className="truncate text-xs font-semibold">{name}</span>
                   {figures}
