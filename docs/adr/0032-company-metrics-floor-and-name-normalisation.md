@@ -25,7 +25,8 @@ and most applications carry only a typed name, with no `company_id`.
   count. It measures whether a company gets back to people, not whether it is a good place to work. Computed on read.
 - A reply is ADR-0029's: any event except a denial marked ghosted. A stage's rate is the applications with an
   interview of a type that stands for that report stage, over all non-draft applications.
-- The page, the search and the route stay behind `interview_reports`.
+- The page, the search and the routes are open to every signed-in user (ADR-0033; they were behind `interview_reports`
+  until 2026-12-18).
 - **One row per company.** Spellings share a key (case, accents, punctuation, a trailing parenthetical and legal
   suffix folded; nothing else). `company_aliases` records the others. New free text or a new URL that names exactly
   one public company links to it; the typed `company_name` is never rewritten.

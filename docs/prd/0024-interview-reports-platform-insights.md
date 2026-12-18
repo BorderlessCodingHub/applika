@@ -51,6 +51,8 @@ After the build, 2026-12-09, owner's words: "move funnel insigts to dashboard as
 
 After the build, 2026-12-14, owner's words: "i want to change one rule in the ADR-0029, in this document we fixed 20 applications with 5 distinct users, i want to lower this rule to only 3 distinct users with no 20 applications rule, if 3 distinct users made the review, we can already list the company in the platform (and just to make sure, do not expose the user names, only the review)". This replaces D5's floor (R-033, ADR-0031). The company report floor (R-016) was already 3 different users and does not change.
 
+After the build, 2026-12-18 (`feature/labs01-150-company-pages-redesign`, built outside kodi and reconciled): the reports feature was ungated before it reached production. Asked whether to accept ADR-0033 and ship reports and the company pages to every user with no beta, the owner chose "Accept: ship to everyone (Recommended)". This replaces R-036's first beta feature (ADR-0033); platform insights stays a beta feature.
+
 ## Problem
 
 Candidates walk into interviews blind: they don't know what a company's screening, technical or final stage looks like, how hard it is, or what it asks. Applika already holds every user's timeline of interviews, offers and denials, but nothing learned at a stage reaches the next candidate. Users also apply through many job platforms without knowing which ones get replies at all.
@@ -105,7 +107,7 @@ Asking for a short report at the moment a user logs the next update captures tha
 - R-033 Everyone's rate covers all users and all time, and shows only when the platform's applications come from at least 3 different users, however many applications there are; below that the page says "Not enough data yet" and shows no number. (Linear 152 criteria; D5) Until 2026-12-14 the floor was 20 applications from 5 users (Clarifications, "After the build"; ADR-0031).
 - R-034 The user's own rate covers their applications in every cycle, with no floor, and says "You haven't applied here" when they have none. (Linear 152 scope 2; D5)
 - R-035 The card shows the three platforms the user used most, or the three best overall when they used none; the page sorts by best for everyone (the default) or most used by the user, and states what a reply is. (design insightRules)
-- R-036 Reports, the report prompts and the company page form one beta feature; platform insights forms a second beta feature; the admin screens are not gated. (rule beta-features; design companyRules 7, insightRules)
+- R-036 Reports, the report prompts and the company page are open to every user; platform insights forms a beta feature; the admin screens are not gated. (rule beta-features; design companyRules 7, insightRules) Until 2026-12-18 reports and the company page formed a beta feature of their own (Clarifications, "After the build"; ADR-0033).
 - R-037 Every new screen and sheet has a phone layout and a desktop layout, works in light and dark, and exists in English and Brazilian Portuguese. (Linear criteria: "Mobile-first, EN + pt-BR")
 
 ## Permissions and tenancy
@@ -150,7 +152,7 @@ A user who has the platform insights feature sees, per platform, everyone's repl
 
 ## Success signals
 
-- Among stages asked of beta users, the share answered with a report rather than skipped.
+- Among stages asked of users, the share answered with a report rather than skipped.
 - The number of public companies whose reports pass the three-author floor, and reports per company above it.
 - Flags per hundred reports, and the share of hidden reports an admin restores rather than removes.
 - Beta users opening Insights › Platforms, and platforms that cross the floor.
@@ -159,12 +161,12 @@ A user who has the platform insights feature sees, per platform, everyone's repl
 ## Assumptions
 
 - "The last stage" is the event that comes last on the application's timeline, in the timeline's date order.
-- Events logged before the user had the reports feature, or by a user without it, are never asked and never block; the user may still report them from the application screen.
+- Events logged before stage reports existed are never asked and never block; the user may still report them from the application screen.
 - Every close asks for a due last stage first, with or without an outcome, as the design's close flow does.
 - An MCP call that leaves out whether an interview happened is read as Not yet.
 - A report can be shared, changed or skipped on a closed or archived application.
 - The company page opens only for public companies (ADR-0014); private ones answer like an unknown page.
-- During beta, the company page and its reports are visible only to users who have the reports feature.
+- The company page and its reports are visible to every signed-in user (ADR-0033).
 - Admin "Remove" hides a report for good and keeps it stored; "Restore" makes it visible again and clears its flags' count.
 - The admin Flagged reports screen has no board; it is designed during build with the V2 patterns, phone and desktop (Q3).
 - The below-floor state of the company page and of the application screen's link has no board; it is designed during build with the V2 empty-state pattern.

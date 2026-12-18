@@ -1,6 +1,6 @@
 # ADR-0029: Managed interview types, anonymous stage reports and floored cross-user numbers
 
-**Status:** Accepted by LuisMSoares on 2026-12-08 · **Date:** 2026-12-08 · **Deciders:** LuisMSoares · **Amends:** ADR-0012 Delta 1 (the hard-coded interview type list) · **Extends:** ADR-0004, ADR-0018 · **Amended by:** ADR-0031 on 2026-12-14 (cross-user numbers need 3 different users and no number of applications)
+**Status:** Accepted by LuisMSoares on 2026-12-08 · **Date:** 2026-12-08 · **Deciders:** LuisMSoares · **Amends:** ADR-0012 Delta 1 (the hard-coded interview type list) · **Extends:** ADR-0004, ADR-0018 · **Amended by:** ADR-0031 on 2026-12-14 (cross-user numbers need 3 different users and no number of applications), ADR-0033 on 2026-12-18 (stage reports and the company page ungated; `platform_insights` stays gated)
 
 ## Context
 
