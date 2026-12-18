@@ -39,22 +39,24 @@ export const INSET_SURFACE = `${TILE_RADIUS.desktop} border bg-background`;
 /**
  * A score's colour against the average, the one record every surface reads:
  * `pill` a score pill or chip (its shape is the caller's, `rounded-md`),
- * `mark` a bar or a legend dot, `ring` the score ring's stroke. Colour is
- * never the only sign: the standing is also said in words.
+ * `mark` a bar or a legend dot, `ring` the score ring's stroke. Above and
+ * on the average are one teal, told apart by strength (the primary, and the
+ * primary at 45%), so no new colour token (ADR-0022); below is amber. Colour
+ * is never the only sign: the standing is also said in words.
  */
 export const STANDING_TONE: Record<
   ScoreStanding,
   { pill: string; mark: string; ring: string }
 > = {
   above: {
-    pill: "bg-success/15 text-success",
-    mark: "bg-success",
-    ring: "text-success",
-  },
-  near: {
-    pill: "bg-muted text-foreground",
+    pill: "bg-primary/15 text-accent-foreground dark:text-primary",
     mark: "bg-primary",
     ring: "text-primary",
+  },
+  near: {
+    pill: "bg-primary/20 text-foreground",
+    mark: "bg-primary/45",
+    ring: "text-primary/45",
   },
   below: {
     pill: "bg-warning/15 text-warning",
