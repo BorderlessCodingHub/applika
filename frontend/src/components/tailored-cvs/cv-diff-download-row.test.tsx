@@ -14,7 +14,7 @@ import {
  * changes as PDF" / "Download changes as Markdown"), never plain "PDF"/
  * "Markdown" alone — a Playwright substring match on "PDF" would otherwise
  * also catch the unrelated "Download PDF" button the same screen renders
- * (the designer's getByLabel ambiguity note, applied to these buttons too).
+ * (the same rule as the getByLabel ambiguity, applied to these buttons too).
  */
 describe("CvDiffDownloadRow", () => {
   it("fires the right mutation per button", async () => {

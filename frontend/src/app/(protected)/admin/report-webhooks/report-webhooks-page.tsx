@@ -45,7 +45,7 @@ import type {
  * Admin report webhooks (ADR-0024): each webhook holds one or more Borderless
  * badges, and a member's report is posted to every webhook holding one of
  * their badges. The
- * list and the dialog are ui-designer components; this page owns the query,
+ * list and the dialog are presentational components; this page owns the query,
  * the zod schema mirroring the server's validators
  * (`backend/app/application/validators/report_webhook.py`) and the
  * add/edit/delete wiring.

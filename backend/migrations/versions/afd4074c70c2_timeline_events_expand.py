@@ -73,7 +73,7 @@ code that uses them ships in Release B, after the owner confirms
     last line ``Feedback: <name>``. The terminal event is the latest event of
     the finalized step (``applications.last_step_id``), else the latest event.
 
-## Offer salary (decision (b) + orchestrator interpretation)
+## Offer salary (decision (b) + its build-time interpretation)
 
 For every offer event: ``salary_currency = COALESCE(applications.currency,
 'USD')``, ``salary_period = COALESCE(applications.salary_period, 'MONTHLY')``.

@@ -700,7 +700,7 @@ def test_old_code_step_edited_off_interview_nulls_the_schedule(
 def test_downgrade_never_overwrites_an_interview_edited_after_upgrade(
     migration_db: str,
 ) -> None:
-    """B1 (backend-qa finding): ``downgrade()`` restores a non-interview
+    """B1 (QA finding): ``downgrade()`` restores a non-interview
     event's schedule from ``application_steps`` by id, but an *interview*
     event's schedule was never touched by ``upgrade()`` in the first place
     - so a Release B/C-style direct write to ``timeline_events`` (the shape

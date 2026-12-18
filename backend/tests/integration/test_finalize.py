@@ -500,7 +500,7 @@ async def test_finalize_outcome_salary_without_offer_is_422(
 async def test_finalize_outcome_fields_without_outcome_is_422(
     async_client: AsyncClient, db_session: AsyncSession
 ):
-    """The orchestrator's pin: event_date/observation never silently
+    """A pinned decision: event_date/observation never silently
     dropped when there is no outcome."""
     await ts.seed_open_application(db_session)
 

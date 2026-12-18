@@ -40,7 +40,7 @@ One release (ADR-0033). The image that ships with this revision no longer
 reads the row, so it runs on the schema before and after it: the owner runs
 ``alembic upgrade head`` once that image is live
 (``prod-release-runbook.md``). The image before it still gates reports on
-the row, so a rollback runs this downgrade before the swarm stack points
+the row, so a rollback runs this downgrade before production points
 back to the previous image.
 
 ## non-destructive-migrations.md

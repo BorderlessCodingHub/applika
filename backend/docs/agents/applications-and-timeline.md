@@ -39,8 +39,8 @@ FinalizeApplicationWithOutcomeUseCase`): 200.
 Validated before any I/O, same as the timeline write schema: an invalid
 `outcome` is 422; `outcome=offer` requires the salary triad, else 422;
 the salary fields are refused when `outcome` is `denied` or absent, else
-422; `event_date`/`observation` without an `outcome` are refused too (the
-orchestrator's pin — never silently dropped). A body whose fields are all
+422; `event_date`/`observation` without an `outcome` are refused too (a
+pinned decision — never silently dropped). A body whose fields are all
 absent or null is the same idempotent close as no body at all (no outcome
 event). With an outcome: 404 if not owned, `BusinessRuleViolation` (422) if
 archived, `ApplicationFinalized` (409, "Reopen the application to edit it")
