@@ -195,6 +195,30 @@ STEP_OBSERVATIONS = [
     None,
 ]
 
+# Stage reports (ADR-0029, every user since ADR-0033): each stage is
+# answered before the next event or the close (409 EVT-1017 otherwise),
+# with a report most of the time and a skip the rest.
+REPORT_TOPICS = [
+    'System design',
+    'Algorithms',
+    'SQL',
+    'Behavioral',
+    'Past projects',
+    'Salary expectations',
+    'Team fit',
+    'Live coding',
+]
+REPORT_NOTES = [
+    'Friendly interviewers, they gave time to think.',
+    'Bring examples of production incidents you handled.',
+    'They care a lot about testing and code review.',
+    'Short call, mostly about availability and salary range.',
+]
+OFFER_HOW = ['call', 'email', 'meeting', 'platform_message']
+OFFER_NEGOTIATION = ['yes', 'some', 'no', 'didnt_try']
+DENIED_HOW = ['email', 'call', 'platform_message', 'in_interview', 'no_answer']
+DENIED_FEEDBACK = ['specific', 'generic', 'none']
+
 
 # ---------------------------------------------------------------------------
 # Master CVs (max 3 per user)
@@ -769,6 +793,47 @@ def seed_cv_pdfs(
         )
 
 
+def stage_report(event: dict) -> dict:
+    """A report for one timeline event (``PUT …/report``), or a skip. The
+    event decides the kind: an interview takes topics (its stage is the one
+    its interview type pre-fills; ``unknown`` pre-fills Other, which needs
+    a name), an offer how it came and the room to negotiate, a denial how
+    it was told and the feedback."""
+    if random.random() < 0.3:
+        return {'skipped': True}
+    report: dict = {
+        'difficulty': random.randint(1, 5),
+        'notes': random.choice(REPORT_NOTES),
+    }
+    if event['event_type'] == 'offer':
+        report.update({
+            'how': random.choice(OFFER_HOW),
+            'negotiation': random.choice(OFFER_NEGOTIATION),
+        })
+    elif event['event_type'] == 'denied':
+        report.update({
+            'how': random.choice(DENIED_HOW),
+            'feedback': random.choice(DENIED_FEEDBACK),
+        })
+    else:
+        report['topics'] = random.sample(REPORT_TOPICS, random.randint(1, 3))
+        if event.get('interview_type') == 'unknown':
+            report['stage_name'] = 'Recruiter chat'
+    return report
+
+
+def answer_stage(
+    client: httpx.Client, app_id: str, event_id: str, event: dict
+) -> None:
+    """Report or skip one stage, so the next write is not held by it."""
+    resp = client.put(
+        f'/applications/{app_id}/timeline/{event_id}/report',
+        json=stage_report(event),
+    )
+    if resp.status_code != 200:
+        print(f'  Failed to answer a stage: {resp.status_code} {resp.text}')
+
+
 def seed_timeline(
     client: httpx.Client,
     app_id: str,
@@ -782,7 +847,9 @@ def seed_timeline(
     applications get their outcome through the new optional finalize body
     (R-032: the outcome event and the close in one atomic request); the
     other half keep adding the outcome as a plain `/timeline` event and
-    then finalize without a body, exercising both paths. Returns True when
+    then finalize without a body, exercising both paths. Every interview is
+    logged as happened (`occurred`), and every stage, the outcome too, is
+    reported or skipped before the next write (EVT-1017). Returns True when
     the application ended closed.
     """
     url = f'/applications/{app_id}/timeline'
@@ -815,9 +882,12 @@ def seed_timeline(
                 'end_time': '10:45',
                 'timezone': 'America/Sao_Paulo',
             })
+        body['occurred'] = True
         resp = client.post(url, json=body)
         if resp.status_code != 201:
             print(f'  Failed to add event: {resp.status_code} {resp.text}')
+        else:
+            answer_stage(client, app_id, resp.json()['id'], body)
         day = min(day + timedelta(days=random.randint(3, 14)), DATE_END)
 
     if plan is None:
@@ -870,6 +940,8 @@ def seed_timeline(
     resp = client.post(url, json={**outcome, 'event_date': day.isoformat()})
     if resp.status_code != 201:
         print(f'  Failed to add outcome: {resp.status_code} {resp.text}')
+    else:
+        answer_stage(client, app_id, resp.json()['id'], outcome)
 
     resp = client.post(f'/applications/{app_id}/finalize')
     if resp.status_code != 200:
@@ -889,15 +961,16 @@ def seed_timeline(
         if refused.status_code != 409:
             print('  WARNING: closed application accepted an event')
         client.post(f'/applications/{app_id}/reopen')
-        client.post(
-            url,
-            json={
-                'event_type': 'interview',
-                'interview_type': 'unknown',
-                'event_date': day.isoformat(),
-                'observation': 'Recruiter sent written feedback',
-            },
-        )
+        late = {
+            'event_type': 'interview',
+            'interview_type': 'unknown',
+            'event_date': day.isoformat(),
+            'observation': 'Recruiter sent written feedback',
+            'occurred': True,
+        }
+        resp = client.post(url, json=late)
+        if resp.status_code == 201:
+            answer_stage(client, app_id, resp.json()['id'], late)
         client.post(f'/applications/{app_id}/finalize')
     return True
 
