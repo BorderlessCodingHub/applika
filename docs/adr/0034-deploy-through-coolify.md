@@ -1,21 +1,19 @@
 # ADR-0034: Production deploys through GHCR and Coolify, and Coolify runs the migrations
 
-**Status:** Accepted by LuisMSoares on 2026-12-18 · **Date:** 2026-12-18 · **Deciders:** LuisMSoares · **Amends:** ADR-0010 ("Both run on a Docker Swarm stack", the Docker Hub and `docker service update` deploy, "Migrations are not automated", the manual migration step in Consequences, and the non-goal "Running migrations on container start or in CD now")
+**Status:** Accepted by LuisMSoares on 2026-12-18 · **Date:** 2026-12-18 · **Deciders:** LuisMSoares · **Amends:** ADR-0010 (where production runs, the image registry, the deploy step, the manual migration step and the non-goal on running migrations in CD)
 
 ## Context
 
-ADR-0010 recorded the owner's routine of 2026-09-15: a Docker Swarm stack on a VPS, images published
-to Docker Hub, `docker service update` over SSH, and `alembic upgrade head` run by hand inside the API
-container after each deploy.
+ADR-0010 recorded the routine of 2026-09-15: CD deployed the images on a push to `main`, and the
+owner ran `alembic upgrade head` by hand inside the API container after each deploy.
 
 The CD has moved since. `.github/workflows/backend-cd.yaml` and `frontend-cd.yaml` push the images to
 GHCR and ask Coolify to deploy them, and `docs/infrastructure.md` section 5 documents the Coolify
 project, with `alembic upgrade head` as the API resource's post-deployment command.
 
 The owner, 2026-12-18, asked whether production deploys through GHCR + Coolify with Coolify running
-the migration, or through the swarm with a manual migration: "Coolify, migrates itself". Then:
-"prod-release-runbook.md still describes Docker Hub, the swarm and migrating by hand, and ADR-0010
-still says swarm."
+the migration, or with a manual migration: "Coolify, migrates itself". Coolify runs on a Borderless
+server.
 
 ## Decision
 
@@ -46,8 +44,8 @@ As built:
   before an older image is deployed: an older image does not know the newer revision, so its
   post-deployment `alembic upgrade head` would fail. GHCR holds no older tag, so the previous image
   is built again from the previous code.
-- ADR-0010's non-goal no longer holds for production: migrations run in the deploy, through Coolify.
-  They still run neither in the image's start command nor in the GitHub workflows.
+- Migrations run in the deploy, through Coolify. They still run neither in the image's start
+  command nor in the GitHub workflows (ADR-0010's non-goal).
 
 ## Non-goals
 
