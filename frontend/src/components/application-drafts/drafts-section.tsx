@@ -166,7 +166,7 @@ function DraftRow({
   // with `updated_at: null` (`TimeSchema`, backend) — `created_at` is the
   // last time it was actually saved. Never render the `null` verbatim: `new
   // Date(null)` is 1 Jan 1970, not NaN, which used to read "Saved 56 years
-  // ago" (frontend-qa round 1, B2).
+  // ago" (QA round 1, B2).
   const lastSavedAt = draft.updated_at ?? draft.created_at;
 
   return (

@@ -26,8 +26,8 @@ Integrate with any OpenID Connect library as a **confidential client** (server-s
 ## Credentials
 - **Issuer:** https://api.borderlesscoding.com/api/auth
 - **Discovery:** https://api.borderlesscoding.com/api/auth/.well-known/openid-configuration
-- **client_id:** `<from Borderless, VPS env only>`
-- **client_secret:** [REDACTED: lives only in the VPS env as BORDERLESS_CLIENT_SECRET]
+- **client_id:** `<from Borderless, production env only>`
+- **client_secret:** [REDACTED: lives only in the production env as BORDERLESS_CLIENT_SECRET]
 - **Redirect URIs (exact match):**
   - https://applika.dev/api/auth/borderless/callback
 - **Scopes:** `openid profile email offline_access`

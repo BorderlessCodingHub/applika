@@ -214,7 +214,7 @@ describe("NewWithCvPage — step 1 fields (AC1/AC3)", () => {
     vi.unstubAllEnvs();
   });
 
-  it("accepts today's own preset date in a zone AHEAD of UTC (frontend-qa round 1, B1)", async () => {
+  it("accepts today's own preset date in a zone AHEAD of UTC (QA round 1, B1)", async () => {
     // At 22:30 UTC, Tokyo (UTC+9) is already the NEXT calendar day. The
     // original `new Date(v) <= new Date()` refine compared against UTC "now"
     // and refused this preset as "in the future" — this pins the fix.

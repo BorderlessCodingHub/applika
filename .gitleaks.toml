@@ -7,7 +7,7 @@
 # A finding fails the gate. Never silence a real credential here or in
 # .gitleaksignore: take it out of the commit (rewrite the branch before it is
 # pushed), and rotate it at the provider if it was ever pushed. Credentials live
-# only in the deployment environment (the VPS env), never in code, docs or
+# only in the deployment environment (Coolify's env), never in code, docs or
 # examples. Allow only synthetic test values, and say why.
 
 title = "applika"

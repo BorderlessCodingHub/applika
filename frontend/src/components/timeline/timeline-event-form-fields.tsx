@@ -67,7 +67,7 @@ export interface TimelineEventFormFieldsProps {
  * Presentational layout scaffold for the timeline event form. Orders the fields
  * — type selector, the type's own classifier (interview type or denied reason),
  * required date, the interview-only schedule group, the Offer salary group,
- * then notes — and exposes one slot per field so the frontend-engineer drops
+ * then notes — and exposes one slot per field so the engineer drops
  * react-hook-form-controlled `FormField`s in without this component owning any
  * value/onChange/validation.
  *

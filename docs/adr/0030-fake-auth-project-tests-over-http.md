@@ -18,7 +18,7 @@ The owner, 2026-12-11 (PRD 0025): "i want to use this artifact to create a new p
 4. **Controls over HTTP.** What integration tests did in-process becomes a `/__fake` route: add an account, issue a refresh token for an account, list accounts, and look up a refresh token the caller already holds (facts only). No control lists token values, and `/__fake/log` stays free of tokens, secrets and passwords.
 5. **Two pages, one server.** Without a flag the fake serves today's sign-in page byte for byte, for the E2E stack and the backend tests. `--page dev` serves the dev sign-in page (PRD 0025) for the local stack only.
 6. **Gate and CI.** `make fake-auth-gate` (ruff format check, ruff check, ty with zero diagnostics, pytest with coverage of at least 90%) runs inside `make full-gate`. `.github/workflows/fake-auth-ci.yaml` runs it on changes to `fake-auth/**`; backend CI and frontend CI also run on `fake-auth/**`, since both build its image.
-7. **Never production.** The fake is not in the API image, not published to Docker Hub and has no CD. Its image stays test-only (ADR-0026 §12; PRD 0020 clarification "never store this in the original api image, this is only used during testing").
+7. **Never production.** The fake is not in the API image, not published to GHCR and has no CD. Its image stays test-only (ADR-0026 §12; PRD 0020 clarification "never store this in the original api image, this is only used during testing").
 
 ## Consequences
 

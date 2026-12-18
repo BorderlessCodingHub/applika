@@ -2,7 +2,7 @@
 
 Plan: docs/plan/0010-application-with-cv-drafts-private-catalogs.md · Tasks: docs/plan/0010-application-with-cv-drafts-private-catalogs.tasks.md (K5)
 PRD: docs/prd/0010-application-with-cv-drafts-private-catalogs.md · ADR: docs/adr/0014-private-catalog-rows-and-draft-applications.md
-Recorded: 2026-09-26 by the build orchestrator for K5.
+Recorded: 2026-09-26 by the main loop for K5.
 
 ## Release B
 
@@ -31,7 +31,7 @@ Recorded: 2026-09-26 by the build orchestrator for K5.
 
 ## Rollback order
 
-- Rollback B = point the swarm stack back to the previous image tag (the Release A image) and
+- Rollback B = deploy the previous image (the Release A image) and
   restart. B has no revision, so there is no `alembic downgrade` for B.
   While B is rolled back, drafts show as ordinary applications with a placeholder date, and
   private companies and platforms are visible to every user, until B is deployed again (plan Risk).
@@ -57,7 +57,7 @@ Recorded: 2026-09-26 by the build orchestrator for K5.
 5. No 500 in the API logs on `/applications`, `/applications/drafts`, `/companies`, `/platforms`,
    `/supports`, `/admin/platforms`.
 
-## Walk results on the local real stack (2026-09-26, by the orchestrator)
+## Walk results on the local real stack (2026-09-26, by the main loop)
 
 Real stack: `scripts/e2e.sh` with `KEEP_STACK=1` (the built API and frontend images, Postgres
 migrated by `alembic upgrade head`, Redis). Users: A = `e2e-user`, B = `e2e-discord`, admin =

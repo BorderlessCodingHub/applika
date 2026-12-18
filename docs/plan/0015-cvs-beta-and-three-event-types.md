@@ -18,7 +18,7 @@ Ships: feature `cvs` (seed, list pre-filled with CV owners, top-up), `require_fe
 and drafts routers, slash twins, web gates, job board without fit/start for no-`cvs` users; `EventType` three values
 in API/web/CLI; conversion of note/feedback with `event_type_old`; temp trigger between releases.
 Not: other gates, CLI feature messages, dropping PG enum labels, deleting `_old`, any 0.1.4 route change, rule edit
-(orchestrator does it at ADR-0021 acceptance).
+(the main loop does it at ADR-0021 acceptance).
 
 ## Releases
 - Release A, tag `0015-release-a`: R1 + `test_migration_cvs_feature_event_types.py` only. No app code. Chains after
@@ -26,7 +26,7 @@ Not: other gates, CLI feature messages, dropping PG enum labels, deleting `_old`
   container and confirms before B merges to `main`.
 - Release B, tag `0015-release-b`: all Backend/Frontend/CLI work + R2 + its test. CD deploys image; the owner runs
   `alembic upgrade head` right after (R2 drops the trigger and enrols late CV owners).
-- Rollback B: `alembic downgrade <R1>`, swarm back to A image, restart. Rollback A: `alembic downgrade ed39a0fad1e5`,
+- Rollback B: `alembic downgrade <R1>`, deploy the A image, restart. Rollback A: `alembic downgrade ed39a0fad1e5`,
   previous image, restart. Neither loses rows.
 
 ## Data

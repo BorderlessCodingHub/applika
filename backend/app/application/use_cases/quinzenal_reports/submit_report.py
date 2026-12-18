@@ -236,7 +236,7 @@ class SubmitReportUseCase:
         # Discord-facing call below is its own try/except on top of the
         # services' own error handling, so a defect in a service (or an
         # answer neither service anticipated) still can't turn into an
-        # unhandled 500 on an already-saved report (T126, backend-qa B1).
+        # unhandled 500 on an already-saved report (T126, QA B1).
         discord_posted = False
         discord_errors: list[str] = []
 

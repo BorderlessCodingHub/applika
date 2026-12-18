@@ -2,7 +2,7 @@
 
 Plan: docs/plan/0009-discord-account-link.md · Tasks: docs/plan/0009-discord-account-link.tasks.md (K10)
 ADR: docs/adr/0013-discord-connection-and-report-webhook-routing.md
-Recorded: 2026-09-25 by the build orchestrator for K10.
+Recorded: 2026-09-25 by the main loop for K10.
 
 
 ## Release B
@@ -15,9 +15,9 @@ Recorded: 2026-09-25 by the build orchestrator for K10.
   If B is deployed before A2's migration, `/users/me` reads a missing table and every page
   returns 500.
 
-## Owner steps before deploy (swarm stack)
+## Owner steps before deploy (production)
 
-1. Set on the API service of the swarm stack:
+1. Set on the API service in production:
    1. `DISCORD_CLIENT_ID`: the Discord application's client id.
    2. `DISCORD_CLIENT_SECRET`: the Discord application's client secret.
    3. `DISCORD_TOKEN_ENCRYPTION_KEY`: a **new** Fernet key
@@ -40,7 +40,7 @@ Recorded: 2026-09-25 by the build orchestrator for K10.
 
 ## Rollback order
 
-- Rollback B = point the swarm stack back to the previous image tag (the Release A2 image) and
+- Rollback B = deploy the previous image (the Release A2 image) and
   restart the API container. B has no revision, so there is no `alembic downgrade` for B.
 - If Release C shipped, roll C back first (`alembic downgrade` to the K5 revision
   `ba44f9cfd3c1` inside the API container), then roll B back. Full order: C → B → A2.

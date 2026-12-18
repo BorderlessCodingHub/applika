@@ -117,7 +117,7 @@ const draftApplicationSchema = z
       .min(1, message("roleRequired"))
       .max(200, { error: () => tooLongWords(200) }),
     mode: z.enum(ModeValues, message("sourceRequired")),
-    // See `isNotFutureCalendarDay` (frontend-qa round 1, B1): a
+    // See `isNotFutureCalendarDay` (QA round 1, B1): a
     // `Date`-object comparison here used to refuse a user's own TODAY once
     // their local calendar day was ahead of UTC's.
     application_date: z

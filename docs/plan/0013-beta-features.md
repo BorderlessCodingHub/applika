@@ -90,7 +90,7 @@ S3:
   lose access."). `admin-nav.tsx` tab "Features" (lucide `FlaskConical`). `hooks/use-admin.ts` keys
   `["admin","features"]`, `["admin","feature-users",key,params]`; mutations invalidate both + `["user","features"]`.
 - Design system (none named): `frontend/AGENTS.md` "### App shell", "### Routing", "### Service Layer & DI", "### State
-  Management", "### Admin — Jobs", "### UI Components"; ADR-0006 tokens; ui-designer. Add "Beta features" section (nav 8/7).
+  Management", "### Admin — Jobs", "### UI Components"; ADR-0006 tokens. Add "Beta features" section (nav 8/7).
 
 ## Contract
 - `GET /users/me/features` → 200 `{features: [{key, stage: 'beta'|'general'}]}` caller's own, by key | 401.
