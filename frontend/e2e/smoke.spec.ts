@@ -104,6 +104,14 @@ const PAGES: PageCase[] = [
     assert: heading("Cycles", 1),
   },
   {
+    // ADR-0032, every user's since ADR-0033: the ranking and the search.
+    // The company page needs an id; `companies.spec.ts` and
+    // `interview-reports.spec.ts` open it with a real one.
+    path: "/companies",
+    visitors: ["user", "admin"],
+    assert: heading("Companies", 1),
+  },
+  {
     path: "/reports",
     visitors: ["user", "admin"],
     assert: heading(/My Reports/, 1),
@@ -311,7 +319,7 @@ for (const visitor of ["anon", "user"] as const) {
 test("the suite covers every page named in the acceptance criteria", () => {
   // Guards the table itself, because the suite is only as good as this list: a
   // route silently dropped from PAGES would leave the suite green while
-  // covering less. The invariant is 24 routes, ALL of them exercised — the
+  // covering less. The invariant is 25 routes, ALL of them exercised — the
   // `pending`/`pendingReason` parking mechanism is gone, so there is no longer
   // any way to keep a row in the table while skipping it at runtime.
   // 14 until PRD 0007 added `/cvs`; 17 since PRD 0009 added
@@ -323,8 +331,9 @@ test("the suite covers every page named in the acceptance criteria", () => {
   // (`/mcp` since PRD 0023, which replaced it; `/cli` forwards there, tested
   // apart like the admin redirects); 26 since the phone shell added
   // `/insights` and `/account`; 24 since ADR-0028 deleted `/device` and
-  // `/cli/code` (they answer like any unknown page, tested apart).
-  expect(PAGES).toHaveLength(24);
+  // `/cli/code` (they answer like any unknown page, tested apart); 25 since
+  // `/companies` opened to every user (ADR-0033).
+  expect(PAGES).toHaveLength(25);
 
   // A row with no visitors generates no tests at all, which the length check
   // above cannot see. Same for a duplicated path: 15 rows covering 14 routes.

@@ -1177,10 +1177,12 @@ test.describe("the company page, flags and platform insights", () => {
   }
 
   /**
-   * The screens and the sheet this slice adds (R-037), each with the
-   * headings and the surfaces its theme paints: the company page (its
-   * name and a report's card, then the flag sheet open), the dashboard's
-   * Job platforms card, Platforms, and the admin's Flagged reports.
+   * The screens and the sheet this slice adds (R-037) and the company
+   * redesign, each with the headings and the surfaces its theme paints: the
+   * company page (its name over its numbers' card, then a report's card,
+   * then the flag sheet open), the dashboard's Job platforms and Companies
+   * cards, the Companies search (its ranking), Platforms, and the admin's
+   * Flagged reports.
    */
   function themedScreens(phone: boolean): Array<{
     role: SeededRole;
@@ -1192,6 +1194,17 @@ test.describe("the company page, flags and platform insights", () => {
         role: "user",
         path: `/companies/view?id=${companyId}`,
         paint: async (page) => {
+          const name = page.getByRole("heading", { level: 1, name: COMPANY });
+          // The numbers first (Overview below md): the score's card, or
+          // the card that says there is not enough data yet.
+          const numbers = await paintOf(
+            name,
+            page
+              .locator(
+                '[data-slot="company-score"], [data-slot="company-metrics"][data-enough="false"]',
+              )
+              .first(),
+          );
           // Below md the reports are on their own tab.
           if (phone) {
             await page
@@ -1199,12 +1212,9 @@ test.describe("the company page, flags and platform insights", () => {
               .getByRole("tab", { name: /^Reports/ })
               .click();
           }
-          // The page first: its heading and a report's card.
+          // Then a report's card.
           const card = page.locator('[data-slot="company-report"]').first();
-          const onPage = await paintOf(
-            page.getByRole("heading", { level: 1, name: COMPANY }),
-            card,
-          );
+          const onPage = await paintOf(name, card);
           await card
             .getByRole("button", { name: phone ? "Report options" : "Flag" })
             .click();
@@ -1215,21 +1225,38 @@ test.describe("the company page, flags and platform insights", () => {
           );
           await sheet.getByRole("button", { name: "Cancel" }).click();
           await expect(sheet).toBeHidden();
-          return [onPage, inSheet];
+          return [numbers, onPage, inSheet];
         },
       },
       {
         role: "user",
         path: "/dashboard",
         paint: async (page) => {
-          const card = page.getByRole("region", { name: "Job platforms" });
+          // This spec's company has three users' applications: the
+          // Companies card has a company to show.
+          const platforms = page.getByRole("region", { name: "Job platforms" });
+          const companies = page.getByRole("region", { name: "Companies" });
           return [
             await paintOf(
-              card.getByRole("heading", { name: "Job platforms" }),
-              card,
+              platforms.getByRole("heading", { name: "Job platforms" }),
+              platforms,
+            ),
+            await paintOf(
+              companies.getByRole("heading", { name: "Companies" }),
+              companies,
             ),
           ];
         },
+      },
+      {
+        role: "user",
+        path: "/companies",
+        paint: async (page) => [
+          await paintOf(
+            page.getByRole("heading", { level: 1, name: "Companies" }),
+            page.getByRole("region", { name: "Most applications" }),
+          ),
+        ],
       },
       {
         role: "user",
