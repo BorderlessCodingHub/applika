@@ -65,9 +65,9 @@ const commonShape = {
   close_application: z.boolean(),
   /**
    * "Has it happened?" (ADR-0029, R-001): `yes`, `no`, or `""` (unanswered).
-   * Shown for an interview with the interview reports feature only;
-   * `occurred_required` (Add event with the feature) makes an answer
-   * required. Optional, so a form without the feature never carries them.
+   * Shown for an interview inside the log-update flow only;
+   * `occurred_required` (Add event in the flow) makes an answer required.
+   * Optional, so a form opened outside the flow never carries them.
    */
   occurred: z.enum(["", "yes", "no"]).optional(),
   occurred_required: z.boolean().optional(),
@@ -235,8 +235,8 @@ function validateClosingDate(
 }
 
 /**
- * R-001: with the interview reports feature, an interview added without an
- * answer to "Has it happened?" does not save.
+ * R-001: in the log-update flow, an interview added without an answer to
+ * "Has it happened?" does not save.
  */
 function validateOccurred(
   values: {
@@ -448,8 +448,8 @@ export function toTimelineEventPayload(
       event_type: "interview",
       interview_type: values.interview_type,
       ...base,
-      // Sent only when answered: the control shows with the interview
-      // reports feature only (R-001); left out, an edit keeps the stored one.
+      // Sent only when answered: the control shows in the log-update flow
+      // only (R-001); left out, an edit keeps the stored one.
       ...(values.occurred ? { occurred: values.occurred === "yes" } : {}),
     };
   }

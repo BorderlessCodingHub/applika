@@ -66,9 +66,9 @@ export interface TimelineEvent {
   /** ISO-8601 last-update timestamp, or null if never updated. */
   updated_at: string | null;
   /**
-   * ADR-0029, null without the interview reports feature: "Has it
-   * happened?" (null: never asked), where the stage stands on its report,
-   * and the user's own report.
+   * ADR-0029: "Has it happened?", where the stage stands on its report, and
+   * the user's own report; null for a stage never asked (an event logged
+   * before stage reports).
    */
   occurred?: boolean | null;
   report_status?: ReportStatus | null;
@@ -148,7 +148,7 @@ export interface ReportStageTypeRow {
 interface TimelineEventBodyBase {
   /** ISO-8601 calendar date (`YYYY-MM-DD`). Required. */
   event_date: string;
-  /** Interviews, with the interview reports feature: has it happened? */
+  /** Interviews: has it happened? Left out: not yet (create), kept (update). */
   occurred?: boolean;
   start_time?: string | null;
   end_time?: string | null;
