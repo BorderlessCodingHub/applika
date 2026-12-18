@@ -4,7 +4,7 @@ PRD: docs/prd/0012-job-board-fit-and-keyword-tailoring.md (Approved)
 ADRs bound:
 - 0001 layer-first, extended by 0016 (`app/worker/`). 0003 snowflake ids. 0004 ownership; foreign → 404. 0005 migrations.
 - 0007, amended by 0017: port binds clone (default) + keyword reorder (opt-in); no AI. 0009: `/cv` body gains optional field only.
-- 0010, amended by 0016: images and CD unchanged; 2 new swarm services; migrations manual. 0015 limiter untouched.
+- 0010, amended by 0016: images and CD unchanged; 2 new services; migrations manual. 0015 limiter untouched.
 - 0014: draft routes + `/cv*` only address drafts; job mark reads caller's own drafts (R-030); no read model changes.
 - 0016 (Accepted 2026-10-11): taskiq worker + one scheduler on Redis, hourly, Redis lock, own session. 0017 (Accepted 2026-10-11): keyword binding + fit.
 PRDs neighbouring: 0010 (drafts, `resolve_company`, private rows); 0007 (copy, diff R-023; R-016 superseded in part); 0000 (60, 78).
@@ -20,7 +20,7 @@ Not: CLI jobs commands, notifications, CV upload, ATS warnings, AI, other source
   `backend/CHANGELOG.md`; no ORM, route, frontend; owner merges to `main`, CD deploys, owner runs `alembic upgrade head`.
 - Release B, only after A confirmed: S3 worker + ingestion + admin; S4 fit + keyword tailoring; S5 jobs API, searches,
   job → draft; S6 frontend; S7 e2e. Before B deploy owner adds `worker` + `scheduler` services (API image, API env) to
-  the stack and sets repo vars `SWARM_WORKER_SERVICE_NAME`, `SWARM_SCHEDULER_SERVICE_NAME`.
+  production and sets the worker and scheduler service-name repo vars.
 
 ## S1 history import (one slice)
 - `git fetch ../applika-gh job_scrapping`; `git merge --no-ff e670914 -m "chore(jobs): merge job_scrapping by Ían Muliterno"`.
@@ -95,7 +95,7 @@ Module `frontend/src`, no i18n lib. Patterns: `app/(protected)/applications/cv/a
   `services/services.ts`; `tailored-cv-service.ts` `create(…, tailoring)`, `getFit`.
 - Query keys `jobs`, `job`, `job-searches`, `application-cv-fit`, `admin-job-sources`; start invalidates `jobs`, `application-drafts`.
 - Design system (none named): `frontend/AGENTS.md` "### Routing", "### Service Layer & DI", "### State Management",
-  "### Forms", "### Tailored CVs", "### Application drafts", "### UI Components", "### App shell"; ADR-0006 tokens. ui-designer.
+  "### Forms", "### Tailored CVs", "### Application drafts", "### UI Components", "### App shell"; ADR-0006 tokens.
 
 ## Contract
 - `JobFilters` `{search? ≤200, source?, tags? ≤10, min_fit? 0..100, posted_within_days? 1..15, sort='newest'|'fit', include_dismissed=false}`.
@@ -142,7 +142,7 @@ filter + save search → fits → start with master CV + keywords → reordered 
 ## Risks
 - Squash-merging S1 erases Ían's authorship: merge commit only, stated in the PR.
 - Cloudflare blocks cloudscraper: Himalayas `blocked`, RemoteOK goes on; ToS risk accepted by owner (Q3).
-- Fit rows = active jobs × base CVs, deleted on expiry; revisit past ~1M rows. Two more VPS processes: owner checks memory.
+- Fit rows = active jobs × base CVs, deleted on expiry; revisit past ~1M rows. Two more processes on the production server: owner checks memory.
 - B deployed before the services exist: CD guard skips them; jobs stay empty until the stack has them.
 
 ## Open

@@ -90,7 +90,7 @@ E2E: one spec `frontend/e2e/cv-builder.spec.ts` (new), grown per slice: create m
 - Typst/rendercv wheel for Python 3.14 missing → S4 blocked; check before starting S4; fallback pin Python 3.13 in both stages (needs owner).
 - Source Sans 3 not bundled by RenderCV/Typst wheel → silent font fallback; S4 asserts font embedded in PDF, else vendor the OFL font files beside the theme.
 - Theme templates target a RenderCV version; pin that version, upgrade needs template re-check.
-- CPU spike on VPS per render (1–3 s); threadpool + timeout; no concurrency cap in v1.
+- CPU spike on the production server per render (1–3 s); threadpool + timeout; no concurrency cap in v1.
 - Full-replace `PUT /applications` wipes `job_description` for old CLI unless `model_fields_set` used.
 - Mapping `ApplicationModel.job_description` in Release A would break SELECTs on unmigrated DB: keep model change in S3.
 - User-row lock serialises CV creates per user only; negligible contention.

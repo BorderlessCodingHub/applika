@@ -31,7 +31,7 @@ K1 history import (R0) → K2 Release A migration → K3 keyword fit + Tailor by
   - Between A and B, Himalayas and RemoteOK show as public platforms in every picker and in `/supports` (unless a same-name public platform existed; it is reused). PRD Assumption: "Each source maps to a platform visible to everyone, added by the database change."
 - **B = K3..K8.** Tag `0012-release-b` on the K8 tip. K3..K7 tips are not merge points.
   - Owner merges B only after confirming A's `alembic upgrade head` ran.
-  - Before the B deploy, the owner adds `worker` and `scheduler` to the swarm stack (image `api-latest`, the API's env; commands in ADR-0016; scheduler exactly 1 replica, worker 1 replica per plan Open 2) and sets repo vars `SWARM_WORKER_SERVICE_NAME`, `SWARM_SCHEDULER_SERVICE_NAME`. The CD guard skips missing services; jobs stay empty until both run.
+  - Before the B deploy, the owner adds `worker` and `scheduler` to production (image `api-latest`, the API's env; commands in ADR-0016; scheduler exactly 1 replica, worker 1 replica per plan Open 2) and sets the worker and scheduler service-name repo vars. The CD guard skips missing services; jobs stay empty until both run.
 - **Rollback.**
   - B: previous API image; scale `worker` and `scheduler` to 0.
   - A, only after B is rolled back: `alembic downgrade 3b78c3cd2a71` + previous image. Five tables → `*_old`, `applications.job_id` → `job_id_old`; seeded platforms stay.
@@ -406,7 +406,7 @@ Steps:
 - T054 [US2] R-019 guard: `AdminRepository.count_entity_references('platform', id)` also counts `job_sources.platform_id` (Plan corrections 13). backend/tests/integration/test_admin.py: deleting a source's platform is refused, as for a platform in use.
 - T055 [US2] Compose and CD (ADR-0016, Plan corrections 9):
   - docker-compose.yml: `worker` (`taskiq worker app.worker.broker:broker app.worker.tasks`) and `scheduler` (`taskiq scheduler app.worker.broker:scheduler app.worker.tasks`), built from `./backend`, the API's environment, `depends_on: api: condition: service_healthy` (migrations ran), `restart: unless-stopped`, no ports;
-  - .github/workflows/backend-cd.yaml deploy script: after the API update, for each of `vars.SWARM_WORKER_SERVICE_NAME` and `vars.SWARM_SCHEDULER_SERVICE_NAME`: `if [ -n "$NAME" ] && docker service inspect "$NAME" >/dev/null 2>&1; then docker service update --image <the same api-latest image> "$NAME" --force; fi`. A stack without them still deploys;
+  - .github/workflows/backend-cd.yaml deploy script: after the API update, for each of the worker and scheduler service-name repo vars: when it is set and a check finds that the service exists, run the service update to the same api-latest image. A stack without them still deploys;
   - `docker compose config -q` passes; `docker compose up -d --build --wait` → worker and scheduler running; `POST /admin/jobs/runs` → a run in `docker compose logs worker`.
 - T056 [US2] Docs:
   - backend/AGENTS.md: a new "### Background worker (ADR-0016)" section (broker, queue, lock, a session per task, no result backend, a single scheduler, the fixture scraper refused in PROD, Redis down = runs pause while the API serves); Environment Variables: `TASKIQ_BROKER_URL`, the `JOBS_*`; Essential Commands: worker and scheduler locally; the admin jobs route table; Domain: JobSource, Job, JobFitScore and their relationships; Exception Handling: `ServiceUnavailable` → 503; File Organization: `app/worker/`, `use_cases/jobs/`;
@@ -588,7 +588,7 @@ Pattern:
 - frontend/src/app/(protected)/profile/profile-page.tsx (History API instead of `router.replace` on this static export)
 - frontend/src/hooks/use-application-drafts.ts (query keys, invalidation)
 - `git show e670914:frontend/src/components/jobs/{job-filters,job-card,job-list,job-detail-sheet}.tsx`, `…:frontend/src/services/types/jobs.ts`, `…:frontend/src/services/implementations/job-service.ts`, `…:frontend/src/hooks/use-jobs.ts` (Ían; port)
-- frontend/AGENTS.md "### Routing", "### Service Layer & DI", "### State Management", "### Forms", "### Tailored CVs", "### Application drafts", "### UI Components", "### App shell"; ADR-0006 tokens; ui-designer for new components.
+- frontend/AGENTS.md "### Routing", "### Service Layer & DI", "### State Management", "### Forms", "### Tailored CVs", "### Application drafts", "### UI Components", "### App shell"; ADR-0006 tokens.
 Contract (from K5): `JobFilters`, `JobSummary`, `JobDetail`; `GET /jobs`, `GET /jobs/{id}`, `PUT | DELETE /jobs/{id}/dismissal`, `POST /applications/drafts/from-job`, `/job-searches` CRUD; 409 details 'You already have an application for this job', 'A saved search with this name already exists', 'Saved search limit reached (max 10)'.
 Steps:
 - T077 [US2] Build on integration/0012-job-board after the K5 tip.

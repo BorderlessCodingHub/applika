@@ -18,11 +18,11 @@ K1 web: flag opens the event dialog → K2 web: Add event box → K3 applika-cli
 - **One release, every ticket.** No migration, no backend change, nothing run by hand (no Alembic step; `.claude/rules/prod-release-runbook.md` 4 has nothing to split). Tag `0016-release` (annotated, local) on the K5 tip (Plan corrections 14). K1..K4 tips are not merge points.
 - **Owner before merge:** reviews K4's screenshots of both themes and confirms "as was originally" (PRD success signal; plan `## Risks`).
 - **Owner:** merges the branch into `develop` (`--no-ff`); `develop` → `main` is the owner's release. CD deploys the new frontend image. CLI: a push to `main` touching `cli/**` publishes `cli/pyproject.toml`'s version (1.1.0, never published; the owner numbers it, Plan corrections 15).
-- **Rollback.** Swarm back to the previous frontend image. Nothing in the database to undo. CLI users keep their installed version.
+- **Rollback.** Deploy the previous frontend image. Nothing in the database to undo. CLI users keep their installed version.
 - Build never waits for prod. Tags stay local. Never rewrite or force-push. An agent never touches prod or `main`, and never pushes.
 
 ### Plan corrections (checked against the code, 2026-10-19)
-1. **Plan header stale.** l.8 reads "0022 (Proposed)" and `## Open` (l.149) says the orchestrator adds "Amended by" after acceptance. ADR-0022 reads Accepted 2026-10-19; ADR-0006 l.3 already carries "Amended by: ADR-0022 (original teal palette)". K5 fixes those two plan lines, nothing else.
+1. **Plan header stale.** l.8 reads "0022 (Proposed)" and `## Open` (l.149) says the main loop adds "Amended by" after acceptance. ADR-0022 reads Accepted 2026-10-19; ADR-0006 l.3 already carries "Amended by: ADR-0022 (original teal palette)". K5 fixes those two plan lines, nothing else.
 2. **Uncommitted docs on `develop`.** PRD 0016, plan 0016, ADR-0022, ADR-0006's status line, this tasks file, and `.claude/agent-memory/` (never `.claude/agent-memory-local/`). K1 T001 commits them alone, first, on the integration branch.
 3. **Mount lines.** `applications-page.tsx` import l.43, mount l.564-570 (plan says "l.565"). The `"finalize"` action (l.62) and `handleFinalizeClick` (l.210-212) stay. The flag is `application-item.tsx` l.206-214.
 4. **None shows no other fields.** `TimelineEventFormFields` always renders the date slot (l.116) and the notes slot (l.162). Close + None → the form passes `null` for both. `timeline-event-form-fields.tsx` stays unchanged (pinned by `timeline-port.test.ts`). The `none` branch validates nothing. Why: `finalize-dialog.tsx` l.94-98, a stale value in an unmounted field never blocks the close.

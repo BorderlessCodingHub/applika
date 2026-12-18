@@ -87,7 +87,7 @@ K1 S1 migration (Release A) → K2 S2 backend: connect, conflict, disconnect, fa
 - The K2..K4 tips are not merge points. The K5 tip is the Release B boundary, tagged `0009-release-b` (local).
 - Merge order: the owner merges the `0009-release-a` tip into `develop` → release → `alembic upgrade head` in the API container → restart → confirm. Then the owner merges the `0009-release-b` tip. Build never waits for prod; merge does.
 - Tags stay local. Never rewrite or force-push the branch.
-- Before Release B deploys, the owner sets the Discord env on the swarm stack and registers the redirect URI in the Discord Developer Portal (K5 T078).
+- Before Release B deploys, the owner sets the Discord env in production and registers the redirect URI in the Discord Developer Portal (K5 T078).
 
 ### Plan corrections (checked against the code on 2026-09-23)
 - **Migration head:** at branch time the head is `c1d9f4a7b3e6` (`tailored_cv_base_snapshot`). The plan's `a1b2c3d4e5f7` is stale; re-check at K1 start. `backend/tests/integration/test_timeline_contract_migration.py::test_only_one_head` pins `c1d9f4a7b3e6`, so K1 T004 moves the pin.
@@ -100,7 +100,7 @@ K1 S1 migration (Release A) → K2 S2 backend: connect, conflict, disconnect, fa
 - **Feedback test:** no integration test posts `/feedbacks` today. K3 adds `backend/tests/integration/test_user_feedback.py` (new) to prove that the route passes `c_user.discord_id` (R-015).
 - **CLI changelog:** `/users/me` is a CLI route, so the additive `discord_linked` goes in both changelogs (.claude/rules/changelogs.md 3). `cli/CHANGELOG.md` has had no `[Unreleased]` section since 1.0.0, so K2 opens one.
 - **CLI version:** the CLI is at 1.0.0. The R-019 checks cover `whoami` on 0.1.4, 0.2.0 and 1.0.0.
-- **ty baseline:** the rule baseline is 171 and only ratchets down. 20 was measured on 2026-09-19 (backend-qa memory). A slice never raises the total, and every file a slice creates or changes is clean.
+- **ty baseline:** the rule baseline is 171 and only ratchets down. 20 was measured on 2026-09-19. A slice never raises the total, and every file a slice creates or changes is clean.
 - **Frontend stack:** the frontend is Tailwind 4 + shadcn new-york (`frontend/AGENTS.md`); the stack table in the workspace AGENTS.md is stale.
 - **E2E Disconnect:** K4 T064 clears the seeded `e2e-discord` link. The seed re-sets `discord_id` on every upsert. The spec runs as `test.describe.serial` with Disconnect last.
 - **Rollback:** the K1 downgrade drops `discord_id`, which is allowed because this revision created it. A rollback past Release A loses the links written since Release B; users relink.
@@ -1297,7 +1297,7 @@ Steps:
   - Both themes, desktop and mobile.
 - T159 Record at slice close:
   - The K10 tip is Release B; tag it `0009-release-b`. The owner merges it only after confirming that A2 ran in prod.
-  - Before deploy, the owner sets these on the swarm stack:
+  - Before deploy, the owner sets these in production:
     - `DISCORD_CLIENT_ID`;
     - `DISCORD_CLIENT_SECRET`;
     - `DISCORD_TOKEN_ENCRYPTION_KEY`: a new Fernet key, backed up with the stack secrets;
