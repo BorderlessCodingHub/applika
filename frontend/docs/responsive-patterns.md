@@ -39,7 +39,7 @@ export function XPage() {
 ```
 
 - The desktop body is renamed (`XDesktopPage`) and left unchanged.
-- The phone file holds the designer's presentational `XScreenView` (props
+- The phone file holds the presentational `XScreenView` (props
   in, board out) and the wired `XScreen` on the same hooks.
 - Pure logic goes to `src/lib` so both widths share it.
 - A `FeatureGate` wraps BOTH branches: the phone branch never sends a gated

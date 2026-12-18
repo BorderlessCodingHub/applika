@@ -13,7 +13,7 @@ import { formatSalary } from "@/components/applications/application-format";
  * The amount's own grouping (`amount()`) is built with the SAME
  * `Intl.NumberFormat(undefined, …)` call `formatSalary` uses internally,
  * rather than a hardcoded "50,000" — so this test asserts the ISO-code
- * behaviour under test, not this machine's locale (frontend-qa nit).
+ * behaviour under test, not this machine's locale (QA nit).
  */
 function amount(value: number): string {
   return new Intl.NumberFormat(undefined, {

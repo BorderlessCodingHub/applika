@@ -48,7 +48,7 @@ Read this before changing the job board, a beta gate (`FeatureKey`, `FeatureGate
 - **Draft / Applied.** `JobStatusBadge` links "Draft" to
   `/applications/new-with-cv?id=<id>` and "Applied" to
   `/applications?focus=<id>` (`jobApplicationHref`). "Start application" is
-  rendered ALWAYS, beside the badge (orchestrator decision):
+  rendered ALWAYS, beside the badge (build decision):
   starting again is how AC8's "offers to open the one that exists" is
   reached.
   That holds with `cvs`; without it (PRD 0015) there is no Start and "Draft"

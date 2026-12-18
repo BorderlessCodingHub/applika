@@ -19,7 +19,7 @@ BIGINT_MAX = 9223372036854775807
 
 MAX_LABEL_LENGTH = 100
 
-#: ``re.ASCII`` is load-bearing here (backend-qa finding B2): without it
+#: ``re.ASCII`` is load-bearing here (QA finding B2): without it
 #: ``\d`` and ``\w`` also match non-ASCII digit/letter code points (e.g.
 #: Arabic-Indic digits), which ``int()`` silently normalizes to their ASCII
 #: value - a non-ASCII "digit" id would otherwise pass validation and reach

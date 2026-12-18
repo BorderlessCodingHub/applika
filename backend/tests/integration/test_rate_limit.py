@@ -391,7 +391,7 @@ async def test_window_setting_is_actually_read(
     The bound is on the window INDEX (``int(now // window)``), not on the
     header/TTL values directly: those alone are clock-dependent (a
     hard-coded 60 still produces small values near a minute boundary,
-    backend-qa measured about a 9% flake rate asserting on them directly).
+    QA measured about a 9% flake rate asserting on them directly).
     A window of 5 buckets ``now`` about 12x finer than a window of 60, so
     comparing the actual key's index against one computed with the real
     window catches a hard-coded 60 at every second of the minute.

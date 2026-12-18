@@ -125,7 +125,7 @@ link still works; static export, no rewrite).
   `updateJobSource(id, {is_enabled})` (a strict bool, `extra=forbid`),
   `startJobRun()`. `use-admin.ts`: key `["admin", "job-sources"]`
   (`ADMIN_JOB_SOURCES_KEY`).
-- The ui-designer components are `components/admin/job-sources-table.tsx`
+- The presentational components are `components/admin/job-sources-table.tsx`
   (loading/error/empty/ready, one row per source: Source | On | Last run |
   Status | Found | Saved | Listed jobs | Last error, the table scrolling in its
   own focusable region), `job-run-controls.tsx` (`JobSourcesHeader`: h1, Run
@@ -221,7 +221,7 @@ tab "Features" (lucide `FlaskConical`, after Jobs) in `admin-nav.tsx`.
   the components show the server's `detail` in place. Only
   `useSetFeatureOptOut` toasts (`getApiError`), since the switch has no error
   slot.
-- **The ui-designer components are `components/admin/feature-*.tsx` and
+- **The presentational components are `components/admin/feature-*.tsx` and
   `feature-copy.ts`** (every word, `formatFeatureDate`, `featureHref`). Their
   promise callbacks (`onConfirm`, `onRemove`, `onAdd`) resolve with nothing
   on success, with the server's string `detail` to show it verbatim, and

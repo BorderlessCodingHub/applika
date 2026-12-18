@@ -30,7 +30,7 @@ let hookState: {
 // `supports` value (real `useApplications` proxies it straight from
 // `useSupports()`) — mutable so a test can simulate it arriving late,
 // same as the real world where `ApplicationItem` renders `null` until it
-// resolves (frontend-qa B2).
+// resolves (QA B2).
 let supportsReady = true;
 
 vi.mock("@/hooks/use-applications", () => ({
@@ -589,7 +589,7 @@ describe("ApplicationsPage — ?focus= (R-011)", () => {
     expect(toastInfoMock).not.toHaveBeenCalled();
   });
 
-  it("hiding then reshowing the row does not re-steal scroll/focus a second time (frontend-qa B1)", async () => {
+  it("hiding then reshowing the row does not re-steal scroll/focus a second time (QA B1)", async () => {
     const scrollSpy = scrollIntoContainerMock;
     searchParams = new URLSearchParams("focus=app-1");
     setHookState({ filtered: [focusApplication()] });
@@ -618,7 +618,7 @@ describe("ApplicationsPage — ?focus= (R-011)", () => {
     scrollSpy.mockClear();
   });
 
-  it("scrolls once `supports` arrives, even if it resolves after the list (frontend-qa B2)", async () => {
+  it("scrolls once `supports` arrives, even if it resolves after the list (QA B2)", async () => {
     const scrollSpy = scrollIntoContainerMock;
     searchParams = new URLSearchParams("focus=app-1");
     supportsReady = false;
@@ -649,7 +649,7 @@ describe("ApplicationsPage — ?focus= (R-011)", () => {
     scrollSpy.mockClear();
   });
 
-  it("a load error never reads as 'not in the cycle', and a successful retry still resolves it (frontend-qa B3)", async () => {
+  it("a load error never reads as 'not in the cycle', and a successful retry still resolves it (QA B3)", async () => {
     searchParams = new URLSearchParams("focus=app-1");
     setHookState({ isError: true, filtered: [] });
 
