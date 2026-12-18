@@ -9,7 +9,7 @@ let's implement a rate limiter to the api using redis, currently we dont have an
 limiter today. Redis already backs refresh tokens, the GitHub token cache and the OAuth/link nonces
 (`backend/app/config/redis.py`, ADR-0002). The limiter touches every route, including
 the routes that installed `applika-cli` versions call (ADR-0009). It also touches the deploy, because
-the client address has to survive the Docker Swarm hop (ADR-0010). Selected: "Per user, per IP fallback
+the client address has to survive the proxy hop (ADR-0010). Selected: "Per user, per IP fallback
 (Recommended)" and "Config defaults + 429 (Recommended)".
 
 ## Decision
@@ -22,11 +22,11 @@ the client address has to survive the Docker Swarm hop (ADR-0010). Selected: "Pe
 - The client IP is the connection address as uvicorn resolves it. uvicorn honours
   `X-Forwarded-For` only from the proxies listed in `FORWARDED_ALLOW_IPS`. The limiter never reads
   the raw header, because anyone can forge it.
-- The trusted proxy in production is Traefik on the VPS swarm. The owner: "this app runs in a vps with
-  traefik". `FORWARDED_ALLOW_IPS` is the subnet of the overlay network Traefik uses to reach the
-  API, and the owner sets it in the stack env at deploy. The subnet comes from
-  `docker network inspect <traefik-network> --format '{{(index .IPAM.Config 0).Subnet}}'`. Until it
-  is set, the stack runs `RATE_LIMIT_AUTH` raised (e.g. 600).
+- The trusted proxy in production is Traefik, Coolify's proxy (ADR-0034). `FORWARDED_ALLOW_IPS` is
+  the subnet of the Docker network Traefik uses to reach the API, and the owner sets it in the API
+  resource's environment in Coolify. The subnet comes from
+  `docker network inspect <proxy-network> --format '{{(index .IPAM.Config 0).Subnet}}'` on the
+  server. Until it is set, the API runs with `RATE_LIMIT_AUTH` raised (e.g. 600).
 - Two buckets, counted separately: `/auth/*` uses `RATE_LIMIT_AUTH` (default 10), and every other
   route uses `RATE_LIMIT_DEFAULT` (default 120). Both count within one fixed window of
   `RATE_LIMIT_WINDOW_SECONDS` (default 60). `RATE_LIMIT_ENABLED` (default true) switches the limiter
@@ -48,15 +48,15 @@ the client address has to survive the Docker Swarm hop (ADR-0010). Selected: "Pe
 - A signed-in user's web tabs, devices and CLI share one quota. Two users behind one IP address do
   not share a quota while they are signed in.
 - Requests without a session share their IP's quota. Without `FORWARDED_ALLOW_IPS`, uvicorn sees
-  Traefik's overlay address for every request, and all anonymous traffic lands in one bucket,
+  Traefik's address on the proxy network for every request, and all anonymous traffic lands in one bucket,
   including sign-in and session refresh. Deploy order (plan 0011, `## Release`):
   1. Raise `RATE_LIMIT_AUTH`.
-  2. Set `FORWARDED_ALLOW_IPS` to the Traefik overlay subnet.
+  2. Set `FORWARDED_ALLOW_IPS` to the proxy network's subnet.
   3. Check that the request log `client_ip` shows real, varying addresses.
   4. Drop the raise.
-- If Traefik's own ports are published through the swarm ingress mesh instead of `mode: host`,
-  Traefik itself sees ingress addresses and forwards them. The check in step 3 catches this. The fix
-  is to publish Traefik's ports in `mode: host`, and until then `RATE_LIMIT_AUTH` stays raised.
+- If the request log still shows the proxy network's addresses, `FORWARDED_ALLOW_IPS` does not
+  cover the address Traefik connects from. The check in step 3 catches this, and until it passes
+  `RATE_LIMIT_AUTH` stays raised.
 - The web app must treat a 429 on `GET /auth/refresh` as temporary. Today any refresh error signs
   the user out (`frontend/src/contexts/auth-context.tsx`).
 - Installed CLIs show the 429 `detail` through their normal error path. They do not retry.
@@ -95,4 +95,4 @@ the client address has to survive the Docker Swarm hop (ADR-0010). Selected: "Pe
 
 ## Open questions
 
-- None. The proxy question was closed on 2026-09-26: it is Traefik, and its overlay subnet goes into `FORWARDED_ALLOW_IPS` at deploy.
+- None. The proxy question was closed on 2026-09-26: it is Traefik, and the subnet of its network to the API goes into `FORWARDED_ALLOW_IPS`.

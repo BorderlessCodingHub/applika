@@ -30,7 +30,7 @@ flowchart LR
     browser["Browser"]
     mcp["AI app<br/>(MCP client)"]
 
-    subgraph vps["Coolify · Borderless server"]
+    subgraph coolify["Coolify · Borderless server"]
         traefik["Coolify proxy (Traefik)<br/>TLS: Let's Encrypt"]
         web["applika-app<br/>nginx + Next.js static export"]
         api["applika-api<br/>FastAPI + uvicorn"]
@@ -387,7 +387,7 @@ flowchart LR
     browser["Browser"] --> traefik["Coolify proxy (Traefik)"]
     mcp["AI app<br/>(MCP client)"]:::new --> traefik
 
-    subgraph vps["Coolify · Borderless server"]
+    subgraph coolify["Coolify · Borderless server"]
         traefik -- "/api" --> api["api"]
         traefik --> web["web"]
         api --> redis[("Redis")]

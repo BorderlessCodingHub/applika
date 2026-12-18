@@ -16,8 +16,6 @@ On roles and plans: no AI integration, no subscriptions, no ATS checking and no 
 
 On gates: "the better of two worlds, i also want frontend tests and e2e tests with real application stack"
 
-On production: "applika project runs in a vps with docker swarm, there ir no CD automation, once the image is published in docker hub, I upgrade the swarm stack to use the latest version, docker exec in api image, i run alembic upgrade and then restart the api container."
-
 Selected options: order "Identity → CV → steps → Discord"; "Keep Applika name + logo"; "Keep light+dark; restyle landing"; "Upgrade in the identity feature"; "Link now, Discord login later"; full product and schema convergence (ADR 0007); "Converge, as a late feature" (single image); "Suffix `_old`"; "Compat layer + new CLI".
 
 ## Problem
@@ -44,7 +42,7 @@ Selected options: order "Identity → CV → steps → Discord"; "Keep Applika n
 - `backend`: FastAPI, layer-first clean architecture, Snowflake ids, Postgres 16, Redis. 14 migrations, head `a1b2c3d4e5f7`.
 - `frontend`: Next.js 16 static export, React 18.3, Tailwind 3.4, shadcn default, teal HSL palette, light and dark, header navigation, landing page.
 - `cli`: `applika-cli` 0.1.4 on PyPI.
-- Deploy: two images on a Docker Swarm VPS, deployed by CD on push to `main`. Alembic runs by hand afterwards. Owner: "yes, there is a cd automation, but not for migrations".
+- Deploy: two images, deployed by CD on push to `main`. Alembic runs by hand afterwards. Owner: "yes, there is a cd automation, but not for migrations".
 - As-built modules: PRD 0001 to PRD 0005 in `docs/prd/`.
 - No CV feature. No Discord account. Discord is used only for outbound webhooks.
 
