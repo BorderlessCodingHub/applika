@@ -29,7 +29,7 @@ i would like to lock the cv builder and applications cv's in a feature flag just
 - (2026-10-17) Q: ADR-0018 says only admins write a beta list, and the beta rule starts every feature with an empty list. How do current CV users keep access? → A: "New ADR amends 0018 (Recommended)" (ADR-0021: a feature that already shipped may be gated later, and its first release fills the list with its current users).
 - (2026-10-17) Q: How many releases? → A: "Two releases (Recommended)".
 - (2026-10-17) Q: A draft cannot finish without a CV copy. What does "cvs" cover? → A: "cvs gates drafts too (Recommended)" — the new application with CV flow and the Drafts tab; on the job board, "Start application", the master CV invitation and the fit need both "jobs" and "cvs".
-- (2026-10-17) Orchestrator, checked on PyPI: only applika-cli 0.1.1 to 0.1.4 were ever published; 0.2.0 and 1.x never were.
+- (2026-10-17) The main loop, checked on PyPI: only applika-cli 0.1.1 to 0.1.4 were ever published; 0.2.0 and 1.x never were.
 
 ## Supersedes
 

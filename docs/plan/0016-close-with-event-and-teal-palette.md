@@ -17,7 +17,7 @@ Not: backend change, migration, edit-closes, 0.1.4 route/body change, fonts/radi
 
 ## Releases
 One release, no migration, nothing run by hand (runbook: no Alembic step). CD deploys the frontend image; the CLI ships
-in the next applika-cli publish. ADR-0022 accepted at sign-off. Rollback: swarm back to the previous frontend image.
+in the next applika-cli publish. ADR-0022 accepted at sign-off. Rollback: deploy the previous frontend image.
 
 ## Data
 none.

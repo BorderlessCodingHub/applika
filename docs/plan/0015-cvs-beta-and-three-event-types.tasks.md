@@ -260,7 +260,7 @@ Pattern:
 - frontend/src/app/(protected)/applications/applications-page.tsx archived-cycle branch l.487-491 (no Tabs)
 - frontend/src/hooks/use-application-cv-fit.ts (`enabled` gate)
 - frontend/e2e/beta-features.spec.ts (two contexts, `openAs`, `addByUsername`, `afterAll` cleanup), e2e/support/auth.ts
-- frontend/AGENTS.md "### Beta features", "### Application Timeline"; ui-designer; ADR-0006 tokens
+- frontend/AGENTS.md "### Beta features", "### Application Timeline"; ADR-0006 tokens
 Contract (from K2): `GET /users/me/features` → `{features: [{key: "jobs"|"cvs", stage}]}`; without `cvs` every base-CV, application-CV and draft route → 404 `{"detail": "Not Found"}`; `GET /jobs*` without `cvs` → `best_fit: null`, `fits: []`; timeline `event_type` ∈ `interview|offer|denied`, else 422.
 Steps:
 - T023 [US1] Build on `integration/0015-cvs-beta-and-three-event-types` after the K2 tip.
@@ -312,7 +312,7 @@ AC:
 ## K4 — applika-cli: timeline add and edit offer interview, offer and denied only   side: cli   covers: R-016   deps: K2
 Goal: `applications timeline add` and `edit` take `--type interview|offer|denied` only; note and feedback are gone from the enum, the help, the docs and the skill, with a changelog entry under Unreleased.
 Owner's words: "i would like to lock the cv builder and applications cv's in a feature flag just like jobs, sobre event types, i would like to also remove the types "notes" and "feedback", keeping only "interview", "offer" and "denied""
-Clarified: "cli version 1.x.x was never released, just remove the options to create note and feedback event's"; orchestrator, checked on PyPI: only applika-cli 0.1.1 to 0.1.4 were ever published. Assumption: the command-line version that drops note and feedback is numbered at release; its changelog entries go under "Unreleased".
+Clarified: "cli version 1.x.x was never released, just remove the options to create note and feedback event's"; the main loop, checked on PyPI: only applika-cli 0.1.1 to 0.1.4 were ever published. Assumption: the command-line version that drops note and feedback is numbered at release; its changelog entries go under "Unreleased".
 Covers: R-016
 Release: B. Plan: docs/plan/0015-cvs-beta-and-three-event-types.md `## CLI`, `## Tests` (CLI). Tasks: docs/plan/0015-cvs-beta-and-three-event-types.tasks.md (Plan corrections 10, 11, 14)
 Touch:
