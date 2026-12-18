@@ -19,9 +19,9 @@ gives the report's kind (an edit changed it after the report was checked).
 
 The company page (ADR-0029, the one exception to ADR-0004, content only)
 reads the *visible* reports of a public company: not skipped, not hidden
-by flags, not removed, and of the kind their event has now (a user without
-the feature who changes an event's type keeps a report of the old kind,
-which describes a stage that is no longer there). Its rows carry no
+by flags, not removed, and of the kind their event has now (an event
+whose type changed after its report keeps a report of the old kind, which
+describes a stage that is no longer there). Its rows carry no
 author, no event or application id, no date but the month, no snowflake
 id. A flag and an admin's ruling lock the report's row first, so the open
 flags they count are the committed ones.

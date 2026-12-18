@@ -60,7 +60,6 @@ def test_the_reports_part_always_ask_never_force():
     assert '`pending`: it happened' in text
     assert 'REFUSE' in text
     assert 'stage_type` is one of `technical`, `final`, `other`.' in text
-    assert 'reports:start' not in text
 
 
 def test_the_type_table_comes_from_the_caller_on_every_request():

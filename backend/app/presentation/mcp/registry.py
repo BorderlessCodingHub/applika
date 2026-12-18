@@ -81,14 +81,7 @@ class McpTool:
         schema = self.input_model.model_json_schema()
         if self.input_schema_hook is not None:
             schema = self.input_schema_hook(schema)
-        return for_caller(schema, caller, enums=True)
-
-    def output_schema_for(
-        self, caller: McpCaller | None = None
-    ) -> dict[str, Any] | None:
-        if self.output_schema is None:
-            return None
-        return for_caller(self.output_schema, caller, enums=False)
+        return for_caller(schema, caller)
 
     def annotations(self) -> types.ToolAnnotations:
         if self.scope is McpScope.READ:
@@ -108,7 +101,7 @@ class McpTool:
             title=self.title,
             description=self.description,
             inputSchema=self.input_schema(caller),
-            outputSchema=self.output_schema_for(caller),
+            outputSchema=self.output_schema,
             annotations=self.annotations(),
         )
 
@@ -124,45 +117,13 @@ def _set_enum(prop: dict[str, Any], keys: Sequence[str]) -> None:
             branch['enum'] = list(keys)
 
 
-def _refs(node: Any) -> set[str]:
-    found: set[str] = set()
-    if isinstance(node, dict):
-        ref = node.get('$ref')
-        if isinstance(ref, str) and ref.startswith('#/$defs/'):
-            found.add(ref.removeprefix('#/$defs/'))
-        for value in node.values():
-            found |= _refs(value)
-    elif isinstance(node, list):
-        for value in node:
-            found |= _refs(value)
-    return found
-
-
-def _drop_unused_defs(schema: dict[str, Any]) -> None:
-    defs = schema.get('$defs')
-    if not isinstance(defs, dict):
-        return
-    while True:
-        used = _refs({k: v for k, v in schema.items() if k != '$defs'})
-        for definition in defs.values():
-            used |= _refs(definition)
-        unused = [name for name in defs if name not in used]
-        if not unused:
-            break
-        for name in unused:
-            del defs[name]
-    if not defs:
-        del schema['$defs']
-
-
 def for_caller(
-    schema: dict[str, Any],
-    caller: McpCaller | None,
-    enums: bool,
+    schema: dict[str, Any], caller: McpCaller | None
 ) -> dict[str, Any]:
-    """``schema`` as this caller sees it: on an input (``enums``), the
-    active interview types and report stage types as the enums of
-    ``interview_type`` and ``stage_type``. No caller: as built."""
+    """An input ``schema`` as this caller sees it: the active interview
+    types and report stage types as the enums of ``interview_type`` and
+    ``stage_type``. No caller: as built. Output schemas are the same for
+    every caller (ADR-0033)."""
     if caller is None:
         return schema
     schema = copy.deepcopy(schema)
@@ -177,15 +138,14 @@ def for_caller(
             return
         props = node.get('properties')
         if isinstance(props, dict):
-            if enums and type_keys and 'interview_type' in props:
+            if type_keys and 'interview_type' in props:
                 _set_enum(props['interview_type'], type_keys)
-            if enums and caller.stage_types and 'stage_type' in props:
+            if caller.stage_types and 'stage_type' in props:
                 _set_enum(props['stage_type'], caller.stage_types)
         for value in node.values():
             walk(value)
 
     walk(schema)
-    _drop_unused_defs(schema)
     return schema
 
 

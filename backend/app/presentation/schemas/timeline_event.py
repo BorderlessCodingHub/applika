@@ -29,11 +29,10 @@ The write body is validated in cross-field passes (``model_validator``, mode
   absent keys are always fine. ``TimelineEventOut`` omits the three keys
   entirely (not just nulls them) when ``event_type`` is not ``interview``.
 
-* **Occurred** (ADR-0029): "Has it happened?", for a user with the
-  interview reports feature. The use case refuses it without the feature
-  (422 GEN-1003) and off an interview (422 EVT-1011). The answer carries
-  ``occurred``, ``report_status`` and the user's own ``report`` (null
-  without the feature).
+* **Occurred** (ADR-0029, every user since ADR-0033): "Has it happened?".
+  The use case refuses it off an interview (422 EVT-1011). The answer
+  carries ``occurred``, ``report_status`` and the user's own ``report``
+  (null for an event logged before stage reports).
 
 Create and update carry the **full** event (a PUT replaces, it does not
 patch) because every rule is cross-field on ``event_type``. The same rules
@@ -167,8 +166,7 @@ class TimelineEventCreate(_TimelineEventWrite):
 
     occurred: bool | None = Field(
         default=None,
-        description='Interview events, with the interview reports feature: '
-        'has it happened? Left out: not yet.',
+        description='Interview events: has it happened? Left out: not yet.',
     )
 
 
@@ -177,8 +175,8 @@ class TimelineEventUpdate(_TimelineEventWrite):
 
     occurred: bool | None = Field(
         default=None,
-        description='Interview events, with the interview reports feature: '
-        'has it happened? Left out: the stored answer is kept.',
+        description='Interview events: has it happened? Left out: the '
+        'stored answer is kept.',
     )
 
 
@@ -203,7 +201,7 @@ class TimelineEventFields(BaseSchema):
     salary_currency: Currency | None = None
     created_at: datetime
     updated_at: datetime | None = None
-    # ADR-0029: null for a user without the interview reports feature.
+    # ADR-0029: null for an event logged before stage reports.
     occurred: bool | None = None
     report_status: ReportStatus | None = None
     report: OwnReport | None = None

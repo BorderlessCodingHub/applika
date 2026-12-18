@@ -37,7 +37,7 @@ class PendingAnswerDTO(BaseModel):
 
 
 class ReportRequestDTO(BaseModel):
-    """What one timeline write carries for the reports feature.
+    """What one timeline write carries for the stage reports.
 
     ``report`` answers the event written; ``pending`` an earlier
     stage still due.

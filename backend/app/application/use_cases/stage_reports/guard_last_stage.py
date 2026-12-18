@@ -1,6 +1,6 @@
 """The rule that keeps a due stage from being passed by (ADR-0029, R-028).
 
-With the reports feature, adding an event or closing an open application
+For every user (ADR-0033), adding an event or closing an open application
 is refused while the last stage on the timeline has no answer (logged as
 not happened, or happened with neither a report nor a skip), unless the
 same write answers it. An earlier stage still due never blocks.

@@ -880,8 +880,9 @@ class TimelineEventModel(BaseMixin, Base):
         SalaryPeriodType(), nullable=True
     )
     # Has the stage happened (ADR-0029, revision ``8064c71d218a``)? NULL:
-    # never asked (an event logged without the reports feature, or before
-    # it); an interview answers it, an offer or denied event is ``true``.
+    # never asked (an event logged before stage reports, or before the
+    # user had them, ADR-0033); an interview answers it, an offer or denied
+    # event is ``true``.
     occurred: Mapped[bool | None] = mapped_column(sa.Boolean, nullable=True)
 
     application: Mapped[ApplicationModel] = relationship(
