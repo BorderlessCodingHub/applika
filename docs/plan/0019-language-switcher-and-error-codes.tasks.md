@@ -11,7 +11,7 @@ K1 (KODI-082) backend codes + catalog → K2 (KODI-083) web i18n core + switcher
 - **Sides.** Backend, then frontend: the web's error lookup keys on K1's codes and K2's `messages.test.ts` reads K1's `docs/error-codes.md`. No `## Data` (plan: none), so no foundation ticket.
 - **Switcher.** Ported and tested in K2, mounted nowhere; mounted in K4, the last story slice (plan Scope). No beta gate, so nothing half-translated may reach `main`: no ticket tip is a merge point, only the K5 tag.
 - **deps:** K1 none; K2 = K1; K3 = K2; K4 = K3; K5 = K4.
-- **Branch (owner, via the orchestrator 2026-10-31).** One integration branch, `labs01-145`, the branch checked out in `applika/`. Every ticket is built on it, one after another, `--no-branch`. K1 T001 commits the planning docs first.
+- **Branch (owner, via the main loop 2026-10-31).** One integration branch, `labs01-145`, the branch checked out in `applika/`. Every ticket is built on it, one after another, `--no-branch`. K1 T001 commits the planning docs first.
 - **AC.** PRD requirement text verbatim, `R-nnn` prefix dropped. PRD 0019 ends each requirement with a source in parentheses (owner quote or clarification); the AC is the requirement sentence(s) without that trailing source, which stays traceable through the `R-nnn` on the covers line (0018 precedent). Edge-case ACs carry `(PRD 0019 edge case)`; rule ACs `(.claude/rules/<file> <n>)`. A ticket carrying one half of a requirement says so on its covers line.
 - **No beta gate (ADR-0025 "Beta exception", owner "No gate, everyone at once").** No `FeatureKey`, no seed row, no `require_feature`, no `add_slash_twins`, no `useHasFeature`/`FeatureGate`. Not a `.claude/rules/beta-features.md` breach.
 - **No ticket keys** in code, docs, commits or changelogs (`.claude/rules/branches-and-commits.md` 2, `.claude/rules/changelogs.md` 5). This file carries K-labels only.
@@ -275,7 +275,7 @@ Touch:
 Pattern:
 - frontend/src/components/theme-toggle.tsx and its two mounts (header control placement)
 - frontend/e2e/devices.spec.ts (serial spec that cleans up after itself); frontend/e2e/shell-responsive.spec.ts (320px geometry)
-- ui-designer; ADR-0022 tokens (`src/app/globals.css`)
+- ADR-0022 tokens (`src/app/globals.css`)
 Contract: none new.
 Steps:
 - T039 [US1] Build on `labs01-145` after the K3 tip.
@@ -289,7 +289,7 @@ Steps:
   - frontend/src/components/landing/landing-header.tsx l.26 (also `/cookie-policy` through `(public)/layout.tsx`);
   - a top-right slot of its own in frontend/src/app/login/login-page.tsx and frontend/src/app/cli/code/cli-code-page.tsx;
   - the `landing` variant mounted nowhere; inside the `z-30` header and the `z-40` landing header, no portal (frontend/AGENTS.md "Stacking contract").
-- T046 [US1] [US5] ui-designer pass: the toggle in its four places, both themes, desktop and 320px (no sideways scroll, header still fits); pt-BR on the rail, tabs, table headers, dialogs of K4's screens.
+- T046 [US1] [US5] UI pass: the toggle in its four places, both themes, desktop and 320px (no sideways scroll, header still fits); pt-BR on the rail, tabs, table headers, dialogs of K4's screens.
 - T047 [P] [US1] [US5] Vitest: header and landing header render `LanguageToggle` `default`; login and terminal code slots; an admin screen and a jobs screen in pt-BR; the CV preview text stays English under pt-BR; every existing word test green on `en`.
 - T048 [US1] [US2] [US3] [US4] [US5] E2E frontend/e2e/language.spec.ts (new, serial), real stack:
   - context `locale: "pt-BR"`: landing in Portuguese, `html[lang="pt-BR"]`; the toggle on landing, `/cookie-policy` (NEXT_LOCALE row), `/login`, `/cli/code`;

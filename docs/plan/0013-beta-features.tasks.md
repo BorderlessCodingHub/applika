@@ -23,7 +23,7 @@ K1 Release A migration → K2 backend: access rule, jobs gate, /users/me/feature
   - Old code on the new schema: three new tables, one seed row; the old ORM maps none.
 - **B = K2..K5.** Tag `0013-release-b` on the K5 tip. K2..K4 tips are not merge points.
   - `develop` holds 0012 B + 0013 B. **0012 B never reaches `main` without 0013 B, or every user sees jobs.**
-  - Owner merges `develop` into `main` only after A's `alembic upgrade head` is confirmed. 0012 B prerequisites still stand (worker + scheduler swarm services, `SWARM_WORKER_SERVICE_NAME` / `SWARM_SCHEDULER_SERVICE_NAME`).
+  - Owner merges `develop` into `main` only after A's `alembic upgrade head` is confirmed. 0012 B prerequisites still stand (worker + scheduler services, the worker and scheduler service-name variables).
   - After deploy: only admins see Jobs. The owner enrols users at `/admin/features`.
 - **Rollback.** B: previous API + web image. A, only after B is rolled back: `alembic downgrade b28d5134631f` + previous image; three tables → `*_old`, rows kept.
 - Build never waits for prod; merge does. Tags stay local. Never rewrite or force-push. An agent never touches prod or `main`.
@@ -266,7 +266,7 @@ Pattern:
 - frontend/src/components/layout/nav.ts `navItemsFor` (the admin filter)
 - frontend/src/hooks/use-application-cv-fit.ts (`enabled` gate)
 - frontend/src/app/not-found.tsx (the words)
-- frontend/AGENTS.md "### App shell", "### Routing", "### Service Layer & DI", "### State Management", "### UI Components"; ADR-0006 tokens; ui-designer
+- frontend/AGENTS.md "### App shell", "### Routing", "### Service Layer & DI", "### State Management", "### UI Components"; ADR-0006 tokens
 - .claude/rules/migration-tests.md, .claude/rules/non-destructive-migrations.md (rule shape: Applies, numbered list, Why, Verify); docs/adr/0018-beta-features-registry-and-allowlist.md `## Consequences`
 Contract (from K2): `GET /users/me/features` → `{features: [{key: "jobs", stage: "beta"|"general"}]}`; gated routes 404 `{"detail": "Not Found"}`; `tailoring: "keywords"` → 422 'Unknown tailoring option'.
 Steps:
@@ -283,7 +283,7 @@ Steps:
   - the words of app/not-found.tsx move to components/layout/not-found-message.tsx (new), used by app/not-found.tsx and the gate, sized for the shell (Plan corrections 7);
   - components/features/feature-gate.tsx (new): children with the feature; spinner while loading; else the not-found message;
   - wraps app/(protected)/jobs/jobs-page.tsx and jobs/view/job-view-page.tsx; no job request goes out without the feature.
-- T035 [US6] components/features/beta-badge.tsx (new), ui-designer, ADR-0006 tokens: the word "Beta", never colour alone; on the Jobs nav entry and next to the h1 of both jobs pages while `stage === "beta"`; gone in general (R-026).
+- T035 [US6] components/features/beta-badge.tsx (new), ADR-0006 tokens: the word "Beta", never colour alone; on the Jobs nav entry and next to the h1 of both jobs pages while `stage === "beta"`; gone in general (R-026).
 - T036 [US1] CV page and draft step (R-019):
   - app/(protected)/applications/cv/application-cv-page.tsx, applications/new-with-cv/new-with-cv-page.tsx, components/application-drafts/draft-cv-step.tsx: pass `onTailorByKeywordsChange` and render `CvFitPanel` only with `jobs`;
   - `useApplicationCvFit(id, enabled && has)`: no `/cv/fit` request without it;
@@ -334,7 +334,7 @@ Touch:
 - frontend/src/hooks/use-admin.ts
 - frontend/src/app/(protected)/admin/features/page.tsx, features-page.tsx, features-page.test.tsx (new)
 - frontend/src/app/(protected)/admin/features/view/page.tsx, feature-view-page.tsx, feature-view-page.test.tsx (new)
-- frontend/src/components/admin/feature-*.tsx (new, ui-designer: table, beta list, add dialog, stage dialog, own access)
+- frontend/src/components/admin/feature-*.tsx (new: table, beta list, add dialog, stage dialog, own access)
 - frontend/src/components/admin/admin-nav.tsx
 - frontend/e2e/beta-features.spec.ts (new), frontend/e2e/admin-gating.spec.ts, frontend/e2e/smoke.spec.ts
 - frontend/AGENTS.md

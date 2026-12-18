@@ -34,7 +34,7 @@ K1 = agenda page + stage label → K2 = agenda card links, read-only timeline, a
 - Owner deploy steps (plan `## Release`), owner only:
   1. set `RATE_LIMIT_AUTH=600` on the API service;
   2. read the Traefik overlay subnet with `docker network inspect <traefik-network> --format '{{(index .IPAM.Config 0).Subnet}}'`;
-  3. set `FORWARDED_ALLOW_IPS=<subnet>`, then run `docker service update`;
+  3. set `FORWARDED_ALLOW_IPS=<subnet>`, then run the service update;
   4. check that the request log `client_ip` shows real, varying addresses (this check only works after K3 T031, see Plan corrections 1);
   5. remove `RATE_LIMIT_AUTH=600`.
 - The same merge to `main` publishes `applika-cli` 1.0.1 to PyPI (`.github/workflows/cli-cd.yaml` runs on a push to `main` touching `cli/**`). 0.1.4, 0.2.0 and 1.0.0 stay as they are and still log out on a refresh 429 (PRD non-goal, owner-accepted 2026-09-27).
@@ -49,7 +49,7 @@ K1 = agenda page + stage label → K2 = agenda card links, read-only timeline, a
    - K3 T031: `client_ip = request.client.host`. That is the address uvicorn resolves, trusting only `FORWARDED_ALLOW_IPS`, and the same address the limiter counts (R-022).
 2. **The Redis call has no time bound.**
    - `backend/app/config/redis.py` builds the client with no socket timeouts.
-   - The limiter runs on every route. A Redis that hangs, for example a swarm VIP with no task that drops packets, would hold every request. That breaks R-021 and the success signal "A Redis outage does not take the API down".
+   - The limiter runs on every route. A Redis that hangs, for example a service address with nothing behind it that drops packets, would hold every request. That breaks R-021 and the success signal "A Redis outage does not take the API down".
    - K3 T027 bounds the limiter's pipeline with `asyncio.timeout(0.5)`, a module constant, not a new setting. A timeout fails open with a WARNING.
 3. **Key expiry.**
    - The plan says "TTL window + 1 s" on every hit. That stretches a key hit late in its window to almost two windows.
@@ -295,7 +295,7 @@ AC:
 
 ## K3 — API rate limiter: per user with IP fallback, fixed window in Redis, 429 with Retry-After and X-RateLimit-*, config switch, fail open   side: backend   covers: R-016, R-017, R-018, R-019 (API half: headers, CORS exposure), R-020, R-021, R-022, R-023, R-026   deps: —
 Owner's words: "I also want to implement pagination to agenda and applications list in this plan, by default the first page fetches the first 20, implement infinite scroll"
-Clarified (replaces that sentence): "drop pagination change for agenda and applications, instead, let's implement a rate limiter to the api using redis, currently we dont have any." Then "Per user, per IP fallback (Recommended)", "Config defaults + 429 (Recommended)", "this app runs in a vps with traefik".
+Clarified (replaces that sentence): "drop pagination change for agenda and applications, instead, let's implement a rate limiter to the api using redis, currently we dont have any." Then "Per user, per IP fallback (Recommended)", "Config defaults + 429 (Recommended)".
 Touch:
 - backend/app/config/settings.py
 - backend/app/core/rate_limit.py (new)

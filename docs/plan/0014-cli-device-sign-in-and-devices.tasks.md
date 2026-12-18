@@ -299,7 +299,7 @@ Pattern:
 - frontend/src/app/(protected)/cvs/editor/page.tsx (Suspense shell for `?query=`); frontend/src/app/login/ (a route outside the groups)
 - frontend/src/lib/rate-limit.ts, contexts/auth-context.tsx (429 retry, never a sign-out)
 - frontend/e2e/profile-discord.spec.ts, e2e/support/auth.ts (`loginAs`, `apiUrl`)
-- frontend/AGENTS.md "### UI Components", "### Profile — connected accounts", "### Auth & Token Refresh", "### Routing"; ADR-0006 tokens; ui-designer
+- frontend/AGENTS.md "### UI Components", "### Profile — connected accounts", "### Auth & Token Refresh", "### Routing"; ADR-0006 tokens
 Contract (from K2): `GET /users/me/sessions`; `DELETE /users/me/sessions/{id}` → 204 | 404 `"Session not found"`; `POST /users/me/sessions/revoke-others` → `{revoked}`; `GET /auth/device/verify?user_code=` → `{device_name, client_label, ip, requested_at, expires_at}` | 404 `"Code not found or expired"`; `POST /auth/device/approve|deny` `{user_code}` → 204 | 404 | 409 `"Code already used"`; any authenticated route 503 `{detail: "Session service unavailable"}` + `Retry-After: 5`; `/cli/code?code=&state=` is reached by the API's 307.
 Steps:
 - T029 [US1] Build on integration/0014-cli-device-sign-in, after the K2 tip.
@@ -313,7 +313,7 @@ Steps:
   - contexts/auth-context.tsx (l.49-50) and hooks/use-user.ts (l.20-21) retry on `isTemporary`, so a 503 never signs the web out;
   - other queries: the `getApiError` toast shows the 503 `detail`.
 - T033 [US1] frontend/src/app/(protected)/profile/profile-page.tsx: `Tabs` `variant="line"`, "Profile" (today's content: `ProfileView`, the edit form, the Discord notice) and "Devices"; `?tab=devices` read once by a lazy `useState`.
-- T034 [US1] [US2] [US5] frontend/src/components/profile/devices-tab.tsx + device-row.tsx (new), ui-designer, ADR-0006 tokens:
+- T034 [US1] [US2] [US5] frontend/src/components/profile/devices-tab.tsx + device-row.tsx (new), ADR-0006 tokens:
   - Active, then "Ended (last 30 days)"; empty state;
   - a row: name, client label, how it signed in, last IP (sign-in IP secondary), granted, last used, expires, status badge in words, "This device" badge;
   - "Revoke" → AlertDialog ("Revoke access" / "Cancel"); the current row's "Sign out" → the same confirm → `/login` (Plan corrections 6);

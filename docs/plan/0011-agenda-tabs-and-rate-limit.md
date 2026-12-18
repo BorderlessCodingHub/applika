@@ -2,7 +2,7 @@
 
 PRD: docs/prd/0011-agenda-tabs-and-rate-limit.md
 ADRs bound: 0001 layers (middleware `app/config/`, pure logic `app/core/`). 0002 session = `__access` JWT (`sub`),
-refresh token in Redis. 0006 tokens, light + dark. 0009 CLI compat, no route/field change. 0010 two images on swarm,
+refresh token in Redis. 0006 tokens, light + dark. 0009 CLI compat, no route/field change. 0010 two images,
 CD without migrations. 0012 agenda = interview events, label via `stageLabel`. 0015 (Accepted, this feature) Redis
 fixed-window limiter, per user with IP fallback, fail open, Traefik as trusted proxy.
 PRDs neighbouring: 0008-steps-as-timeline.md. R-026 (agenda lists scheduled events), R-039 (readable zone).
@@ -121,10 +121,10 @@ expanded on `/applications`. Limiter e2e: none (integration on real Redis).
 
 ## Release
 One release (`develop` → `main` by the owner). No migration. Deploy steps, owner only:
-1. Before or with the deploy, set `RATE_LIMIT_AUTH=600` in the swarm stack env of the API service.
+1. Before or with the deploy, set `RATE_LIMIT_AUTH=600` in the API's production environment.
 2. Find the network Traefik uses to reach the API. Read its subnet:
    `docker network inspect <traefik-network> --format '{{(index .IPAM.Config 0).Subnet}}'`.
-3. Set `FORWARDED_ALLOW_IPS=<subnet>` on the API service, then run `docker service update`.
+3. Set `FORWARDED_ALLOW_IPS=<subnet>` on the API service, then run the service update.
 4. Check that the request log `client_ip` shows real, varying visitor addresses and no longer overlay addresses.
 5. Then remove `RATE_LIMIT_AUTH=600`, so the default of 10 applies.
 Rollback: point the stack at the previous image. No data to restore; the Redis keys expire within 61 s.
@@ -138,7 +138,7 @@ Rollback: point the stack at the previous image. No data to restore; the Redis k
 - non-destructive-migrations.md, migration-tests.md: no revision.
 
 ## Risks
-- Traefik's ports published through swarm ingress (not `mode: host`): Traefik forwards ingress addresses. Release step 4
+- Traefik's ports published through the ingress network (not `mode: host`): Traefik forwards ingress addresses. Release step 4
   catches this. Fix: publish Traefik's ports in `mode: host`; until then, keep `RATE_LIMIT_AUTH` raised.
 - Shared NAT: users without a session share `/auth/*`; tuned through env. If the limiter wraps CORS, the browser sees a 429 as a network error. The integration test pins the order.
 - A web bundle cached from before S3 still signs the user out on a 429 refresh, until reload. Fixed window allows 2× the limit (ADR 0015).

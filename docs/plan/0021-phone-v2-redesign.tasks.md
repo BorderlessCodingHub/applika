@@ -16,12 +16,12 @@ K1 (KODI-089) phone shell → K2 (KODI-090) sign-in option C + public and device
 - **Out of scope.** The "Applika Mobile v3" boards (`design/applika-mobile-v3/`) for routes without a V2 board: R-033 keeps today's content there.
 - **No beta gate** (`.claude/rules/beta-features.md` 7: changes to existing screens; PRD assumption). No `FeatureKey`, seed row, `require_feature`, `add_slash_twins`. Existing gates stay: the phone branch of a gated page sits INSIDE its `FeatureGate`; Account rows come from `navItemsFor`.
 - **No ticket keys** in code, docs, commits or changelogs (`.claude/rules/branches-and-commits.md` 2). This file carries keys only in its `## Order` line. No "mynextjob" anywhere.
-- **No secrets** (`.claude/rules/no-secrets-in-repo.md` 1, 2): no credential in any file under `applika/`; owner words carrying one are copied with `<from <provider>, VPS env only>`. Tests use synthetic values. `make leaks` before every docs commit and every push.
+- **No secrets** (`.claude/rules/no-secrets-in-repo.md` 1, 2): no credential in any file under `applika/`; owner words carrying one are copied with `<from <provider>, production env only>`. Tests use synthetic values. `make leaks` before every docs commit and every push.
 - **Agent memory** stays in the workspace (`.claude/agent-memory/`), never under `applika/`; `git add <explicit paths>` only (`.claude/rules/no-agent-memory-in-repo.md`).
 
 ### Release (one, no migration)
 - Code only, one frontend release. `git diff d1e22d6 -- backend cli` stays empty: no migration, no API, no CLI change, so no CHANGELOG entry (`.claude/rules/changelogs.md` applies to neither file).
-- Deploy: the human `develop` → `main` release; CD publishes the web image and updates the swarm (runbook 1). No `alembic upgrade` step. Rollback: the previous web image tag. Nothing in the database to undo.
+- Deploy: the human `develop` → `main` release; CD publishes the web image and deploys it (runbook 1). No `alembic upgrade` step. Rollback: the previous web image tag. Nothing in the database to undo.
 - K5 asks the owner how it merges: push `labs01-146` and open a PR into `develop` (0020 precedent), or leave it local for the owner's `--no-ff` merge; a local annotated tag `0021-release` on the K5 tip if wanted (0016, 0019 precedent). An agent never touches `main` or production.
 
 ### Plan corrections (checked against the code, 2026-11-08)
@@ -73,7 +73,7 @@ Steps:
 - T001 [US5] Branch and docs commit:
   - `git -C applika branch --show-current` → `develop`; `git -C applika rev-parse develop` → `d1e22d6…`. Else stop, ask the owner;
   - `git -C applika status --porcelain` → only the five Touch docs (PRD 0021, plan 0021, this file, ADR-0027 new; ADR-0006 modified). Any other path, or any `agent-memory` path → stop (empty `agent-memory` dirs: `rmdir`);
-  - `git -C applika switch -c labs01-146 develop`; `cd applika && make leaks`; `git add <those five paths>`; commit alone: `docs(web): plan the phone layout from the v2 redesign`. The orchestrator runs `kodi tickets start <K1> --no-branch`.
+  - `git -C applika switch -c labs01-146 develop`; `cd applika && make leaks`; `git add <those five paths>`; commit alone: `docs(web): plan the phone layout from the v2 redesign`. The main loop runs `kodi tickets start <K1> --no-branch`.
 - T002 [US5] Pattern sheet in frontend/src/styles/phone.css (new), imported from frontend/src/app/globals.css, `@layer components`:
   - every shared class of the boards (l.13-79) verbatim, prefix `ph-` (`.btn.pri` → `.ph-btn.ph-pri`), values as plan `## Frontend` Pattern sheet lists them; colours = globals.css vars;
   - shell and Account classes: top, back, h1, h2, lead, hint, gh, card, group, row, btn (pri, sec, dan, sm), iconbtn, chip (on), tag, pill (ok, warn, bad, pri), dot, field, lbl, input, bar, seg, scrim, sheet, grab, opt, radio, switch, dl, tabbar, tab, fab, avatar, mesh, dots, spin (off under reduced motion), and the Account board's own (`ic` 32 r10, footer 12);
@@ -183,7 +183,7 @@ AC:
 - On a 390 × 844 phone, every boarded screen matches its board side by side, in dark and in light, in English and Portuguese, at the owner's review. (PRD 0021 success signal; boards: C_Mobile, SignIn states, Landing, CookiePolicy, Welcome, CliCode, DeviceSignIn)
 - Desktop screenshots of every screen are unchanged, except the sign-in page, which matches option C desktop. (PRD 0021 success signal)
 - Playwright runs against the real stack: the built API, the built frontend, a real Postgres and a real Redis, migrated with `alembic upgrade head`. No mocked API. (.claude/rules/quality-gates.md)
-- A credential never enters a file under `applika/`: client ids, client secrets, API keys, tokens, passwords, webhook URLs with tokens, private keys, encryption keys. Client ids count, even though OAuth calls them public. Credentials live only in the deployment environment (the VPS env). (.claude/rules/no-secrets-in-repo.md 1)
+- A credential never enters a file under `applika/`: client ids, client secrets, API keys, tokens, passwords, webhook URLs with tokens, private keys, encryption keys. Client ids count, even though OAuth calls them public. Credentials live only in the deployment environment (the production env). (.claude/rules/no-secrets-in-repo.md 1)
 - Commit messages are conventional commits **without** a ticket key: `feat(cv): add base CV table`. The board is local and the repo is moving to a new remote, so nothing in git history points at a ticket. (.claude/rules/branches-and-commits.md 2)
 - Never `git add`, stage or commit an `agent-memory/` path, and never make a `chore(agents): record …` commit. Use `git add <explicit paths>`, never `git add -A` or `git add .` while an `agent-memory/` folder exists under `applika/`. (.claude/rules/no-agent-memory-in-repo.md 2)
 

@@ -25,7 +25,7 @@ K1 (KODI-077) Release A migration → K2 (KODI-078) backend → K3 (KODI-079) we
   - Owner: merge the tag into `develop` (`--no-ff`), `develop` → `main` → CD deploys unchanged code → `alembic upgrade head` in the API container → restart → confirm.
   - Old code on the new schema: five new tables (A2's `report_webhook_badges` included), one new nullable column, `report_webhooks.badge` renamed `badge_old` by A2, `users.github_id` nullable, a wider CHECK. The old ORM maps none of them.
 - **B = K2 + K3, closed by K4.** Tag `0018-release-b` on the K4 tip. `git diff 0018-release-a..0018-release-b -- backend/migrations` is empty.
-  - Merged only after the owner confirms A ran. Before the deploy, on the swarm API service (worker and scheduler share env): `BORDERLESS_API_URL=https://api.borderlesscoding.com`; `BORDERLESS_TOKEN_ENCRYPTION_KEY` = a new Fernet key, distinct from the GitHub and Discord keys, backed up with the stack secrets; `WEB_SIGNIN_URI=https://applika.dev/login`. Keep `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GITHUB_REDIRECT_URI` (the restore reuses that callback; no GitHub app change), `ACCOUNT_LINK_REDIRECT_URI`, `DISCORD_FEEDBACK_WEBHOOK`. Keep the Discord OAuth keys and `GITHUB_TOKEN_ENCRYPTION_KEY` set but unused until C is proven (a rollback to the pre-B image needs them; `extra='ignore'`, `config/settings.py` l.33).
+  - Merged only after the owner confirms A ran. Before the deploy, on the API service in production (worker and scheduler share env): `BORDERLESS_API_URL=https://api.borderlesscoding.com`; `BORDERLESS_TOKEN_ENCRYPTION_KEY` = a new Fernet key, distinct from the GitHub and Discord keys, backed up with the stack secrets; `WEB_SIGNIN_URI=https://applika.dev/login`. Keep `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GITHUB_REDIRECT_URI` (the restore reuses that callback; no GitHub app change), `ACCOUNT_LINK_REDIRECT_URI`, `DISCORD_FEEDBACK_WEBHOOK`. Keep the Discord OAuth keys and `GITHUB_TOKEN_ENCRYPTION_KEY` set but unused until C is proven (a rollback to the pre-B image needs them; `extra='ignore'`, `config/settings.py` l.33).
   - Deploy while Borderless is up: B signs everyone out. After the deploy an admin assigns at least one badge (BASE, PSP or both) to each carried-over webhook (posts go nowhere until then), and the admin needs a badge to test reports.
   - Owner's live checks before the merge (Plan corrections 21): one real Borderless sign-in on the dev stack, one real GitHub restore.
 - **C = K5.** Tag `0018-release-c` on the K5 tip. Merged only after the owner confirms B runs in prod. `alembic upgrade head` → restart → confirm. After C the owner may unset the Discord OAuth keys and `GITHUB_TOKEN_ENCRYPTION_KEY`.
@@ -322,7 +322,7 @@ Pattern:
 - frontend/src/app/(protected)/admin/discord-webhooks/ (admin CRUD page, inline 409/422, masked URL; deleted after); admin/supports/page.tsx (client redirect)
 - frontend/src/components/features/feature-gate.tsx (gate above the hooks)
 - frontend/e2e/profile-discord.spec.ts (OAuth navigation aborted, authorize URL asserted); e2e/devices.spec.ts (serial, cleanup)
-- ui-designer; ADR-0022 tokens (`src/app/globals.css`)
+- ADR-0022 tokens (`src/app/globals.css`)
 Contract: K2's, as written there.
 Steps:
 - T032 [US1] Build on `labs01-147` after the K2 tip.
@@ -358,7 +358,7 @@ Steps:
   - admin/discord-webhooks/page.tsx → `router.replace("/admin/report-webhooks")`; components/admin/admin-nav.tsx tab "Report webhooks"; admin/users/users-page.tsx l.392 "—" when `github_id` is null; admin/jobs/jobs-page.tsx l.36 comment;
   - deleted: discord-webhooks-page.tsx (+ test), discord-webhook-list.tsx, discord-webhook-form-dialog.tsx.
 - T040 [P] [US1] components/profile/devices-copy.ts: `borderless` → "Borderless in the browser", `github_web` kept; frontend/AGENTS.md: Routing (`/welcome`, `/login?cli=1`), Auth (Borderless form, no GitHub), Profile (badge, confirm, restore; Discord section gone), Reports gate, Admin report webhooks, E2E (stub accounts), Backend Context.
-- T041 [US1] [US3] [US7] [US8] [US11] ui-designer pass: sign-in form, welcome screen, badge chip, confirm-membership form, restore card and notices; ADR-0022 tokens; both themes; desktop and 390px.
+- T041 [US1] [US3] [US7] [US8] [US11] UI pass: sign-in form, welcome screen, badge chip, confirm-membership form, restore card and notices; ADR-0022 tokens; both themes; desktop and 390px.
 - T042 [P] [US1] [US3] [US5] [US7] [US8] [US9] [US11] Vitest:
   - new: login-page.test.tsx (each status word, the hint, `?cli=1` follows `redirect_to` and never auto-redirects), welcome-page.test.tsx, membership-badge.test.tsx, badge-gate.test.tsx (three states), confirm-membership-form.test.tsx, github-restore-card.test.tsx, report-webhooks-page.test.tsx;
   - updated: user-menu.test.tsx (chip, confirm link; l.24-26 fixture), profile-page.test.tsx (outcome notices; l.30), sidebar-nav.test.tsx (Reports with and without a recorded badge), devices-tab.test.tsx, contexts/auth-context.test.tsx (l.100-102), app/(protected)/layout.test.tsx (`/welcome`), hooks/use-repports.test.tsx (off unless held).
