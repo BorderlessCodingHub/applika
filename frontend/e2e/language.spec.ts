@@ -509,8 +509,9 @@ test("an admin page is Portuguese", async ({ page }) => {
 test.describe("pt-BR sweep: no English word left on any page", () => {
   test("the sweep reads smoke.spec.ts's whole route list", () => {
     // smoke.spec.ts's PAGES rows: 26 since the phone shell added `/insights`
-    // and `/account`; 24 since ADR-0028 deleted `/device` and `/cli/code`.
-    expect(SMOKE_ROUTES).toHaveLength(24);
+    // and `/account`; 24 since ADR-0028 deleted `/device` and `/cli/code`;
+    // 25 since `/companies` opened to every user (ADR-0033).
+    expect(SMOKE_ROUTES).toHaveLength(25);
     expect(ENGLISH_ONLY.size).toBeGreaterThan(1000);
   });
 
@@ -701,7 +702,13 @@ test.describe("320px: no sideways scroll", () => {
       }
 
       await loginAs(page, "user");
-      for (const path of ["/", "/dashboard", "/applications", "/account"]) {
+      for (const path of [
+        "/",
+        "/dashboard",
+        "/applications",
+        "/companies",
+        "/account",
+      ]) {
         await page.goto(path);
         await expectLanguage(page, lang);
         await expect(
