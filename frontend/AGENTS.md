@@ -204,9 +204,9 @@ every source back on.
 drives `/admin/features` against the real beta features API and the `jobs` gate,
 with two browser sessions (`e2e-admin` and `e2e-discord`, a second
 `browser.newContext()`): the features row (count, "Yes, as an admin"); the
-admin turns `jobs` off for themselves (rail 8 entries with Admin, `/jobs`
+admin turns `jobs` off for themselves (rail 9 entries with Admin, `/jobs`
 "Oops! Page not found", `GET /jobs` 404, `/admin/jobs` still opens, `e2e-user`
-unaffected) and back on; `e2e-discord`'s rail is 6 links with no Jobs (it
+unaffected) and back on; `e2e-discord`'s rail is 7 links with no Jobs (it
 has no `cvs` either; the admin's counts include CVs, as an admin), the
 admin adds them by username and a RELOAD shows Jobs + "Beta" — that step is
 timed and asserted under 60 s (AC7) — then removes them; release (Cancel
@@ -223,7 +223,7 @@ NAME is "Job board" (migration `641001baff09`); its rail entry is "Jobs".
 
 **CVs behind `cvs` in E2E (PRD 0015).** `e2e/cvs-beta.spec.ts` (serial,
 `e2e-admin` and `e2e-discord` in two contexts): without `cvs`, e2e-discord's
-rail is 6 links with no CVs, `/cvs`, `/cvs/new`, `/cvs/editor`,
+rail is 7 links with no CVs, `/cvs`, `/cvs/new`, `/cvs/editor`,
 `/applications/cv` and `/applications/new-with-cv` are "Oops! Page not found",
 `/applications` has no tabs and no "New with CV", `GET /base-cvs` and
 `GET /applications/drafts` are 404 and the browser sends no CV or draft
@@ -429,7 +429,7 @@ fake account `e2e-free` (no membership, so no grant or badge state to put
 back) is deleted in `beforeAll` AND `afterAll` (`deleteAccount` in
 `e2e/support/auth.ts`, which `borderless-signin.spec.ts` shares), signs in
 through the fake in its own 390×844 context, answers `/welcome` with Start
-fresh, sees only Cycles in Workspace and the closed Reports (`none`, no
+fresh, sees Companies and Cycles in Workspace and the closed Reports (`none`, no
 report request sent), then Account → Logout lands on `/` and its
 `GET /users/me` is 401. **Below-md cases elsewhere follow the phone boards**:
 `jobs.spec.ts` at 375 (`sourceRow` is `[data-slot="job-source-row"]` with no
@@ -554,11 +554,11 @@ Job board (PRD 0012) — see **Job board** below:
 
 `?id=` is the APPLICATION's id, never the copy's. There is no nav entry: the
 route is reached from the CV link on an application row, and
-`e2e/shell-responsive.spec.ts` pins `PRIMARY_NAV` at eight entries for a user
-with `jobs` (Jobs right after Applications since PRD 0012; seven without it
-since PRD 0013 — see **Beta features**).
-Since PRD 0015 the eight need `cvs` too: seven with one of the two features,
-six with neither.
+`e2e/shell-responsive.spec.ts` pins `PRIMARY_NAV` at nine entries for a user
+with `jobs` and `cvs` and a Reports badge (Jobs right after Applications since
+PRD 0012, CVs after it since PRD 0015, Companies for every user since
+ADR-0033): eight with one of the two features, seven with neither — see
+**Beta features**.
 
 **Every CV route is gated on `cvs` (PRD 0015):** `/cvs`, `/cvs/new`,
 `/cvs/editor`, `/applications/cv` and `/applications/new-with-cv` each export
@@ -1778,12 +1778,22 @@ no answer), the web only asks first.
 
 ### Company page and platform insights (ADR-0029, PRD 0024)
 
-- **Surfaces** (`components/company/surfaces.ts`): each tree keeps its own
-  pattern. At md and up a card is the app's `Card` (`rounded-xl border
-bg-card shadow-sm`, like the dashboard's); below md it is `.ph-card`'s
-  20px with the card shadow. Small squares (initials, icons, ranks) are
-  `rounded-lg` / `.ph-tile`'s 12px, score pills `rounded-md`. Use
-  `CARD_SURFACE[layout]` and `TILE_RADIUS[layout]`, never a new radius.
+- **Surfaces** (`components/company/surfaces.ts`, `CompanyLayout` =
+  `"phone" | "desktop"` on every company component): each tree keeps its own
+  pattern. `CARD_SURFACE[layout]` is the app's `Card` look at md and up
+  (`rounded-xl border bg-card shadow-sm`, like the dashboard's) and the
+  `ph-card` class below md (its 16px padding overridden by a padding
+  utility where a card needs another); `CARD_RADIUS[layout]` is the same
+  corners for what stands in for a card (skeletons, the dashed empty card);
+  `TILE_RADIUS[layout]` the small squares (initials, icons, role ranks:
+  `rounded-lg` / `.ph-tile`'s 12px); `INSET_SURFACE` a box inside a desktop
+  card (a stage's tile, the application in the head card). The phone's
+  rates row is `.ph-stats` (as Today's), its application row a `ph-card`
+  link. Score pills are `rounded-md`, legend swatches `rounded-[3px]` (as
+  `PlatformLegend`'s). A score's colour is `STANDING_TONE[standing]`
+  (`pill`, `mark` for bars and dots, `ring`), and never the only sign:
+  `StandingWords` says the standing to screen readers next to every pill
+  and bar. Never a new radius or a second colour map.
 - **`/companies/view?id=<company>&app=<application>`** (every user,
   ADR-0033): a public company's head (`CompanyHeader`: initials, name, its
   site, and `meta`: `CompanyBasis`, "Based on N applications"), the
@@ -1797,20 +1807,27 @@ bg-card shadow-sm`, like the dashboard's); below md it is `.ph-card`'s
   "Application" to `?focus=<app>` through `PhoneBackHref` with its `label`)
   splits into **Overview** and **Reports** tabs (Radix `Tabs` drawn as
   `.ph-seg`; both panels stay mounted, the other one `hidden`, so a filter
-  and loaded pages survive a switch). At md and up DeskCompany: a trail
+  and loaded pages survive a switch; "Read the interview reports" at the
+  end of Overview switches and puts focus on the Reports tab). At md and up DeskCompany: a trail
   back, the head card, the summary row, then the reports in the wide column
   and the detail cards in an `aside`. A private or unknown company is the
   API's 404 and reads as page not found.
 - **`/companies`** (ADR-0032, every user): the ten with most applications
-  (`useTopCompanies`, `GET /companies/top`) ranked, each score against the
-  average (`ScoreBar`, `scoreStanding`, `STANDING_PILL`), or a search by name
-  (2+ letters, first 30), each opening its page. At md and up a side column
-  says what the score means (bands `NEAR_AVERAGE` around today's average)
-  and why some companies show no numbers. Reached from the nav, the Account
-  hub, and the dashboard's **Companies card** (`TopCompaniesCard`: three of
-  the top ten drawn by `drawCompanies` once per visit; on Today under the
-  numbers, linking `/companies?from=today`, whose back bar then says Today;
-  at md and up beside the Funnel and Job platforms cards).
+  (`useTopCompanies`, `GET /companies/top`, `COMPANY_QUERY_KEY.top`) ranked,
+  each score against the average (`ScoreBar`, `scoreStanding`), or a search
+  by name (`useCompaniesNamed`, 2+ letters, first 30), each opening its
+  page. At md and up a side column says what the score means (bands
+  `NEAR_AVERAGE` around today's average) and why some companies show no
+  numbers. The pure parts (`scoreStanding`, `NEAR_AVERAGE`,
+  `drawCompanies`, `TOP_COMPANIES_SHOWN`) live in `lib/company-metrics.ts`.
+  Reached from the nav, the Account hub, and the dashboard's **Companies
+  card** (`TopCompaniesCard`: three of the top ten drawn by `drawCompanies`
+  once per visit; on Today under the numbers, linking
+  `companiesHref(true)` = `/companies?from=today`, whose back bar then says
+  Today, and a company opened from there carries `from=today`
+  (`companyHref(id, { fromToday })`) so its back bar returns to that search;
+  at md and up beside the Funnel, the Job platforms card wrapping under
+  them where the three do not fit).
 - **The floor is the API's**: `GET /companies/{id}/profile` answers
   `enough_reports: false` with no count and no summary below `min_authors`
   different authors (3 by default; the API sends the number in both shapes
@@ -1861,9 +1878,17 @@ bg-card shadow-sm`, like the dashboard's); below md it is `.ph-card`'s
   creates a public company; three users report through the API (two stay
   below the floor), the page crosses it, a user flags, the admin restores;
   e2e-discord, on no beta list, opens the company page and its row but not
-  the platform insights; Today's Companies card leads to the search and
-  back; the four new screens and the flag sheet draw in
-  dark and in light at both widths; phone checks of the four new pages.
+  the platform insights; the company page (its numbers' card and a report),
+  the flag sheet, the dashboard's Job platforms and Companies cards, the
+  Companies ranking, Platforms and Flagged reports draw in dark and in light
+  at both widths (`themedScreens`); phone checks of the four new pages.
+  `companies.spec.ts` seeds a company three users applied to
+  (`rankedCompany`): below md Today's card leads to the search, a company
+  opened there returns to it and the search to Today; at 1280 the card
+  shares a row with the Funnel (Job platforms under them) and leads to the
+  ranking, each row saying its score's standing. `/companies` is a
+  `smoke.spec.ts` row, so the pt-BR sweep opens it, and the 320px check
+  in `language.spec.ts` lists it.
 
 ### Agenda (`src/components/agenda/`, `app/(protected)/agenda/agenda-page.tsx`)
 
@@ -2785,8 +2810,8 @@ not admins can see starts in beta, gated the way `jobs` is below.
   (`services.features.getMine()`, `services/types/features.ts`) answers the
   caller's own `{key, stage}` list; an absent key is no access, and the
   server already 404s every gated route without it. `FeatureKey` is the union
-  of the keys the web gates on (`"jobs" | "cvs"` today) — a new feature adds
-  its key there.
+  of the keys the web gates on (`"jobs" | "cvs" | "platform_insights"`
+  today) — a new feature adds its key there.
 - **`hooks/use-features.ts`.** `useMyFeatures(enabled?)` (key
   `["user", "features"]`) has `staleTime: 0` and `refetchOnWindowFocus: true`
   — an admin's change reaches the screens on the next mount, page load or
@@ -2797,8 +2822,9 @@ not admins can see starts in beta, gated the way `jobs` is below.
 - **Nav.** A `NavItem` with `feature` renders only with that key:
   `navItemsFor(isAdmin, features, access)` drops it, and marks it `beta` while the
   stage is `beta`. Reports also needs `access.hasReportsBadge` (ADR-0024). `(protected)/layout.tsx` passes `useMyFeatures(isAuthenticated)`.
-  So the primary nav is 6 entries with neither `jobs` nor `cvs`, 7 with one
-  and 8 with both (plus Admin for an admin). `SidebarNav` renders `BetaBadge` on a `beta` entry, `aria-hidden`
+  So the primary nav is 7 entries with neither `jobs` nor `cvs`, 8 with one
+  and 9 with both, for a user with a Reports badge (one fewer without it;
+  plus Admin for an admin). `SidebarNav` renders `BetaBadge` on a `beta` entry, `aria-hidden`
   and pointed at by `aria-describedby` — the link's accessible name stays
   exactly the label ("Jobs"), its description is "Beta", its TEXT is
   "Jobs Beta" (why `shell-responsive.spec.ts` pins Jobs with a regex).
@@ -3142,7 +3168,7 @@ language toggle, then the `md:hidden` `UserMenu`.
     for this page". Matched on the same `activePath` the nav is
     matched on, tolerates the trailing slash the static export serves, and is
     deliberately kept OUT of `nav.ts`: these are not nav entries, and
-    `PRIMARY_NAV` is pinned at eight (with `jobs` and `cvs`) by
+    `PRIMARY_NAV` is pinned at nine (with `jobs` and `cvs`) by
     `e2e/shell-responsive.spec.ts`.
   - **By CONTENT**, for a route that is full width only while one surface is
     on screen: `/applications/cv` left `FULL_WIDTH_PATHS` (PRD 0007) — the
@@ -3236,28 +3262,33 @@ openQuickAdd}` (the Account hub's rows, its Send feedback, the Pipeline's
   It is COUNTED in a layout effect, the `FullWidthContent` shape, and a
   no-op outside the shell.
 - **`components/layout/phone-nav.ts`** is the map, one place: `TAB_ROOTS`
-  (`/dashboard` Today, `/applications` Pipeline, `/agenda` Agenda,
-  `/insights` Insights), `FAB_PATHS` (`/dashboard`, `/applications`),
+  (`/dashboard` Today, `/applications` Pipeline, `/agenda` Agenda),
+  `FAB_PATHS` (`/dashboard`, `/applications`),
   `phoneBackFor(pathname)` (the back bar: tab roots and `/welcome` none;
-  `/account` "Back" → `/dashboard`; `/jobs` `/cvs` `/cycles` `/reports`
-  `/profile` `/admin` and `/admin/*` "Account" → `/account`;
+  `/account` "Back" → `/dashboard`; `/companies` `/jobs` `/cvs` `/cycles`
+  `/reports` `/profile` `/admin` and `/admin/*` "Account" → `/account`
+  (`/companies?from=today`, opened from Today's Companies card, "Today" →
+  `/dashboard` through the screen's `PhoneBackHref`);
   `BOARD_PARENTS`, the back bars the boards draw: `/jobs/view` "Jobs",
   `/cvs/editor` and `/cvs/new` "CVs", `/applications/new-with-cv`
   "Applications", `/applications/cv` "Application" (the screen's
   `PhoneBackHref` makes it `/applications?focus=<id>`),
   `/admin/features/view` "Features", `/companies/view` "Companies" (the
   screen's `PhoneBackHref` makes it "Application",
-  `/applications?focus=<id>`, when it was opened from one), `/insights/platforms` "Insights"; `/reports/<day>`
+  `/applications?focus=<id>`, when it was opened from one, and
+  `/companies?from=today` when it was opened from that search),
+  `/insights/platforms` "Today" → `/dashboard`; `/reports/<day>`
   "Reports";
   `PHONE_PARENTS` for the two addresses with no board, the redirects
   `/admin/supports` and `/admin/discord-webhooks` "Admin"; any other address
   (the tests use `/somewhere/new`) "Back" → `/dashboard`),
   `PHONE_SCREEN_PATHS` (screens rendered from their board, which own the
   board's padding: `/dashboard`, `/applications`, `/agenda`, `/account`,
-  `/insights`, `/welcome`, `/profile`, `/cycles`, `/reports`,
+  `/welcome`, `/profile`, `/cycles`, `/reports`,
   `/admin`, `/jobs`, `/jobs/view`, `/cvs`, `/cvs/editor`, `/cvs/new`,
-  `/applications/new-with-cv`, `/applications/cv`, `/companies/view`,
-  `/insights/platforms` — add a route when its board lands) plus
+  `/applications/new-with-cv`, `/applications/cv`, `/companies`,
+  `/companies/view`, `/insights/platforms` — add a route when its board
+  lands) plus
   `PHONE_SCREEN_PREFIXES` (`/reports/` every report day, `/admin/` every
   admin section; `isPhoneScreen` checks both) and `accountRows(navItems)`.
   Words are getters over `word()`, so the shell also calls `useTranslations`.
@@ -3330,8 +3361,8 @@ openQuickAdd}` (the Account hub's rows, its Send feedback, the Pipeline's
   `/account`. `displayName()` is "first last", else the username.
 - **The Account hub** (`/account`, `components/phone/screens/account-screen.tsx`
   `AccountScreen` over the designer's `AccountScreenView`): name, initials,
-  one pill per held badge, View profile; Workspace (Jobs, CVs, Reports,
-  Cycles) and Account (Profile, MCP, Devices, Admin) rows
+  one pill per held badge, View profile; Workspace (Jobs, CVs, Companies,
+  Reports, Cycles) and Account (Profile, MCP, Devices, Admin) rows
   from `accountRows(navItems)` — the rail's own entries, so feature keys, the
   Reports badge and `is_admin` decide exactly as on desktop and a feature
   taken away drops its row on the next load; metas from today's hooks
