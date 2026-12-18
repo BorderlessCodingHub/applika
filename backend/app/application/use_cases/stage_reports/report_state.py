@@ -2,8 +2,8 @@
 
 * A report row answers the stage: ``skipped`` when the user skipped it,
   else ``reported``.
-* No row and ``occurred`` NULL: never asked (an event logged without the
-  reports feature, or before it): no status, never due.
+* No row and ``occurred`` NULL: never asked (an event logged before stage
+  reports, or before the user had them): no status, never due.
 * An interview logged as not happened, with nothing after it on the
   timeline: ``not_yet``.
 * Anything else without a row is ``pending``: it happened (an offer or a

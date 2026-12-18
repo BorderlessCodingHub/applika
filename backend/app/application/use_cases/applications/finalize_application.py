@@ -9,11 +9,11 @@ no Offer <-> Accepted rule any more (R-012). Reopen undoes it.
 ``FinalizeApplicationWithOutcomeUseCase`` (R-032) is the optional body:
 an outcome event and ``finalized_at`` written atomically.
 
-Stage reports (ADR-0029, R-005, R-028; every user since ADR-0033): closing
-an open application is refused while its last stage has no answer (409 EVT-1017),
-unless the same call answers it (``pending``); the outcome event may carry
-its own report. The close, the answers and the event share one
-transaction.
+Stage reports (ADR-0029, R-005, R-028; every user since ADR-0033):
+closing an open application is refused while its last stage has no answer
+(409 EVT-1017), unless the same call answers it (``pending``); the outcome
+event may carry its own report. The close, the answers and the event share
+one transaction.
 """
 
 from datetime import UTC, datetime
@@ -93,7 +93,7 @@ class FinalizeApplicationUseCase:
 
         ensure_not_archived(application)
 
-        timeline = await self._timeline(application, user_id, reports)
+        timeline = await self._timeline(application, user_id)
         if application.finalized_at is not None:
             # Already closed: idempotent, current state returned. A stage
             # answered in the same call is still kept (a closed
@@ -135,7 +135,6 @@ class FinalizeApplicationUseCase:
         self,
         application: ApplicationModel,
         user_id: int,
-        reports: ReportRequestDTO,
     ) -> TimelineReports | None:
         if self.report_repo is None or self.timeline_event_repo is None:
             return None

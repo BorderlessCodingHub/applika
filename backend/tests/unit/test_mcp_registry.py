@@ -430,4 +430,4 @@ def test_every_caller_gets_the_report_fields_and_guidance():
     assert 'EVT-1017' in (add.as_mcp(plain).description or '')
     listed = registry.get('list_timeline')
     assert listed is not None
-    assert 'report_status' in str(listed.output_schema_for(plain))
+    assert 'report_status' in str(listed.as_mcp(plain).outputSchema)

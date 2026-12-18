@@ -47,8 +47,9 @@ revision ``e3abe9dc93d4_init_db`` bulk-inserts them, so ``alembic upgrade
 head`` already provides them.
 
 Every run also puts the beta features back in a known state (ADR-0018):
-``jobs``, ``cvs`` and ``platform_insights`` in ``beta`` with ``released_at`` NULL, ``e2e-user`` on their beta lists,
-``e2e-discord`` off them, and every opt-out of ``e2e-admin`` gone.
+``jobs``, ``cvs`` and ``platform_insights`` in ``beta`` with
+``released_at`` NULL, ``e2e-user`` on their beta lists, ``e2e-discord`` off
+them, and every opt-out of ``e2e-admin`` gone.
 
 Prints exactly one JSON line to stdout::
 
@@ -249,9 +250,10 @@ async def reset_beta_features(
 ) -> None:
     """Put ``jobs``, ``cvs`` and ``platform_insights`` back in ``beta``
     (``released_at`` NULL), enrol ``e2e-user`` (added by ``e2e-admin``),
-    take ``e2e-discord`` off each list and clear every opt-out of ``e2e-admin`` - the same state on
-    every run (ADR-0018). Every row is looked up before anything is
-    written, so a missing one fails the run with nothing changed."""
+    take ``e2e-discord`` off each list and clear every opt-out of
+    ``e2e-admin`` - the same state on every run (ADR-0018). Every row is
+    looked up before anything is written, so a missing one fails the run
+    with nothing changed."""
     async with AsyncLocalSession() as session:
         repo = FeatureRepository(session)
         feature_ids: list[int] = []

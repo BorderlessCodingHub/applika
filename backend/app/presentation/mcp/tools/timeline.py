@@ -134,8 +134,7 @@ class PendingReport(BaseSchema):
     event_date: date
 
 
-# The words about reports sit on the field, so a caller without the
-# feature, whose schema loses the field, reads none of them (R-030).
+# The words about reports sit on the field they describe (R-030).
 PENDING_REPORTS_DESCRIPTION = (
     "The application's stages that still have no report (an earlier one "
     'included): ask the user for each. null when they could not be read: '
