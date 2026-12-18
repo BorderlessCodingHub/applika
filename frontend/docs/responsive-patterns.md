@@ -1,13 +1,14 @@
 # Desktop and mobile patterns
 
 How the web app is built for both widths, and what a change must do to keep
-both working. This is the checklist; `AGENTS.md` holds the detail for each
-area (the section names are given in brackets).
+both working. This is the checklist; the topic files under
+[`agents/`](agents/) hold the detail for each area (the "Detail:" lines
+link to them).
 
-## 1. One breakpoint: `md` (48rem, 768px)
+## 1. One layout switch: `md` (48rem, 768px)
 
 - At or above `md` the app renders the **desktop** layout; below it, the
-  **phone** layout. There is no tablet layout and no other breakpoint.
+  **phone** layout. There is no tablet layout and no other layout switch.
 - The width alone decides. Never branch on the user agent, the account or a
   stored preference.
 - Every new page or component ships its phone layout below `md`, from its
@@ -55,17 +56,17 @@ and language pair) is mounted once, outside both trees.
 
 **Phone-only addresses.** `/account` exists only below `md`. At `md` and up
 it `router.replace`s away (`useLeaveAtDesktop`). Every other screen keeps
-one address at both widths; `/insights` became a desktop page too
-(DeskInsights, 2026-12-08).
+one address at both widths; `/insights` is gone (it redirects to
+`/dashboard`).
 
-[Routing; Phone shell → The switch]
+Detail: [Routing](agents/routing.md); [Phone shell → The shell](agents/phone-shell.md#the-shell).
 
 ## 3. Shells
 
 |               | Desktop (`md` and up)                                                   | Phone (below `md`)                                                            |
 | ------------- | ----------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
 | Component     | `AppShell` (`components/layout/app-shell.tsx`)                          | `PhoneShell` (`components/layout/phone-shell.tsx`), returned by `AppShell`    |
-| Navigation    | Fixed `w-60` rail, `nav` "Primary"                                      | Tab bar on the four tab roots, `nav` "Primary"                                |
+| Navigation    | Fixed `w-60` rail, `nav` "Primary"                                      | Tab bar on the three tab roots, `nav` "Primary"                               |
 | Header        | One `h-14` row: cycle selector, page actions, agenda, theme, language   | None. Back bar on non-tab screens; theme and language live in the Account hub |
 | Scrolling     | `<main>` scrolls (`overflow-y-auto`) inside an `h-viewport` root        | **The document scrolls**, never `<main>`                                      |
 | Content width | `data-width="full"\|"reading"` (`content-width.ts`, `FullWidthContent`) | Full width; a ported screen owns its padding                                  |
@@ -97,7 +98,7 @@ one address at both widths; `/insights` became a desktop page too
   that toolbar is hidden. The page cannot move fixed elements into that
   area: Edge clips them.
 
-[App shell; Phone shell]
+Detail: [App shell](agents/ui-and-layout.md#app-shell); [Phone shell](agents/phone-shell.md).
 
 ## 4. Styling
 
@@ -135,7 +136,7 @@ header, the phone back bar, `CvEditorFooter`); `z-40` fixed page chrome
 the Radix portal layer (dialogs, sheets, menus, toasts). A shell root is
 `relative` with no `z-*`, `isolate`, `transform` or `filter`.
 
-[UI Components; Phone shell → The pattern sheet]
+Detail: [UI Components](agents/ui-and-layout.md#ui-components); [Phone shell → The shell](agents/phone-shell.md#the-shell) (the pattern sheet).
 
 ## 5. Components
 
@@ -228,4 +229,4 @@ Shared rules at both widths:
 6. Both languages, both themes, at both widths.
 7. Unit tests for both branches (`mockPhoneViewport`); an E2E case for a new
    phone screen.
-8. Update `AGENTS.md` and this file when a pattern changes.
+8. Update the topic file under [`agents/`](agents/) that owns the subject, and this file, when a pattern changes.
