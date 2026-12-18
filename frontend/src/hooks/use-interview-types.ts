@@ -62,8 +62,7 @@ export function useInterviewTypes(enabled = true) {
 /**
  * `GET /report-stage-types` (ADR-0029, every user since ADR-0033): the
  * stages a new report may pick, with their suggested topics, active rows in
- * the admins' order, Other last. Mount it only where the feature is on (the
- * route is gated: 404 otherwise). Fresh on every mount, like the interview
+ * the admins' order, Other last. Fresh on every mount, like the interview
  * types, so an admin's new stage or topic shows on the next sheet.
  */
 export function useReportStageTypes(enabled = true) {

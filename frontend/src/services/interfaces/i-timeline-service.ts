@@ -52,9 +52,9 @@ export interface ITimelineService {
    * row, archived ones too, in the admins' order.
    */
   listInterviewTypes(): Promise<InterviewTypeRow[]>;
-  /** `GET /report-stage-types` (interview reports feature). */
+  /** `GET /report-stage-types` (every user's since ADR-0033). */
   listReportStageTypes(): Promise<ReportStageTypeRow[]>;
-  /** Share, change or skip an event's report (interview reports feature). */
+  /** Share, change or skip an event's report (every user's since ADR-0033). */
   putStageReport(
     applicationId: string,
     eventId: string,
